@@ -1,0 +1,29 @@
+1. **What is Reefscan?**
+   Reefscan is a block explorer for Reef Chain that provides useful resources for developers, such as a PostgreSQL database layer, GraphQL server, and smart contract APIs.
+
+2. **What is the use of the GraphQL server in Reefscan?**
+   The GraphQL server in Reefscan is used for web apps that require a fast and efficient data source for information that is not easily available over raw blockchain RPC. It provides a GraphQL Playground interface for testing queries.
+
+3. **What is the public GraphQL service URI for Reef Chain mainnet and testnet?**
+   The public GraphQL service URI for Reef Chain mainnet is <https://squid.subsquid.io/reef-explorer/graphql>, and for testnet is <https://squid.subsquid.io/reef-explorer-testnet/graphql>.
+
+4. **How can larger dApps in production deploy their own indexer?**
+   Larger dApps in production can deploy their own indexer by cloning and creating a new subsquid.io service from the source code.
+
+5. **What is the purpose of the verification API in Reefscan?**
+   The verification API in Reefscan allows developers to automatically upload and verify the source code of their smart contracts.
+
+6. **How can the source code of smart contracts be verified on Reefscan?**
+   Developers can use the verification API to submit and verify the source code of their smart contracts. Remix and HardHat already support the verification API.
+
+7. **What is the purpose of the querying API in Reefscan?**
+   The querying API in Reefscan allows one to obtain the contract sources and ABI (if verified).
+
+8. **How can the contract sources and ABI be obtained from Reefscan?**
+   The contract sources and ABI can be obtained by using the querying API and providing the contract address.
+
+9. **What is the purpose of the upgradability feature in Reefscan?**
+   The upgradability feature in Reefscan allows developers to upgrade their smart contracts without losing data.
+
+10. **Where can I find more resources and help for Reefscan?**
+    More resources and help for Reefscan can be found in the Reef documentation, GitHub, and the Reef community.

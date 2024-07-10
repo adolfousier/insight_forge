@@ -1,0 +1,29 @@
+1. **What is Reef Chain?**
+   Reef Chain is an EVM (Ethereum Virtual Machine) compatible chain for DeFi with NPoS/PoC (Nominated Proof of Stake/Proof of Capacity) consensus.
+
+2. **How can I get started with Reef?**
+   You can get started by installing the Reef node and deploying a simple DeFi app locally in the Quick Start guide. For more in-depth tutorials, check out the Developer Guide and the Developer Resources.
+
+3. **What is the role of Validators and Nominators in Reef?**
+   Validators and Nominators are essential to the Reef ecosystem. You can stake your Reef tokens and vote for validators. Highly technical users may also participate in validator elections to have a chance of becoming a paid block producer.
+
+4. **Why should I choose Reef over other legacy chains?**
+   Reef is fast, scalable, and has low transaction costs. It features next-gen blockchain technology, utilizing Nominated Proof of Stake, extensible EVM, on-chain upgradability, libp2p networking, and state-of-the-art cryptography.
+
+5. **How does Reef's fee model compare to Ethereum?**
+   Reef has a predictable algorithmic fee model, and all fees from Reef chain usage are automatically burned. For example, deploying an ERC-20 token on Ethereum costs $500+, while on Reef, it costs $1.95.
+
+6. **What is the consensus algorithm used by Reef?**
+   Reef uses the Nominated Proof of Stake (NPoS) consensus algorithm, which is more energy-efficient than Ethereum's Proof of Waste or Bitcoin's Proof of Waste.
+
+7. **How does Reef's energy consumption compare to Bitcoin and Ethereum?**
+   Reef's energy consumption is less than a shopping mall, while Bitcoin's and Ethereum's energy consumption is more than Poland and Austria, respectively.
+
+8. **Does Reef support on-chain upgradability?**
+   Yes, Reef supports on-chain upgradability, unlike Bitcoin and Ethereum.
+
+9. **What is the block finality time for Reef?**
+   Reef has a block finality time of 40 seconds, compared to Ethereum's 600+ seconds and Bitcoin's 3600+ seconds.
+
+10. **What is the maximum block size and throughput for Reef?**
+    Reef has a maximum block size of 3.75MB and a throughput of 465 tps, compared to Ethereum's N/A and 14 tps, and Bitcoin's < 2MB and 7 tps.

@@ -1,0 +1,29 @@
+1. **What is Reef UI kit?**
+   Reef UI kit is a set of pre-made components that allows for rapid development of Reef-based dapps for most common frontend frameworks, including React, Vue, and Angular. It includes a consistent design language and support for various web frameworks.
+
+2. **What can I build using Reef UI kit?**
+   You can use Reef UI kit to build wallets, block explorers, and other dapps. The components handle things like account selection, wallets, balances, token holdings, NFTs, various transaction types and events, etc.
+
+3. **Where can I find the Reef UI kit for React?**
+   React developers can use the `reef-react-lib` module, which contains the Reef UI kit for the React framework. You can add it by running `yarn add @reef-defi/react-lib`.
+
+4. **Where can I find examples of React apps built with Reef UI kit?**
+   React examples are available at <https://github.com/reef-chain/ui-kit>. Additionally, all major Reef apps are built with React and can be used as a reference.
+
+5. **What is Reef App?**
+   Reef App is a wallet, dex, and token creator for Reef built using Reef UI kit. You can find the source code at <https://github.com/reef-defi/reef-app>.
+
+6. **What is Reef Extension?**
+   Reef Extension is a wallet, dex, and token creator for Reef built using Reef UI kit. You can find the source code at <https://github.com/reef-defi/reef-extension>.
+
+7. **What is Reefscan?**
+   Reefscan is a block explorer for Reef built using Reef UI kit. You can find the source code at <https://github.com/reef-defi/reefscan>.
+
+8. **Where can I find the Reef UI kit on npm?**
+   The Reef UI kit is available on npm at <https://www.npmjs.com/package/@reef-defi/react-lib>.
+
+9. **What other frameworks does Reef UI kit support besides React?**
+   Reef UI kit supports React, Vue, and Angular.
+
+10. **Where can I find the UI kit's example set for various frameworks?**
+    The UI kit's example set for various frameworks is available at <https://github.com/reef-chain/ui-kit>.

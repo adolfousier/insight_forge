@@ -1,0 +1,29 @@
+1. **What is Reef Extension?**
+   Reef Extension is a browser extension that allows users to interact with the Reef chain ecosystem securely without exposing their private keys.
+
+2. **How can I install Reef Extension?**
+   You can install Reef Extension on Chrome or Brave browser by visiting the source file, downloading it, unzipping it, enabling developer's mode in your browser, and then loading the unpacked extension.
+
+3. **What are the functions of Reef Extension?**
+   Reef Extension can create Reef chain accounts, sign transactions securely, bind Ethereum addresses, and interact with EVM smart contracts. It also serves as a bridge between Ledger hardware wallets and the Reef ecosystem.
+
+4. **What apps does Reef Extension support?**
+   Reef Extension supports Reef app, Reefswap, Reefscan, Remix, and Reef console.
+
+5. **How can I access Reef Extension easily?**
+   After installing Reef Extension, you can access it easily on all web pages by clicking on the top right puzzle icon and then clicking on Pin to pin the Reef Extension.
+
+6. **What is the purpose of Reef Extension?**
+   Reef Extension is designed to provide a safe and secure way for users to interact with the Reef chain ecosystem without exposing their private keys.
+
+7. **Can Reef Extension be installed manually in Firefox?**
+   Yes, Reef Extension can be installed manually in Chrome, Brave browser, and Firefox.
+
+8. **What is the role of Reef Extension in creating Reef chain accounts?**
+   Reef Extension allows users to create Reef chain accounts (wallets) securely.
+
+9. **How does Reef Extension help in signing transactions?**
+   Reef Extension enables users to sign transactions securely in Reef and community apps.
+
+10. **What is the significance of binding Ethereum addresses in Reef Extension?**
+   Binding Ethereum addresses in Reef Extension allows users to interact with EVM smart contracts on the Reef chain ecosystem.

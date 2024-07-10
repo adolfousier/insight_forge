@@ -1,0 +1,20 @@
+1. What is staking on Reef chain and how can I earn fresh REEF?
+Answer: Staking on Reef chain involves securing the Relay Chain by selecting good validators and staking REEF. You can earn fresh REEF by nominating one or more validators without the need for a node running 24/7.
+2. What are the responsibilities of a nominator on Reef chain?
+Answer: Nominators secure the Relay Chain by selecting validators and staking REEF. They should pick validators carefully as their REEF will be at risk if the validators do not behave properly.
+3. What happens if my nominated validators do not follow the rules of the network?
+Answer: If nominated validators do not follow the rules, they will get slashed and you will lose REEF as well.
+4. What does it mean when my nomination is active or inactive?
+Answer: Active nomination means your nominated validators have been elected to be in the validator set, whereas waiting means they did not get elected. Generally, you will only have a single validator have an active nomination, which means that you are directly supporting it with your stake in this era and thus potentially receiving staking rewards.
+5. What happens if a validator is oversubscribed?
+Answer: Validators can only pay out to a certain number of nominators per era. If more than this number nominate the same validator, it is “oversubscribed”, and only the top staked nominators are paid rewards. Other nominators will receive no rewards for that era.
+6. How are validators and nominators selected for the active set?
+Answer: Determining which validators are in the active set and which nominators are nominating them creates a solution set, which is computed off-chain and submitted to the chain. Nominators are sorted by amount of REEF staked and those with more REEF are prioritized.
+7. How can I receive staking rewards on Reef chain?
+Answer: As long as you have nominated more than one validator candidate, at least one of them got elected, and you are nominating with enough stake to get into the solution set, your bonded stake will be fully distributed to one or more validators.
+8. What should I consider when picking validators to nominate?
+Answer: Nominators should consider the validator’s commission, the number of validators they are nominating, and the validators' overall performance. They should also query the validators' histories to see statistics such as blocks produced, rewards and slashes, and identity.
+9. What are the risks of single operators with multiple validators on Reef chain?
+Answer: Slashing is an additive function, and validators that are controlled by a single entity are more at risk of a synchronized failure, which can lead to harsher penalties.
+10. How can I unbond my funds after un-nominating on Reef chain?
+Answer: There is an unbonding period of 28 days on Reef before bonded funds can be transferred after issuing an unbond transaction.

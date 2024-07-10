@@ -1,0 +1,29 @@
+1. **What programming language is Reef chain written in?**
+Reef chain is written in Rust.
+
+2. **How do I install Rust?**
+You can install Rust using the following command: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
+
+3. **How do I start a local development node?**
+To start a local development node, run the following command: `cd target/release && ./reef-node --dev`
+
+4. **How do I configure my local development node?**
+You can configure your local development node using various arguments such as `--chain`, `--base-path`, `--port`, etc. For example: `./reef-node --chain dev --base-path /tmp/reefnode --port 30333 --ws-port 9944 --rpc-port 9933 --rpc-methods Auto --rpc-cors all --rpc-external --ws-external --name MyDevNode`
+
+5. **How do I start a RPC node?**
+To start a Reef chain mainnet or testnet RPC node, run the following command: `./reef-node --chain mainnet --base-path /reef/fullnode --pruning=archive --port 30333 --ws-port 9944 --rpc-port 9933 --rpc-methods Auto --rpc-cors all --rpc-external --ws-external --name MyRPCNode`
+
+6. **How do I start a bootnode?**
+To start a bootnode, first generate a persistent node key using `./reef-node key generate-node-key`. Then start the bootnode using the generated private key with the `--node-key` flag. For example: `./reef-node --chain mainnet --base-path /reef/bootnode --port 30333 --node-key 1ba5794ee476523629e84661ee0d28707bf43a486bb204633b789ffc226fe559 --name MyBootNode`
+
+7. **How do I add bootnodes?**
+To add a bootnode to another node, use the `--bootnodes` flag followed by the bootnode's IP address and public key. For example: `./reef-node --chain mainnet --base-path /reef/bootnode --port 30333 --bootnodes /ip4/<MyBootNode-IP-ADDRESS>/tcp/30333/p2p/12D3KooWL4scSWDRaTNja1KH4Rnv7JxVKGkrSvr9XH8Li8yL5mCA --name MyOtherNode`
+
+8. **How do I resolve issues with 0 peers for mainnet or testnet?**
+You can add the following flag to resolve issues with 0 peers for mainnet: `--bootnodes /dns/mainnet-bootnode1.reefscan.info/tcp/30333/ws/p2p/12D3KooWFHSc9cUcyNtavUkLg4VBAeBnYNgy713BnovUa9WNY5pp` For testnet, use: `--bootnodes /dns/testnet-bootnode1.reefscan.info/tcp/30333/ws/p2p/12D3KooWCucVs4CFNnAf1R9hoChCHGajNPrbb3eHyKYY4sKhGeM1`
+
+9. **How do I start a validator node?**
+Please refer to the validator guide on how to setup and configure a validator node.
+
+10. **How do I reset the chain state?**
+To prune (reset) the node, run the following command: `./reef-node purge-chain --chain <dev/testnet/mainnet> --base-path /path/to/state`

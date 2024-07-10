@@ -1,0 +1,29 @@
+1. **How do I create a new Reef chain account?**
+   You can create a new Reef chain account by using the command `reef-node key generate --words 12`. This will generate a new random mnemonic and corresponding SR25519 keypair.
+
+2. **What is the purpose of the existential deposit in Reef chain?**
+   The existential deposit is the minimum amount of REEF that needs to be deposited into a new Reef chain account. This deposit ensures that the account has enough funds to pay for any potential transaction fees.
+
+3. **What is a mnemonic in Reef chain?**
+   A mnemonic is a phrase that can be used to generate a keypair in Reef chain. It is a sequence of words that are easier to remember than a raw private key.
+
+4. **How do I link an EVM account to my Reef chain account?**
+   You can link an EVM account to your Reef chain account by either generating a default EVM address or importing an existing Ethereum address. Each Reef account can be linked to exactly one EVM account.
+
+5. **How do I generate a default EVM address for my Reef chain account?**
+   You can generate a default EVM address for your Reef chain account by using the `evmAccounts.claimDefaultAccount()` function. This will create an EVM address for your Reef chain account.
+
+6. **How do I import an existing Ethereum address into Reef chain?**
+   You can import an existing Ethereum address into Reef chain by calling the `evmAccounts.claimAccount(eth_address, eth_signature)` function. A valid signature is needed to verify the ownership of the address.
+
+7. **What are the standard dummy accounts in Reef chain for developers?**
+   Developers working on Reef chain have access to standard dummy accounts that are pre-funded with REEF. These accounts are named alice, bob, charlie, etc. and can be accessed through the subkey scheme.
+
+8. **How do I create a testnet account in Reef chain?**
+   To create a testnet account, you can generate a key with the extension or Reef node cli. Then, request testnet REEF from the chatbot by joining Reef's Discord server, verifying your account, and selecting the Builder role.
+
+9. **What is the purpose of the SS58 Address in Reef chain?**
+   The SS58 Address is your wallet address in Reef chain. You can use it to receive payments and check your balances/activity on the block explorer.
+
+10. **What is the difference between Reef chain accounts and Ethereum accounts?**
+    Reef chain accounts are based on SR25519 and their public keys (addresses) are encoded with SS58. Ethereum accounts, on the other hand, are based on ECDSA and their public keys (addresses) are hex encoded.

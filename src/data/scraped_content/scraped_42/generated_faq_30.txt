@@ -1,0 +1,4 @@
+
+ Reef 
+ 
+ Twitter GitHub Docs Blog Reef Testnet Onchain Upgrade Posted April 7, 2021 by  Reef Developers  ‐  1 min read At block  29,510  the Reef Testnet 2 got its first on-chain upgrade. This upgrade includes the first stable implementation of Proof of Consensus  module  and a fast (1 day) election cycle. Reefscan  -  Remix  -  Console About Reef Github

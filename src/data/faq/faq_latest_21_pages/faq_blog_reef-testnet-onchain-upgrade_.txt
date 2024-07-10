@@ -1,0 +1,29 @@
+1. **What is Reef Testnet 2?**
+   Reef Testnet 2 is a testing ground for the Reef blockchain network, where developers can experiment and test new features before they are deployed to the main network.
+
+2. **What was the first on-chain upgrade for Reef Testnet 2?**
+   The first on-chain upgrade for Reef Testnet 2 included the first stable implementation of the Proof of Consensus module and a fast (1 day) election cycle.
+
+3. **What is the Proof of Consensus module?**
+   The Proof of Consensus module is a key component of the Reef blockchain network, responsible for achieving consensus and validating transactions.
+
+4. **What is the election cycle in Reef Testnet 2?**
+   The election cycle in Reef Testnet 2 is the time it takes for a new set of validators to be elected. In this case, the election cycle is fast, taking only 1 day.
+
+5. **What tools can be used to interact with Reef Testnet 2?**
+   Reefscan, Remix, and Console are some of the tools that can be used to interact with Reef Testnet 2.
+
+6. **Who posted the update about the Reef Testnet 2 on-chain upgrade?**
+   The update about the Reef Testnet 2 on-chain upgrade was posted by Reef Developers.
+
+7. **When did the Reef Testnet 2 on-chain upgrade occur?**
+   The Reef Testnet 2 on-chain upgrade occurred at block 29,510.
+
+8. **Where can I find more information about Reef Testnet 2?**
+   More information about Reef Testnet 2 can be found on the Reef GitHub, Docs, Blog, and Twitter pages.
+
+9. **What is the significance of the first on-chain upgrade for Reef Testnet 2?**
+   The first on-chain upgrade for Reef Testnet 2 is significant as it marks the implementation of the first stable version of the Proof of Consensus module, a crucial component of the Reef blockchain network.
+
+10. **What is the length of the election cycle in Reef Testnet 2?**
+    The election cycle in Reef Testnet 2 is 1 day long.
