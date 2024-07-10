@@ -1,0 +1,29 @@
+1. **What is the current status of the Reef mainnet?**
+   The Reef mainnet is currently launched in "canary" mode, which means it is available for developers to deploy their Solidity smart contracts and develop DeFi applications, but the liquidity bridge and increased NPoS validator slots are not yet enabled.
+
+2. **What makes Reef chain different from an Ethereum clone?**
+   Reef chain is built from the ground up with new blockchain technology, making it different from an Ethereum clone. This also means that it carries the risk of potentially disruptive bugs.
+
+3. **What is the goal for the next quarter for Reef chain?**
+   The goal for the next quarter is to improve developer tooling and encourage ecosystem development.
+
+4. **What is Reef Console?**
+   Reef Console is a blockchain UI for advanced users that covers accounts, extrinsics, RPC calls, scripts, and more. It can be accessed at <https://console.reefscan.com>.
+
+5. **Can I use the Remix IDE to deploy Solidity smart contracts on Reef Testnet and Mainnet?**
+   Yes, the Remix IDE has seen multiple improvements and can be used to deploy Solidity smart contracts on Reef Testnet as well as Mainnet. It is available at <https://remix.reefscan.com>.
+
+6. **What is Solidity Verifier on Reefscan?**
+   Solidity Verifier on Reefscan enables the public repository of smart contracts source code and ABI's. An example of a verified contract can be found here.
+
+7. **How can developers get support for Reef chain?**
+   Developers can join Reef's Discord server and ask questions related to Reef chain. They should verify their account and select the Builder role in 📋┊start-here to get access to the Reef chain testnet faucet in 🚰┊faucet.
+
+8. **Where can I find more information about Reef on GitHub?**
+   More information about Reef can be found on the Reef GitHub page.
+
+9. **What is the purpose of the canary mode for the Reef mainnet?**
+   The purpose of the canary mode for the Reef mainnet is to slowly release the chain to minimize the risk of potentially disruptive bugs.
+
+10. **When will the liquidity bridge between BSC and Reef chain be enabled?**
+    The liquidity bridge between BSC and Reef chain will be enabled once the chain is deemed stable.

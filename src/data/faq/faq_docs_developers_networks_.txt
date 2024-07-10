@@ -1,0 +1,29 @@
+1. Q: When did the Reef mainnet go live?
+   A: The Reef mainnet went live on May 28th 2021.
+
+2. Q: What is the Reef mainnet used for?
+   A: Reef mainnet is now considered stable, and can be used for deployment of live smart contracts.
+
+3. Q: What is the Name and Precision of the Reef mainnet and testnet?
+   A: The Name and Precision of both Reef mainnet and testnet is REEF with 18 decimals.
+
+4. Q: What is the SS58 Format for Reef mainnet and testnet?
+   A: The SS58 Format for both Reef mainnet and testnet is 42.
+
+5. Q: What is the EVM chain id for Reef mainnet and testnet?
+   A: The EVM chain id for both Reef mainnet and testnet is 13939.
+
+6. Q: What is the Block authoring and Finality for Reef mainnet and testnet?
+   A: The Block authoring for both Reef mainnet and testnet is BABE, and the Finality is GRANDPA.
+
+7. Q: What is the Block Time for Reef mainnet and testnet?
+   A: The Block Time for both Reef mainnet and testnet is 10 seconds.
+
+8. Q: What is the HTTP RPC for Reef mainnet and testnet?
+   A: The HTTP RPC for Reef mainnet is <https://rpc.reefscan.com> and for testnet is <https://rpc-testnet.reefscan.com>
+
+9. Q: What is the Websocket for Reef mainnet and testnet?
+   A: The Websocket for Reef mainnet is <wss://rpc.reefscan.com/ws> and for testnet is <wss://rpc-testnet.reefscan.com/ws>
+
+10. Q: What is the Reef testnet recommended for?
+    A: Reef testnet is a common playground for deploying and testing DeFi apps. It is recommended to first deploy apps on the testnet before launching on mainnet.

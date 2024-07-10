@@ -1,0 +1,20 @@
+1. Q: What is Reef UI kit?
+   A: Reef UI kit is a set of pre-made components that allows for rapid development of Reef-based dapps for most common frontend frameworks, including React, Vue, and Angular. It comes with a consistent design language and support for popular web frameworks, and can be used to build wallets, block explorers, and dapps.
+2. Q: What comes with the Reef UI kit?
+   A: The Reef UI kit comes with components that handle things like account selection, wallets, balances, token holdings, NFTs, various transaction types and events, etc. It also includes an example set for various frameworks, available at <https://github.com/reef-chain/ui-kit>.
+3. Q: How can I install the Reef UI kit for React?
+   A: To install the Reef UI kit for React, you can use the command `yarn add @reef-defi/react-lib`.
+4. Q: Where can I find examples of React apps built with the Reef UI kit?
+   A: React examples are available here: [https://github.com/reef-chain/ui-kit/tree/master/react](https://github.com/reef-chain/ui-kit/tree/master/react). Additionally, all major Reef apps are built with React and can be used as a reference.
+5. Q: What is the purpose of the reef-react-lib module?
+   A: The reef-react-lib module is a module that contains the Reef UI kit for the React framework.
+6. Q: What is Reef App?
+   A: Reef App is a wallet, dex, and token creator for Reef that is built with the Reef UI kit.
+7. Q: What is Reef Extension?
+   A: Reef Extension is a wallet, dex, and token creator for Reef that is built with the Reef UI kit.
+8. Q: What is Reefscan?
+   A: Reefscan is a block explorer for Reef that is built with the Reef UI kit.
+9. Q: Where can I find the source code for Reef App, Reef Extension, and Reefscan?
+   A: The source code for Reef App is available at [https://github.com/reef-chain/app](https://github.com/reef-chain/app), for Reef Extension is available at [https://github.com/reef-chain/extension](https://github.com/reef-chain/extension), and for Reefscan is available at [https://github.com/reef-chain/reefscan](https://github.com/reef-chain/reefscan).
+10. Q: Where can I find the Reef UI kit on npm?
+    A: The Reef UI kit is available on npm at [<https://www.npmjs.com/package/@reef-defi/react-lib>](https://www.npmjs.com/package/%40reef-defi/react-lib)

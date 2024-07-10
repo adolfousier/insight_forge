@@ -1,0 +1,29 @@
+1. **Q:** What is a Ledger device?
+   **A:** A Ledger device is a hardware wallet that stores digital assets offline, making it a secure method for storing cryptocurrencies.
+
+2. **Q:** What are the requirements for using a Ledger device with Reef?
+   **A:** You need a Ledger Nano S or a Ledger Nano X, Ledger Live installed on your device, Reef extension installed on your Chrome-like browser, and the Reef app installed on your Ledger device.
+
+3. **Q:** How do I install the Reef app on my Ledger device?
+   **A:** You can install the Reef app on your Ledger device through the Ledger Live Manager. Find the Reef app in the app catalog and click the Install button.
+
+4. **Q:** How do I load my Ledger device account on Reef console?
+   **A:** After installing the Reef app on your Ledger device, go to the Settings tab in Reef Console, turn on the interoperability with the Reef Ledger application, and attach the ledger account in the Reef extension window.
+
+5. **Q:** How do I check the balance of my Ledger account on Reef console?
+   **A:** You can visit the Reef console to see the available balance of your Ledger account. Alternatively, you can check the balance on the Reefscan explorer.
+
+6. **Q:** How do I send a transfer from my Ledger account on Reef console?
+   **A:** Go to Reef console, click Send next to the injected Ledger device account, provide the REEF amount and the recipient's address, and sign the transaction on your Ledger device.
+
+7. **Q:** How do I receive a transfer on the accounts stored on my Ledger device?
+   **A:** Provide the sender with your address, which can be found by clicking on the account name in Reef Console or by clicking the Copy icon next to the address in the Reef extension.
+
+8. **Q:** How do I stake using an account stored on a Ledger device?
+   **A:** Since Ledger does not support batch transactions, you must do two separate transactions. Go to the Staking tab, click Account Actions, click + Stash, input the amount of tokens to bond, and confirm the transaction on both the Reef Console and the Ledger device.
+
+9. **Q:** Where can I get support for using a Ledger device with Reef?
+   **A:** If you need support, visit one of the channels listed here.
+
+10. **Q:** What is the purpose of the Developer Release instructions for downloading the pre-release binary from the GitHub releases?
+   **A:** These instructions are for development installation only and are recommended for users who know exactly what they're doing. The Reef Ledger application can be installed from Ledger Live, but the Developer Release instructions provide an alternative method for installing the application.

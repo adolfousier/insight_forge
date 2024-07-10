@@ -1,0 +1,29 @@
+1. What is a nominator in the Reef chain?
+A nominator in the Reef chain is a user who secures the Relay Chain by selecting good validators and staking REEF. They can earn fresh REEF without running a node 24/7 by nominating one or more validators.
+
+2. How can I earn REEF by staking?
+You can earn REEF by staking REEF through nominating validators. If the validators you nominate follow the rules of the network, you can share in the staking rewards they generate.
+
+3. What happens if a validator I nominate misbehaves?
+If a validator you nominate misbehaves, they will get slashed and you will lose REEF as well.
+
+4. What does it mean when my nomination is "waiting" or "inactive"?
+When your nomination is "waiting" or "inactive", it means your nominated validators have not been elected to the active validator set.
+
+5. What is an oversubscribed validator?
+A validator is oversubscribed when more than 64 nominators nominate the same validator. Only the top 64 staked nominators are paid rewards, while other nominators will receive no rewards for that era.
+
+6. How is the active validator set determined?
+The active validator set is determined by an off-chain computation of a "solution set" that maps nominators to their respective validators. Nominators are sorted by the amount of REEF staked, and those with more REEF are prioritized.
+
+7. How can I receive staking rewards?
+To receive staking rewards, you must have bonded stake, have nominated more than one validator candidate, have at least one of them elected, and be nominating with enough stake to get into the solution set.
+
+8. What should I consider when picking validators to nominate?
+When picking validators to nominate, you should consider the validator's commission, the profit each validator made for each era, and validators' traits such as being run by a single operator, having a high commission, being at capacity, and having an identity.
+
+9. How can I review a validator's history?
+You can review a validator's history by querying their statistics such as blocks produced, rewards and slashes, and identity. You should also do comprehensive research on your validator candidates.
+
+10. What is the risk of single operators with multiple validators?
+Single operators with multiple validators are at risk of synchronized failure, which can result in harsher penalties for slashing.

@@ -1,0 +1,29 @@
+1. **Q:** What is Reef chain?
+   **A:** Reef chain is a blockchain architecture provided by Polkadot Substrate, which is compatible with Ethereum smart contracts due to its EVM. However, some tools from Ethereum are not compatible, and there are drop-in replacements available.
+
+2. **Q:** What programming language is used for writing smart contracts on Reef chain?
+   **A:** Solidity is used for writing smart contracts on Reef chain.
+
+3. **Q:** How can I set up a local development node for Reef chain?
+   **A:** You can follow the Reef node guide to set up your local development node. Alternatively, you can use public RPCs or JavaScript and Python libraries.
+
+4. **Q:** What are some resources for learning Solidity?
+   **A:** The official Solidity docs, Solidity tutorial for programmers, and Compiling, deploying and managing Solidity smart contracts by hand are some great resources for learning Solidity.
+
+5. **Q:** How does deploying a smart contract on Reef chain differ from deploying on Ethereum?
+   **A:** Reef chain is not based on Ethereum, but it is compatible with Ethereum smart contracts. However, some tools from Ethereum, such as Metamask and web3, are not compatible. Reef chain has drop-in replacements for these tools.
+
+6. **Q:** How can I deploy my first ERC-20 token on Reef chain?
+   **A:** You can use Reef Hardhat or Reef Remix to deploy your ERC-20 token. The process involves cloning the examples repo, installing dependencies, running the deployment script, and interacting with the ERC-20 token to send tokens.
+
+7. **Q:** What are the next steps after deploying a smart contract on Reef chain?
+   **A:** After deploying a smart contract, you can start building your first DeFi app.
+
+8. **Q:** How can I deploy my smart contract on Reef chain testnet?
+   **A:** To deploy your smart contract on Reef chain testnet, you need to run a testnet node or use the public testnet RPC, create an account, and obtain testnet REEF tokens from the faucet.
+
+9. **Q:** How can I verify my smart contract on Reefscan?
+   **A:** Once you have deployed your smart contract on Reef Chain mainnet (or testnet), you can verify it on Reefscan, so that other developers can access its source code and ABI.
+
+10. **Q:** Where can I find pre-made components for building an app on Reef chain?
+   **A:** You can check out the Reef UI kit for React, Vue, and Angular to build an app quickly from pre-made components. To start building a custom UI for your DApp, check the Reef UI Kit repository.

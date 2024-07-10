@@ -1,0 +1,29 @@
+1. Q: What is the main difference between Reef chain and legacy chains such as Bitcoin and Ethereum in terms of governance?
+   A: Legacy chains have no formal governance system and are operated by PoW miners, while Reef chain is being built with upgradability and long-term sustainable governance in mind, with the governance responsibility split into two groups: Technical Council and Validators.
+
+2. Q: What is the role of the Technical Council in Reef chain?
+   A: The Technical Council is responsible for reviewing and approving blockchain updates in Reef chain.
+
+3. Q: How are the members of the Technical Council elected in Reef chain?
+   A: The members of the Technical Council are elected via Proof of Commitment (PoC) in Reef chain.
+
+4. Q: What happens to the fees for deploying smart contracts and transaction fees in Reef chain?
+   A: The fees for deploying smart contracts as well as the transaction fees are burned in Reef chain.
+
+5. Q: What is the role of Validators in Reef chain?
+   A: Validators are responsible for reliable block production in Reef chain.
+
+6. Q: How are Validators elected in Reef chain?
+   A: Validators are elected by Nominators via Nominated Proof of Stake (NPoS) in Reef chain.
+
+7. Q: What is the significance of the extremely long un-bonding period in PoC in Reef chain?
+   A: The extremely long un-bonding period (1 year minimum) in PoC ensures that the PoC nominators have skin in the game and are incentivized towards electing competent technical council members with long term sustainability and growth in mind.
+
+8. Q: What is the role of the Technical Council in regulating key blockchain parameters in Reef chain?
+   A: The Technical Council is responsible for regulating key blockchain parameters, such as those pertaining to block space and throughput (block time, feePerByte, max smart contract storage, etc) in Reef chain.
+
+9. Q: How can the Reef blockchain be upgraded on-chain in Reef chain?
+   A: The Reef blockchain can be upgraded on-chain through a system.setCode() call, which can only be scheduled upon majority approval of the Technical Council.
+
+10. Q: How are Validators and Nominators paid out in Reef chain?
+    A: Validators and Nominators are paid out from the yearly inflation (current mean target rate is 6.25%) in Reef chain. Nominators receive part of revenue share of the elected Validators they voted for.

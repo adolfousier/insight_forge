@@ -1,0 +1,20 @@
+1. Q: What is the cause of the error "FATAL: Unable to initialize the API: createType(CurrencyId):: Cannot construct unknown type CurrencyId"?
+   A: This error occurs when the "types.json" file is missing in the developer settings of the console.
+2. Q: How can I solve the issue of a bootnode with a different chain?
+   A: If you compiled the "reef-node" binary older than v3.0.1, you need to initialize the chain with the chain spec file. If you are using v3.0.1 or newer, the genesis bytecode is embedded, and manual imports of the chain spec file are not required.
+3. Q: What is the cause of the error "Error: Service(Keystore(Io(Os { code: 13, kind: PermissionDenied, message: “Permission denied” })))"?
+   A: This error occurs when "--base-path" is set to a folder you don't have appropriate permissions for. To solve this, either update the permissions of your account to access "/reef/validator" or change "--base-path" to somewhere else, like your home folder.
+4. Q: What should I do when I encounter weird database errors?
+   A: Whenever you run into database errors, the "purge-cache" subcommand is your friend. You can do a fresh sync after the purge, and things should work just fine.
+5. Q: Where can I find documentation on how to solve the "FATAL: Unable to initialize the API: createType(CurrencyId):: Cannot construct unknown type CurrencyId" error?
+   A: The documentation for this error can be found in the "Docs" section of the Reef website.
+6. Q: How can I download the chain spec file for Reef?
+   A: The chain spec file for Reef can be downloaded from the "Chain spec download" link provided in the error troubleshooting section.
+7. Q: What is the purpose of the "Bootnode with peer id … is on a different chain (our genesis: 0x… theirs: 0x…)" error message?
+   A: This error message indicates that the bootnode you are trying to connect to is on a different chain, and it provides the genesis hashes for both chains.
+8. Q: What is the recommended solution for weird database errors in the Reef node?
+   A: The recommended solution for weird database errors is to use the "purge-cache" subcommand, followed by a fresh sync.
+9. Q: What should I check if I encounter the "Error: Service(Keystore(Io(Os { code: 13, kind: PermissionDenied, message: “Permission denied” })))" error?
+   A: You should check the permissions of the folder specified by "--base-path" and ensure that your account has the necessary permissions to access it.
+10. Q: What are some common errors new developers might encounter with the Reef node, and where can I find their solutions?
+   A: Common errors for new developers are listed in the "Troubleshooting" section of the Reef website, along with their solutions.

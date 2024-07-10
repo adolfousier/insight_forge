@@ -1,0 +1,29 @@
+1. **What is Reef Chain?**
+   Reef Chain is an EVM (Ethereum Virtual Machine) compatible chain for DeFi (Decentralized Finance) with NPoS/PoC (Nominated Proof of Stake/Proof of Capacity) consensus.
+
+2. **What can I do with Reef?**
+   You can check out the Reef Ecosystem to see the different things you can do with Reef.
+
+3. **How do I get started with Reef?**
+   You can get started with Reef by installing the Reef node and deploying a simple DeFi app locally in Quick Start.
+
+4. **What is the role of Validators and Nominators in Reef?**
+   Validators and Nominators are essential to the Reef ecosystem. You can learn how to stake your Reef tokens and vote for validators.
+
+5. **Why should I choose Reef over other legacy chains?**
+   Reef is fast, scalable, has low transaction costs, and does not have wasteful mining. It features next-gen blockchain technology, utilizing Nominated Proof of Stake, extensible EVM, on-chain upgradability, libp2p networking, and state-of-the-art cryptography.
+
+6. **How are fees calculated on Reef?**
+   Reef has a predictable algorithmic fee model. All fees from Reef chain usage are automatically burned.
+
+7. **How does Reef's fee model compare to Ethereum's?**
+   Making a payment, executing a Uniswap trade, deploying an ERC-20 Token, and minting an NFT are significantly cheaper on Reef compared to Ethereum.
+
+8. **What is the consensus algorithm used by Reef?**
+   Reef uses Nominated Proof of Stake, unlike Bitcoin and Ethereum, which use Proof of Waste.
+
+9. **How does Reef's energy consumption compare to Bitcoin and Ethereum?**
+   Reef's energy consumption is less than a shopping mall, while Bitcoin's is more than Poland, and Ethereum's is more than Austria.
+
+10. **What are the key features of Reef that differentiate it from other legacy chains?**
+   Reef has on-chain upgradability, which is not available in Bitcoin and Ethereum. It also has a higher throughput (465 tps) compared to Bitcoin (7 tps) and Ethereum (14 tps). Reef's block time is also faster (10 seconds) than Bitcoin (~600 seconds) and Ethereum (~17 seconds).

@@ -1,0 +1,49 @@
+1. **What is Reef and how can I interact with it?**
+Reef is a Substrate and EVM-compatible chain that provides multiple libraries for interaction. The `reef.js` library can be used for both Substrate and EVM module interaction, while the `evm-provider.js` wrapper simplifies EVM module interaction and is compatible with `ethers.js`. The `hardhat-reef` plugin allows for easy compilation, deployment, and interaction with contracts in a single project.
+2. **How can I use the Reef EVM provider?**
+Reef's `@reef-chain/evm-provider` exposes most of the methods found in Polkadot.js documentation. To query an account's data, you can use the `api.query.system.account` method. Here's an example:
+```javascript
+import { options } from '@reef-defi/api';
+
+async function main() {
+  const provider = new WsProvider('wss://rpc-testnet.reefscan.com/ws');
+  const api = new ApiPromise(options({ provider }));
+  await api.isReady;
+
+  const data = await api.query.system.account('5F98oWfz2r5rcRVnP9VCndg33DAAsky3iuoBSpaPUbgN9AJn');
+  console.log(data.toHuman());
+}
+
+main();
+```
+3. **How can I submit transactions in Reef?**
+Transaction endpoints are exposed on the `api.tx` endpoint, allowing you to submit transactions for inclusion in blocks. For example, to send a transfer from Alice to Bob, you can use the following code:
+```javascript
+const txHash = await api.tx.balances.transfer(BOB, 12345).signAndSend(alice);
+console.log(`Submitted with hash ${txHash}`);
+```
+4. **What happens under the hood when using signAndSend?**
+When using `signAndSend`, the API queries the account, retrieves the current block hash, constructs a payload, signs the transaction, and submits it to the node. You can override options such as the nonce.
+5. **How can I create a keyring instance in Reef?**
+The `@polkadot/keyring` keyring is included directly with the API. To create a keyring instance, you can create an instance of the `Keyring` class with the desired type, such as `sr25519`.
+6. **How can I sign and verify custom messages in Reef?**
+You can sign and verify custom messages using the Keyring with both the public key and the address. Here's an example:
+```javascript
+const { Keyring } = require("@reef-defi/keyring");
+const message = stringToU8a("custom message");
+const signature = alice.sign(message);
+
+// Verify with `public key`
+let isValid = alice.verify(message, signature, alice.publicKey);
+
+// Verify with `address`
+isValid = signatureVerify(message, signature, alice.address);
+```
+7. **How can I sign custom messages with the Reef browser extension?**
+To sign custom messages with the Reef browser extension, you first need to obtain `injectedAccounts` from the extension. Then, you can sign and verify using the `signRaw` method provided by the injector object.
+8. **What is the purpose of the `cryptoWaitReady` function in Reef?**
+The `cryptoWaitReady` function waits for the crypto library to be ready, ensuring that certain interfaces, such as using `sr25519`, are available via WASM.
+9. **How can I query Reef by transaction hash?**
+You can query Reef by transaction hash using the `api.query.system.account` method and providing the transaction hash as the account ID.
+10. **How can I query EVM events and logs in Reef?**
+To query EVM events and logs in Reef, you can use the `@reef-defi/sub-ethapi` library, which provides the `eth_newFilter`, `eth_getFilterChanges`, and `eth_getFilterLogs` methods for working with filters and logs.

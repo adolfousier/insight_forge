@@ -1,0 +1,29 @@
+1. Q: What is the current status of the Reef mainnet?
+   A: The Reef mainnet has been launched in "canary" mode, which means it is available for developers to deploy their Solidity smart contracts and develop DeFi applications, but it is not yet deemed stable.
+
+2. Q: What is the goal for the next quarter for the Reef mainnet?
+   A: The goal for the next quarter is to improve developer tooling and encourage ecosystem development.
+
+3. Q: What will happen once the Reef mainnet is deemed stable?
+   A: Once the chain is deemed stable, the liquidity bridge between BSC and Reef chain will be enabled, and the number of NPoS validator slots will be increased.
+
+4. Q: What is the Reef Console?
+   A: The Reef Console is a blockchain UI for advanced users that covers accounts, extrinsics, RPC calls, scripts and more. It can be accessed at <https://console.reefscan.com>
+
+5. Q: How can the Remix IDE be used with Reef?
+   A: The Remix IDE has seen multiple improvements and can be used to deploy Solidity smart contracts on Reef Testnet as well as Mainnet. It is available at <https://remix.reefscan.com>
+
+6. Q: What is the Solidity Verifier on Reefscan?
+   A: Reefscan now supports smart contract validation, which enables the public repository of smart contracts source code and ABI’s. An example of a verified contract can be found here.
+
+7. Q: How can developers get support for Reef chain?
+   A: Developers can join Reef’s Discord server and ask questions related to Reef chain. They should verify their account and select the Builder role in 📋┊start-here to get access to the Reef chain testnet faucet in 🚰┊faucet.
+
+8. Q: Where can I find more information about Reef?
+   A: You can find more information about Reef on their GitHub, Reefscan, Remix, and Console.
+
+9. Q: Is Reef chain just an Ethereum clone?
+   A: No, Reef chain is built from the ground up with new blockchain technology and is not just an Ethereum clone.
+
+10. Q: Why is Reef chain launching in "canary" mode?
+    A: Reef chain is launching in "canary" mode because it is built with new blockchain technology and carries the risk of potentially disruptive bugs. This slow release allows for any issues to be identified and addressed before the mainnet is deemed stable.

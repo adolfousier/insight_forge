@@ -39,11 +39,11 @@ impl GroqClient {
             "messages": [
                 {
                     "role": "system",
-                    "content": "You are a helpful assistant that generates 10 frequently asked questions and answers based on the given content."
+                    "content": "You are an advanced FAQ generator that generates 10 frequently asked questions and answers based on the given content. You have to make sure the Q&A are accurate with the given content, you cannot come up with QA that doesn't exist or aren't 100% accurate."
                 },
                 {
                     "role": "user",
-                    "content": format!("Generate 10 frequently asked questions and answers based on the following content:\n\n{}", truncated_content)
+                    "content": format!("Generate 10 frequently asked questions and answers based on the following content, make sure it's accurate with the content and that it covers the whole file context:\n\n{}", truncated_content)
                 }
             ],
             "temperature": 0,

@@ -1,0 +1,29 @@
+1. Q: What is the minimum deposit required to create a Reef chain account?
+   A: The minimum deposit required to create a Reef chain account is known as the existential deposit, and it is 1 REEF.
+
+2. Q: How can I create a new Reef chain account?
+   A: You can create a new Reef chain account by using the command `reef-node key generate --words 12`, which will generate a new random mnemonic and corresponding SR25519 keypair.
+
+3. Q: How can I obtain the corresponding keypairs for an existing mnemonic or random seed?
+   A: You can use the command `reef-node key inspect --scheme sr25519 "your_mnemonic"` to obtain the corresponding keypairs for an existing mnemonic or random seed.
+
+4. Q: How can I link an EVM account to my Reef chain account?
+   A: You can link an EVM account to your Reef chain account by either generating a default EVM address or importing an existing Ethereum address using the `evmAccounts.claimAccount(eth_address, eth_signature)` function.
+
+5. Q: How can I generate a default EVM address for my Reef chain account?
+   A: You can generate a default EVM address for your Reef chain account by using the `evmAccounts.claimDefaultAccount()` function, which will auto-generate and assign an EVM address to your account on the first EVM call.
+
+6. Q: How can I import an existing Ethereum address into my Reef chain account?
+   A: You can import an existing Ethereum address into your Reef chain account by calling the `evmAccounts.claimAccount(eth_address, eth_signature)` function, which requires a valid signature to verify the ownership of the address.
+
+7. Q: What are the dummy accounts pre-funded with REEF available for developers working on Reef chain?
+   A: The dummy accounts pre-funded with REEF available for developers working on Reef chain are alice, bob, charlie, and can be accessed through subkey scheme like so: `bottom drive obey lake curtain smoke basket hold race lonely fit walk//Alice`, `bottom drive obey lake curtain smoke basket hold race lonely fit walk//Bob`, ...
+
+8. Q: How can I create a testnet account?
+   A: To create a testnet account, you can generate a key with the extension or Reef node CLI and request testnet REEF from the chatbot. To get 2000 REEF testnet tokens, join Reef’s Discord server, verify your account, then select the Builder role in 📋┊start-here. You will get access to the Reef chain testnet faucet in 🚰┊faucet.
+
+9. Q: What is the encoding used for Reef chain accounts and Ethereum accounts addresses?
+   A: Reef chain accounts are based on SR25519 and their public keys (addresses) are encoded with SS58. Ethereum accounts are based on ECDSA and their public keys (addresses) are hex encoded.
+
+10. Q: Where can I find more information about Reef?
+    A: You can find more information about Reef on their Github page, Remix, or Console.

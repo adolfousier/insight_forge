@@ -1,0 +1,20 @@
+1. **Q:** Who is becoming a validator for?
+   **A:** Becoming a validator is for those who have strong technical skills, quick problem-solving ability, and good communication skills. They should also be able to contribute to the ecosystem.
+2. **Q:** What are the responsibilities of a validator?
+   **A:** The core responsibility of a validator is reliable block production. However, they may also provide additional services such as hosting nodes, developing and maintaining tooling and infrastructure, and identity management.
+3. **Q:** How to start a validator node?
+   **A:** To start a validator node, use the command `./reef-node --validator --chain mainnet --base-path /reef/validator --execution wasm --port 30333 --ws-port 9944 --rpc-port 9933 --rpc-methods Unsafe --no-mdns --no-private-ipv4 --no-prometheus --no-telemetry --name MyValidatorNode`
+4. **Q:** Why is the `--rpc-methods Unsafe` flag necessary?
+   **A:** The `--rpc-methods Unsafe` flag is necessary to enable key management endpoints for validator setup. However, it should be omitted once the validator is configured.
+5. **Q:** How to set the session keys?
+   **A:** There are two options for setting the session keys: (1) generating the keys within the node using `author_rotateKeys` RPC method, or (2) generating them offline and submitting via `author_setKeys` option.
+6. **Q:** What is the purpose of the `author_insertKey` RPC method?
+   **A:** The `author_insertKey` RPC method is used to submit the seed+key derivation paths (suri) and the corresponding AccountId’s for all session keys via RPC.
+7. **Q:** How to automatically start the Reef node on boot?
+   **A:** To automatically start the Reef node on boot, create a systemd service from the provided template and make sure to configure the `--base-path` and the sentry nodes if you have them.
+8. **Q:** What is the purpose of the `staking.bond` command?
+   **A:** The `staking.bond` command is used to bond funds to a stash account, which is the same as when bonding as Nominators.
+9. **Q:** What is the purpose of the `session.validate` command?
+   **A:** The `session.validate` command is used to signal that you want to become a validator.
+10. **Q:** How to set on-chain identity for your address?
+   **A:** To set on-chain identity for your address, use the console to set the identity and call `identity.requestJudgement()` with the fee of 100 REEF. The identities are verified by the “REEF ECOSYSTEM” registrar.

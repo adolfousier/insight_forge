@@ -1,0 +1,20 @@
+1. Q: What is the latest version of Reef live on mainnet?
+   A: Reef v10 is the latest version of Reef live on mainnet.
+2. Q: When was Reefscan v2 launched?
+   A: Reefscan v2 was launched on February 20, 2022.
+3. Q: What was the purpose of the Reef testnet stress test?
+   A: The Reef testnet stress test was conducted to test the network's performance and stability.
+4. Q: When did Reef chain v8 go live on mainnet?
+   A: Reef chain v8 went live on mainnet on November 1, 2021.
+5. Q: What is the significance of the Canary Mainnet launch?
+   A: The Canary Mainnet launch marked a significant milestone in Reef's development, as it was the first version of the network to be launched on the mainnet.
+6. Q: How many testnets has Reef had so far?
+   A: Reef has had five testnets so far, with the latest one being Testnet 5.
+7. Q: What is Reefscan?
+   A: Reefscan is a tool used for monitoring and analyzing the Reef blockchain.
+8. Q: What is Remix in the context of Reef?
+   A: Remix is a browser-based integrated development environment used for building and testing smart contracts on the Reef blockchain.
+9. Q: What is the Console in the context of Reef?
+   A: The Console is a tool used for interacting with the Reef blockchain, allowing users to execute commands and view the results.
+10. Q: Where can I find more information about Reef?
+    A: You can find more information about Reef on their official GitHub page, which contains documentation, source code, and other resources.

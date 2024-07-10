@@ -1,0 +1,29 @@
+1. Q: What is the purpose of the stress tests on Reef testnet?
+   A: The purpose of the stress tests on Reef testnet is to benchmark Reef chain's performance.
+
+2. Q: What is the current runtime and configuration of Reef testnet?
+   A: Reef testnet is currently running the same runtime and configuration as Reef mainnet.
+
+3. Q: How were the transactions broadcasted during the stress test?
+   A: The transactions were broadcasted through a regular Reef node, without any optimizations.
+
+4. Q: What types of transactions were prepared and broadcasted for the stress test?
+   A: Two types of transactions were prepared and broadcasted: ERC-20 token transfers for EVM throughput, and slightly more complex on-chain transfers.
+
+5. Q: What was the yield of the EVM token transfer test?
+   A: The EVM token transfer test yielded 550 transactions per second (TPS).
+
+6. Q: What was the yield of the on-chain transfer test?
+   A: The on-chain transfer test yielded 465 TPS.
+
+7. Q: How does Reef chain's current throughput compare to Ethereum's?
+   A: Reef chain's current throughput is around 20x higher than Ethereum's, thanks to the more efficient NPoS consensus and modern blockchain architecture.
+
+8. Q: How can Reef chain scale its throughput further?
+   A: Reef chain can scale its throughput further by increasing block weight limit and by increasing the compute time allowance.
+
+9. Q: What is the current compute time allowance on Reef chain?
+   A: The current allowance is 2 seconds out of 10 seconds block time.
+
+10. Q: What is the minimum hardware requirement to run a full node on Reef chain?
+   A: A $20/mo VPS should be sufficient to run a full node on Reef chain.
