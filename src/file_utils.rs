@@ -36,7 +36,7 @@ pub fn filename_to_url(filename: &str) -> String {
 pub fn save_content_to_file(content: &str, filename: &str) -> Result<()> {
     let dir = Path::new("./src/data/scraped_content");
     fs::create_dir_all(dir)?;
-    let filepath = dir.join(format!("{}.txt", filename));
+    let filepath = dir.join(format!("{}.md", filename));
     let mut file = File::create(filepath)?;
     file.write_all(content.as_bytes())?;
     Ok(())

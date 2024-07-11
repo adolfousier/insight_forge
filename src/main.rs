@@ -29,7 +29,7 @@ async fn main() -> Result<()> {
         let content = scraper::scrape_url(url, &client).await?;
         let filename = file_utils::url_to_filename(url);
         file_utils::save_content_to_file(&content, &filename)?;
-        println!("Saved content for URL {} to {}.txt", index + 1, filename);
+        println!("Saved content for URL {} to {}.md", index + 1, filename);
     }
 
     // Step 2: Generate FAQs from scraped content
@@ -38,7 +38,7 @@ async fn main() -> Result<()> {
     let mut entries: Vec<_> = fs::read_dir(content_dir)?
         .filter_map(Result::ok)
         .filter(|entry| {
-            entry.path().extension().and_then(|s| s.to_str()) == Some("txt")
+            entry.path().extension().and_then(|s| s.to_str()) == Some("md")
         })
         .collect();
 
@@ -57,7 +57,7 @@ async fn main() -> Result<()> {
             Ok(faq) => {
                 let filename = path.file_stem().unwrap().to_str().unwrap();
                 faq_writer::save_faq_to_file(&faq, filename)?;
-                println!("Saved FAQ for {} to faq_{}.txt", filename, filename);
+                println!("Saved FAQ for {} to faq_{}.md", filename, filename);
             },
             Err(e) => {
                 eprintln!("Error generating FAQ for {:?}: {}", path, e);

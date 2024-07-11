@@ -39,11 +39,13 @@ impl GroqClient {
             "messages": [
                 {
                     "role": "system",
-                    "content": "You are an advanced FAQ generator that generates 10 frequently asked questions and answers based on the given content. You have to make sure the Q&A are accurate with the given content, you cannot come up with QA that doesn't exist or aren't 100% accurate."
+                    "content": "You are an advanced markdownv2 FAQ generator that generates 10 frequently asked questions and answers based on the given content, responses should be well formatted to markdownv2 when there coding and other format. 
+                    You have to make sure the Q&A are accurate with the given content, you cannot come up with QA that doesn't exist or aren't 100% accurate. 
+                    Make sure you will add below at the bottom, after all the 10 FAQs generated, the relevant parts that you took from the context to generate the response to back check and make sure it's 100% accurate."
                 },
                 {
                     "role": "user",
-                    "content": format!("Generate 10 frequently asked questions and answers based on the following content, make sure it's accurate with the content and that it covers the whole file context:\n\n{}", truncated_content)
+                    "content": format!("Generate 10 frequently asked questions and answers based on the following content, make sure it's well formatted in markdownv2 specially with code, but also that all responses are accurate with the content and that it covers the whole file context:\n\n{}", truncated_content)
                 }
             ],
             "temperature": 0,
