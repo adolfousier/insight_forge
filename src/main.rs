@@ -4,7 +4,6 @@ mod file_utils;
 mod scraper;
 mod faq_writer;
 mod html_to_md;
-
 use anyhow::{Context, Result};
 use std::env;
 use std::path::Path;
@@ -27,7 +26,6 @@ async fn main() -> Result<()> {
     for (index, url) in urls.iter().enumerate() {
         let filename = file_utils::url_to_filename(url);
         let file_path = Path::new("./src/data/scraped_content").join(format!("{}.md", filename));
-
         if !file_path.exists() {
             println!("Scraping URL {}: {}", index + 1, url);
             let html_content = scraper::scrape_url(url, &client).await?;
@@ -42,30 +40,33 @@ async fn main() -> Result<()> {
     // Step 2: Generate FAQs from scraped content
     let mut groq_client = chat_groq::GroqClient::new(groq_api_key);
     let content_dir = Path::new("./src/data/scraped_content");
-    let mut entries: Vec<_> = fs::read_dir(content_dir)?
+    let faq_dir = Path::new("./src/data/faq");
+
+    // Create faq directory if it doesn't exist
+    fs::create_dir_all(faq_dir).context("Failed to create faq directory")?;
+
+    let entries: Vec<_> = fs::read_dir(content_dir)?
         .filter_map(Result::ok)
         .filter(|entry| {
             entry.path().extension().and_then(|s| s.to_str()) == Some("md")
         })
         .collect();
-    entries.sort_by_key(|entry| entry.file_name());
-
-    // Create faq directory if it doesn't exist
-    fs::create_dir_all("./src/data/faq").context("Failed to create faq directory")?;
 
     for entry in entries {
         let path = entry.path();
-        let faq_filename = format!("faq_{}", path.file_stem().unwrap().to_str().unwrap());
-        let faq_path = Path::new("./src/data/faq").join(format!("{}.md", faq_filename));
+        let filename_without_ext = path.file_stem().unwrap().to_str().unwrap();
+        let faq_filename = format!("faq_{}.md", filename_without_ext);
+        let faq_path = faq_dir.join(&faq_filename);
 
         if !faq_path.exists() {
             println!("Generating FAQ for {:?}", path);
             let content = fs::read_to_string(&path)?;
-            let url = file_utils::filename_to_url(&path.file_stem().unwrap().to_str().unwrap());
+            let url = file_utils::filename_to_url(filename_without_ext);
+
             match groq_client.generate_faq_groq(&content, &url).await {
                 Ok(faq) => {
                     faq_writer::save_faq_to_file(&faq, &faq_filename)?;
-                    println!("Saved FAQ for {} to {}.md", faq_filename, faq_filename);
+                    println!("Saved FAQ for {} to {}", filename_without_ext, faq_filename);
                 },
                 Err(e) => {
                     eprintln!("Error generating FAQ for {:?}: {}", path, e);

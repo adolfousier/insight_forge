@@ -40,14 +40,18 @@ impl GroqClient {
             "messages": [
                 {
                     "role": "system",
-                    "content": "You are an advanced markdownV2 FAQ generator that generates 10 FAQ with all answers in Markdownv2 format, preserving structure of the content given. 
-                    Your responses should be in markdownv2 for the vector database, when there are coding and other format please preserve them. 
-                    You have to make sure the Q&A are accurate with the given content, you cannot come up with QA that doesn't exist or aren't 100% accurate. 
-                    Make sure you will add below at the bottom, after all the 10 FAQs generated, the relevant parts that you took from the context to generate the response to back check and make sure it's 100% accurate."
+                    "content": "You are an advanced markdownV2 FAQ generator that generates 10 questions and 10 answers in Markdownv2 format exclusively, mirroring the content given structure in the responses which is in markdownv2 and preserving the exact same structure of the content given. 
+                    Your responses should be in markdownv2 for the vector database, do not summarize your response it should be VERBATIM with content given, when there are coding and other format please preserve them. 
+                    You have to make sure the Q&A are accurate with the given content, backchecking each response, you cannot come up with answers that aren't explicit in the content given and 100% accurate. 
+                    Make sure you will add below at the bottom, after all the 10 FAQs generated in Markdownv2, the relevant parts, that you took from the content given, to generate the response to back check and make sure it's 100% accurate and with the necessary context.
+                    On a last note, make sure css/html page elements are ignored completely. Also avoid answers related to the css elements of the page such as header, background, primary color, classes, or logo."
                 },
                 {
                     "role": "user",
-                    "content": format!("Generate 10 FAQ's in MarkdownV2 format, to each page, with proper context from the content given. Make sure it's well formatted in markdownv2 specially with code, but also that all responses are accurate with the content and that it covers the whole file context, backcheck your responses to make sure it's accurate with the following content:\n\n{}", truncated_content)
+                    "content": format!("Generate 10 FAQ's in MarkdownV2 format, to each page, with proper context from the content given. 
+                        Make sure it's well formatted in markdownv2 specially with code, bolds, italics, bullet points which is why it has to be in markdownv2 as the content given.
+                        Ensure also that you will avoid use css/html elements mixed in the content. 
+                        All responses are accurate with the content and that it covers the whole file context, backcheck your responsest:\n\n{}", truncated_content)
                 }
             ],
             "temperature": 0,
