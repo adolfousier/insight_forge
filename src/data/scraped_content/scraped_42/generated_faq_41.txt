@@ -1,6 +1,0 @@
-
- Reef 
- 
- Twitter GitHub Docs Blog Reef Testnet 3 Posted April 12, 2021 by  Reef Developers  ‐  1 min read Reef Testnet 3 is live. This release contains multiple breaking changes, however the EVM implementation is now considered stable.
-The main focus of this release is extensive testing and deployment of EVM applications on top of Reef chain. With this release we have also shipped the  EVM Playground , which can be used to deploy and
-interact with EVM smart contracts on Reef chain. Spec Sheet  |  Developer Console  |  Block Explorer Reefscan  -  Remix  -  Console About Reef Github

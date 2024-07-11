@@ -1,9 +1,0 @@
-1. **What is the latest version of Reef chain that is live on mainnet?**
-   Reef chain v8 is currently live on mainnet.
-
-2. **What are the major upgrades in Reef v8?**
-   Reef v8 has upgraded from Polkadot Substrate 3 to Substrate 4, upgraded Ethereum virtual machine (EVM) to post London fork, added support for live chain forking in development mode, blockchain database snapshots /w Postgres mirroring, and improved integration tests suite.
-
-3. **Is a node upgrade required for Reef v8?**
-   Yes, a node upgrade to version 4.0.0 is required for Reef v8. However, chain re-sync is not required.
-
