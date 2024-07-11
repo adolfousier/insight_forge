@@ -1,8 +1,9 @@
+```markdown
 # FANA Intelligent FAQ Generator Documentation
 
 ## Overview
 
-The FANA Intelligent FAQ Generator has been updated with significant improvements to the URL scraper and FAQ generator. These updates focus on efficient API usage and rate limit management, implementing token counting, content truncation, and rate limiting to ensure smooth operation within the Groq API's constraints.
+The FANA Intelligent FAQ Generator has been updated with significant improvements to the URL scraper and FAQ generator. These updates focus on efficient API usage, rate limit management, full HTML scraping, and Markdown conversion. The system now implements token counting, content truncation, rate limiting, and HTML-to-Markdown conversion to ensure smooth operation within the Groq API's constraints while preserving rich content from scraped websites.
 
 ## Key Features
 
@@ -70,12 +71,20 @@ stream::iter(entries)
     .await;
 ```
 
+### Full HTML Scraping and Markdown Conversion
+
+The system now scrapes the entire HTML content of each page and converts it to Markdown format, preserving URLs, code formatting, and other structural elements.
+
 ## Detailed Workflow
 
-1. **URL Scraping**: The program scrapes URLs listed in `scrape_urls.txt` and saves the content to individual files in the `scraped_content` directory.
+1. **URL Scraping**: 
+   - The program scrapes URLs listed in `scrape_urls.txt`.
+   - It captures the full HTML content of each page.
+   - The HTML content is converted to Markdown format.
+   - The Markdown content is saved to individual files in the `scraped_content` directory.
 
 2. **FAQ Generation**:
-   - Read content from each file.
+   - Read Markdown content from each file.
    - Count tokens using the `tiktoken-rs` library.
    - Truncate content if it exceeds the maximum token limit.
    - Acquire a rate limit permit before sending the request.
@@ -87,6 +96,39 @@ stream::iter(entries)
 ```rust
 let _permit = self.rate_limiter.acquire_many(total_tokens as u32).await.unwrap();
 ```
+
+## HTML Scraping and Markdown Conversion
+
+### Key Components
+
+1. **Full HTML Scraping**: The scraper now captures the entire HTML of each page.
+
+2. **HTML to Markdown Conversion**: Utilizes the `html2md` library to convert scraped HTML content into Markdown format.
+
+3. **Preservation of Formatting**: The conversion process maintains URLs, code blocks, and basic text formatting from the original HTML.
+
+### Implementation Details
+
+1. **Updated Scraper**:
+   The `scrape_url` function in `scraper.rs` now returns the full HTML content:
+
+   ```rust
+   pub async fn scrape_url(url: &str, client: &Client) -> Result<String> {
+       let response = client.get(url).send().await?.text().await?;
+       Ok(response)
+   }
+   ```
+
+2. **HTML to Markdown Conversion**:
+   A new module `html_to_md.rs` handles the conversion:
+
+   ```rust
+   use html2md::parse_html;
+
+   pub fn convert_html_to_markdown(html: &str) -> String {
+       parse_html(html)
+   }
+   ```
 
 ## Importance of API Usage Control
 
@@ -129,22 +171,16 @@ let _permit = self.rate_limiter.acquire_many(total_tokens as u32).await.unwrap()
     cargo run
     ```
 
-### Example Code
-
-Here is an example of how to use the token counting and truncation function in your Rust code:
-
-```rust
-use tiktoken_rs::p50k_base;
-
-const MAX_TOKENS_PER_REQUEST: usize = 4000;
-
-fn truncate_content_by_tokens(content: &str, max_tokens: usize, bpe: &tiktoken_rs::CoreBPE) -> String {
-    let tokens = bpe.encode_ordinary(content);
-    let truncated_tokens = tokens.into_iter().take(max_tokens).collect::<Vec<_>>();
-    bpe.decode(truncated_tokens).unwrap()
-}
-```
-
 ## Conclusion
 
-The updates to the FANA Intelligent FAQ Generator enhance its efficiency and reliability, making it better suited for handling large data volumes while complying with API constraints. These improvements ensure optimal performance, scalability, and resource usage.
+The updates to the FANA Intelligent FAQ Generator enhance its efficiency, reliability, and content preservation capabilities. The addition of full HTML scraping and Markdown conversion allows for richer content processing while still complying with API constraints. These improvements ensure optimal performance, scalability, and resource usage, making the system better suited for handling large data volumes and generating high-quality FAQs.
+
+## Considerations
+
+- Complex HTML structures or specific code formatting might require additional fine-tuning of the conversion process.
+- Always respect websites' terms of service and robots.txt files when scraping content.
+- Consider implementing delays between requests to avoid overwhelming target servers.
+```
+
+This updated documentation now covers all aspects of the FANA Intelligent FAQ Generator, including the new HTML scraping and Markdown conversion features, while maintaining the information about token counting, rate limiting, and other important aspects of the system.
+
