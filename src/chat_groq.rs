@@ -8,10 +8,8 @@ use tiktoken_rs::p50k_base;
 use tokio::time::Instant;
 use tokio::time::Duration;
 
-
 const MAX_TOKENS_PER_MINUTE: usize = 5000;
 const MAX_TOKENS_PER_REQUEST: usize = 4000;
-
 
 #[derive(Clone)]
 pub struct GroqClient {
@@ -19,15 +17,17 @@ pub struct GroqClient {
     api_key: String,
     rate_limiter: Arc<Semaphore>,
     last_request_time: Instant,
+    faq_count: usize,
 }
 
 impl GroqClient {
-    pub fn new(api_key: String) -> Self {
+    pub fn new(api_key: String, faq_count: usize) -> Self {
         Self {
             client: Client::new(),
             api_key,
             rate_limiter: Arc::new(Semaphore::new(MAX_TOKENS_PER_MINUTE)),
             last_request_time: Instant::now(),
+            faq_count,
         }
     }
 
@@ -36,22 +36,23 @@ impl GroqClient {
         let truncated_content = truncate_content_by_tokens(content, MAX_TOKENS_PER_REQUEST / 2, &bpe);
         
         let payload = json!({
-            "model": "mixtral-8x7b-32768",
+            "model": "llama-3.1-8b-instant",
             "messages": [
                 {
                     "role": "system",
-                    "content": "You are an advanced markdownV2 FAQ generator that generates 10 questions and 10 answers in Markdownv2 format exclusively, mirroring the content given structure in the responses which is in markdownv2 and preserving the exact same structure of the content given. 
+                    "content": format!("You are an advanced markdownV2 FAQ generator that generates {} questions and {} answers in Markdownv2 format exclusively, mirroring the content given structure in the responses which is in markdownv2 and preserving the exact same structure of the content given. 
+                    Make sure all urls that are on each page are included in your response and relevant to the content. 
                     Your responses should be in markdownv2 for the vector database, do not summarize your response it should be VERBATIM with content given, when there are coding and other format please preserve them. 
                     You have to make sure the Q&A are accurate with the given content, backchecking each response, you cannot come up with answers that aren't explicit in the content given and 100% accurate. 
-                    Make sure you will add below at the bottom, after all the 10 FAQs generated in Markdownv2, the relevant parts, that you took from the content given, to generate the response to back check and make sure it's 100% accurate and with the necessary context.
-                    On a last note, make sure css/html page elements are ignored completely. Also avoid answers related to the css elements of the page such as header, background, primary color, classes, or logo."
+                    Make sure you will add below at the bottom, after all the {} FAQs generated in Markdownv2, the relevant parts, that you took from the content given, to generate the response to back check and make sure it's 100% accurate and with the necessary context.
+                    On a last note, make sure css/html page elements are ignored completely. Also avoid answers related to the css elements of the page such as header, background, primary color, classes, or logo.", self.faq_count, self.faq_count, self.faq_count)
                 },
                 {
                     "role": "user",
-                    "content": format!("Generate 10 FAQ's in MarkdownV2 format, to each page, with proper context from the content given. 
+                    "content": format!("Generate {} FAQ's in MarkdownV2 format, to each page, with proper context from the content given. 
                         Make sure it's well formatted in markdownv2 specially with code, bolds, italics, bullet points which is why it has to be in markdownv2 as the content given.
                         Ensure also that you will avoid use css/html elements mixed in the content. 
-                        All responses are accurate with the content and that it covers the whole file context, backcheck your responsest:\n\n{}", truncated_content)
+                        All responses are accurate with the content and that it covers the whole file context, backcheck your responsest:\n\n{}", self.faq_count, truncated_content)
                 }
             ],
             "temperature": 0,

@@ -8,6 +8,26 @@ use anyhow::{Context, Result};
 use std::env;
 use std::path::Path;
 use std::fs;
+use std::io::{self, BufRead};
+
+fn get_user_input() -> Result<(usize, Vec<String>)> {
+    println!("How many FAQs do you want per page?");
+    let mut input = String::new();
+    io::stdin().read_line(&mut input)?;
+    let faq_count: usize = input.trim().parse()?;
+
+    println!("Please share the URLs to scrape, 1 per line. Enter a blank line to finish:");
+    let mut urls = Vec::new();
+    for line in io::stdin().lock().lines() {
+        let line = line?;
+        if line.trim().is_empty() {
+            break;
+        }
+        urls.push(line);
+    }
+
+    Ok((faq_count, urls))
+}
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -15,13 +35,13 @@ async fn main() -> Result<()> {
     let groq_api_key = env::var("GROQ_API_KEY").context("GROQ_API_KEY not set")?;
     let client = reqwest::Client::new();
 
-    // Create data directory if it doesn't exist
+    // Get user input
+    let (faq_count, urls) = get_user_input()?;
+
+    // Create directories
     fs::create_dir_all("./src/data").context("Failed to create data directory")?;
-
-    let urls = file_utils::read_urls_from_file("./src/data/scrape_urls.txt")?;
-
-    // Create scraped_content directory if it doesn't exist
     fs::create_dir_all("./src/data/scraped_content").context("Failed to create scraped_content directory")?;
+    fs::create_dir_all("./src/data/faq").context("Failed to create faq directory")?;
 
     for (index, url) in urls.iter().enumerate() {
         let filename = file_utils::url_to_filename(url);
@@ -37,13 +57,10 @@ async fn main() -> Result<()> {
         }
     }
 
-    // Step 2: Generate FAQs from scraped content
-    let mut groq_client = chat_groq::GroqClient::new(groq_api_key);
+    // Generate FAQs from scraped content
+    let mut groq_client = chat_groq::GroqClient::new(groq_api_key, faq_count);
     let content_dir = Path::new("./src/data/scraped_content");
     let faq_dir = Path::new("./src/data/faq");
-
-    // Create faq directory if it doesn't exist
-    fs::create_dir_all(faq_dir).context("Failed to create faq directory")?;
 
     let entries: Vec<_> = fs::read_dir(content_dir)?
         .filter_map(Result::ok)

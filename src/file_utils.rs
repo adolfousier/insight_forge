@@ -1,19 +1,11 @@
 // file_utils.rs
-use anyhow::{Context, Result};
+use anyhow::Result;
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Write};
+use std::io::Write;
 use std::path::Path;
 use url::Url;
 
-pub fn read_urls_from_file(filename: &str) -> Result<Vec<String>> {
-    let file = File::open(filename).context("Failed to open URL file")?;
-    let reader = BufReader::new(file);
-    let urls: Result<Vec<String>> = reader
-        .lines()
-        .map(|line| line.context("Failed to read line from URL file"))
-        .collect();
-    urls
-}
+
 
 pub fn url_to_filename(url: &str) -> String {
     let parsed_url = Url::parse(url).unwrap();
