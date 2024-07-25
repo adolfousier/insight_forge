@@ -278,6 +278,8 @@ dependencies = [
  "dotenv",
  "futures",
  "html2md",
+ "lazy_static",
+ "regex",
  "reqwest",
  "scraper",
  "serde",

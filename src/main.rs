@@ -16,7 +16,7 @@ fn get_user_input() -> Result<(usize, Vec<String>)> {
     io::stdin().read_line(&mut input)?;
     let faq_count: usize = input.trim().parse()?;
 
-    println!("Please share the URLs to scrape, 1 per line. Enter a blank line to finish:");
+    println!("Please paste the URLs to scrape, 1 per line. Enter a blank line to finish:");
     let mut urls = Vec::new();
     for line in io::stdin().lock().lines() {
         let line = line?;
@@ -45,15 +45,22 @@ async fn main() -> Result<()> {
 
     for (index, url) in urls.iter().enumerate() {
         let filename = file_utils::url_to_filename(url);
-        let file_path = Path::new("./src/data/scraped_content").join(format!("{}.md", filename));
-        if !file_path.exists() {
+        let full_html_path = Path::new("./src/data/scraped_content").join(format!("{}_full.md", filename));
+        let cleaned_html_path = Path::new("./src/data/scraped_content").join(format!("{}_cleaned.md", filename));
+        let markdown_path = Path::new("./src/data/scraped_content").join(format!("{}.md", filename));
+
+        if !full_html_path.exists() || !cleaned_html_path.exists() || !markdown_path.exists() {
             println!("Scraping URL {}: {}", index + 1, url);
-            let html_content = scraper::scrape_url(url, &client).await?;
-            let markdown_content = html_to_md::convert_html_to_markdown(&html_content);
-            file_utils::save_content_to_file(&markdown_content, &filename)?;
-            println!("Saved content for URL {} to {}.md", index + 1, filename);
+            let (full_html, cleaned_html) = scraper::scrape_url(url, &client).await?;
+            let markdown_content = html_to_md::convert_html_to_markdown(&cleaned_html);
+
+            fs::write(&full_html_path, &full_html)?;
+            fs::write(&cleaned_html_path, &cleaned_html)?;
+            fs::write(&markdown_path, &markdown_content)?;
+
+            println!("Saved content for URL {} to {:?}, {:?}, and {:?}", index + 1, full_html_path, cleaned_html_path, markdown_path);
         } else {
-            println!("File already exists for URL {}: {}", index + 1, url);
+            println!("Files already exist for URL {}: {}", index + 1, url);
         }
     }
 
