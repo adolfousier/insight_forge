@@ -1,8 +1,5 @@
 // file_utils.rs
-use anyhow::Result;
-use std::fs::{self, File};
-use std::io::Write;
-use std::path::Path;
+
 use url::Url;
 
 
@@ -26,11 +23,4 @@ pub fn filename_to_url(filename: &str) -> String {
     format!("https://{}/{}", domain, path)
 }
 
-pub fn _save_content_to_file(content: &str, filename: &str) -> Result<()> {
-    let dir = Path::new("./src/data/scraped_content");
-    fs::create_dir_all(dir)?;
-    let filepath = dir.join(format!("{}.md", filename));
-    let mut file = File::create(filepath)?;
-    file.write_all(content.as_bytes())?;
-    Ok(())
-}
+
