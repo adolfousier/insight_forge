@@ -99,25 +99,6 @@ impl GroqClient {
 
         let json: serde_json::Value = serde_json::from_str(&body).context("Failed to parse JSON response")?;
 
-        // Extract timing information
-        if let Some(usage) = json["usage"].as_object() {
-            let prompt_tokens = usage.get("prompt_tokens").and_then(serde_json::Value::as_u64).unwrap_or(0);
-            let completion_tokens = usage.get("completion_tokens").and_then(serde_json::Value::as_u64).unwrap_or(0);
-            let total_tokens = usage.get("total_tokens").and_then(serde_json::Value::as_u64).unwrap_or(0);
-            
-            let prompt_time = usage.get("prompt_time").and_then(serde_json::Value::as_f64).unwrap_or(0.0);
-            let completion_time = usage.get("completion_time").and_then(serde_json::Value::as_f64).unwrap_or(0.0);
-            let total_time = usage.get("total_time").and_then(serde_json::Value::as_f64).unwrap_or(0.0);
-            
-            info!("Token usage - Prompt tokens: {}, Completion tokens: {}, Total tokens: {}", 
-                prompt_tokens, completion_tokens, total_tokens);
-            info!("Response times - Prompt time: {:.6} seconds, Completion time: {:.6} seconds, Total time: {:.6} seconds", 
-                prompt_time, completion_time, total_time);
-        }
-
-        let elapsed_time = start_time.elapsed();
-        info!("Total FAQ generation time: {:.6} seconds", elapsed_time.as_secs_f64());
-
         json["choices"].get(0)
             .and_then(|choice| choice["message"]["content"].as_str())
             .map(String::from)
