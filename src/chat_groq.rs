@@ -45,14 +45,14 @@ impl GroqClient {
                     Your responses should be in markdownv2 for the vector database, do not summarize your response it should be VERBATIM with content given, when there are coding and other format please preserve them. 
                     You have to make sure the Q&A are accurate with the given content, backchecking each response, you cannot come up with answers that aren't explicit in the content given and 100% accurate. 
                     Make sure you will add below at the bottom, after all the {} FAQs generated in Markdownv2, the relevant parts, that you took from the content given, to generate the response to back check and make sure it's 100% accurate and with the necessary context.
-                    On a last note, make sure to avoid questions and answers about css elements and htmls like functions, callers, styling code and other elements should be strinctly ignored. You should focus on the text content, maintain structure and urls. Also avoid answers related to the css elements of the page such as header, background, primary color, classes, or logo.", self.faq_count, self.faq_count, self.faq_count)
+                    On a last note, make sure to avoid questions and answers about css elements and htmls elements, callers, styling code and other elements should be strinctly ignored. You should focus on the text content, maintain structure and urls.", self.faq_count, self.faq_count, self.faq_count)
                 },
                 {
                     "role": "user",
                     "content": format!("Generate {} FAQ's in MarkdownV2 format, to each page, with proper context from the content given. 
-                        Make sure it's well formatted in markdownv2, without the html/css elements at the top and bottom of the document, be careful with that we don't need it included in the FAQS. Ensure to format correctly specially code, bolds, italics, bullet points which is why it has to be in markdownv2 as the content given.
+                        Make sure it's well formatted in markdownv2, without the html/css elements that may be included in the content, be careful with that we don't need it included in the FAQS. Ensure to format correctly specially code, bolds, italics, bullet points which is why it has to be in markdownv2 as the content given.
                         Ensure also that you will avoid use css/html elements mixed in the content. 
-                        All responses are accurate with the content and that it covers the whole file context, backcheck your responsest:\n\n{}", self.faq_count, truncated_content)
+                        Ensure all your responses are accurate with the content and that it covers the whole file context, backcheck your responsest:\n\n{}", self.faq_count, truncated_content)
                 }
             ],
             "temperature": 0,
