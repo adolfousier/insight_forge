@@ -1,8 +1,12 @@
 // scraper.rs
 use anyhow::Result;
+use reqwest::Url; 
 use reqwest::Client;
 use regex::Regex;
 use lazy_static::lazy_static;
+use headless_chrome::{Browser, LaunchOptionsBuilder};
+use headless_chrome::{Browser, LaunchOptionsBuilder};
+use std::time::Duration;
 
 lazy_static! {
     static ref SCRIPT_RE: Regex = Regex::new(r"(?is)<script.*?</script>").unwrap();
@@ -53,8 +57,24 @@ fn clean_html(html: &str) -> String {
     cleaned
 }
 
-pub async fn scrape_url(url: &str, client: &Client) -> Result<(String, String)> {
-    let response = client.get(url).send().await?.text().await?;
-    let cleaned_html = clean_html(&response);
-    Ok((response, cleaned_html))
+pub async fn scrape_url(url: &str, _client: &Client) -> Result<(String, String)> {
+    let browser = Browser::new(
+        LaunchOptionsBuilder::default()
+            .headless(true)
+            .build()
+            .map_err(|e| anyhow!("Failed to create browser: {}", e))?
+    )?;
+
+    let tab = browser.wait_for_initial_tab()?;
+
+    tab.navigate_to(url)?;
+    tab.wait_for_element("body")?;  // Wait for the body to ensure page is loaded
+    
+    // Wait a bit more to allow for any dynamic content to load
+    std::thread::sleep(Duration::from_secs(5));
+
+    let html = tab.get_content()?;
+    let cleaned_html = clean_html(&html);
+
+    Ok((html, cleaned_html))
 }
