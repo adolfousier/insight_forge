@@ -1,11 +1,10 @@
 // scraper.rs
+use anyhow::anyhow;
 use anyhow::Result;
-use reqwest::Url; 
-use reqwest::Client;
-use regex::Regex;
+use headless_chrome::{Browser, LaunchOptionsBuilder};
 use lazy_static::lazy_static;
-use headless_chrome::{Browser, LaunchOptionsBuilder};
-use headless_chrome::{Browser, LaunchOptionsBuilder};
+use regex::Regex;
+use reqwest::Client;
 use std::time::Duration;
 
 lazy_static! {
@@ -62,14 +61,14 @@ pub async fn scrape_url(url: &str, _client: &Client) -> Result<(String, String)>
         LaunchOptionsBuilder::default()
             .headless(true)
             .build()
-            .map_err(|e| anyhow!("Failed to create browser: {}", e))?
+            .map_err(|e| anyhow!("Failed to create browser: {}", e))?,
     )?;
 
-    let tab = browser.wait_for_initial_tab()?;
+    let tab = browser.new_tab()?; // Use new_tab() instead of wait_for_initial_tab()
 
     tab.navigate_to(url)?;
-    tab.wait_for_element("body")?;  // Wait for the body to ensure page is loaded
-    
+    tab.wait_for_element("body")?; // Wait for the body to ensure page is loaded
+
     // Wait a bit more to allow for any dynamic content to load
     std::thread::sleep(Duration::from_secs(5));
 
