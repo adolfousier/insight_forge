@@ -1,15 +1,19 @@
 // main.rs
-mod chat_groq;
-mod file_utils;
-mod scraper;
-mod faq_writer;
-mod html_to_md;
+mod handlers;
+
 // mod react_agent;
+
+use crate::handlers::chat_groq;
+use crate::handlers::faq_writer;
+use crate::handlers::file_utils;
+use crate::handlers::html_to_md;
+use crate::handlers::scraper;
+
 use anyhow::{Context, Result};
 use std::env;
-use std::path::Path;
 use std::fs;
 use std::io::{self, BufRead};
+use std::path::Path;
 
 fn get_user_input() -> Result<(usize, Vec<String>)> {
     println!("How many FAQs do you want per page?");
@@ -41,14 +45,18 @@ async fn main() -> Result<()> {
 
     // Create directories
     fs::create_dir_all("./src/data").context("Failed to create data directory")?;
-    fs::create_dir_all("./src/data/scraped_content").context("Failed to create scraped_content directory")?;
+    fs::create_dir_all("./src/data/scraped_content")
+        .context("Failed to create scraped_content directory")?;
     fs::create_dir_all("./src/data/faq").context("Failed to create faq directory")?;
 
     for (index, url) in urls.iter().enumerate() {
         let filename = file_utils::url_to_filename(url);
-        let full_html_path = Path::new("./src/data/scraped_content").join(format!("{}_full.md", filename));
-        let cleaned_html_path = Path::new("./src/data/scraped_content").join(format!("{}_cleaned.md", filename));
-        let markdown_path = Path::new("./src/data/scraped_content").join(format!("{}.md", filename));
+        let full_html_path =
+            Path::new("./src/data/scraped_content").join(format!("{}_full.md", filename));
+        let cleaned_html_path =
+            Path::new("./src/data/scraped_content").join(format!("{}_cleaned.md", filename));
+        let markdown_path =
+            Path::new("./src/data/scraped_content").join(format!("{}.md", filename));
 
         if !full_html_path.exists() || !cleaned_html_path.exists() || !markdown_path.exists() {
             println!("Scraping URL {}: {}", index + 1, url);
@@ -59,7 +67,13 @@ async fn main() -> Result<()> {
             fs::write(&cleaned_html_path, &cleaned_html)?;
             fs::write(&markdown_path, &markdown_content)?;
 
-            println!("Saved content for URL {} to {:?}, {:?}, and {:?}", index + 1, full_html_path, cleaned_html_path, markdown_path);
+            println!(
+                "Saved content for URL {} to {:?}, {:?}, and {:?}",
+                index + 1,
+                full_html_path,
+                cleaned_html_path,
+                markdown_path
+            );
         } else {
             println!("Files already exist for URL {}: {}", index + 1, url);
         }
@@ -72,9 +86,7 @@ async fn main() -> Result<()> {
 
     let entries: Vec<_> = fs::read_dir(content_dir)?
         .filter_map(Result::ok)
-        .filter(|entry| {
-            entry.path().extension().and_then(|s| s.to_str()) == Some("md")
-        })
+        .filter(|entry| entry.path().extension().and_then(|s| s.to_str()) == Some("md"))
         .collect();
 
     for entry in entries {
@@ -92,7 +104,7 @@ async fn main() -> Result<()> {
                 Ok(faq) => {
                     faq_writer::save_faq_to_file(&faq, &faq_filename)?;
                     println!("Saved FAQ for {} to {}", filename_without_ext, faq_filename);
-                },
+                }
                 Err(e) => {
                     eprintln!("Error generating FAQ for {:?}: {}", path, e);
                 }
