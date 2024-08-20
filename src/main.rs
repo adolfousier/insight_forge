@@ -1,8 +1,6 @@
 // main.rs
 mod handlers;
 
-// mod react_agent;
-
 use crate::handlers::chat_groq;
 use crate::handlers::faq_writer;
 use crate::handlers::file_utils;
@@ -38,7 +36,6 @@ fn get_user_input() -> Result<(usize, Vec<String>)> {
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
     let groq_api_key = env::var("GROQ_API_KEY").context("GROQ_API_KEY not set")?;
-    let client = reqwest::Client::new();
 
     // Get user input
     let (faq_count, urls) = get_user_input()?;
@@ -60,11 +57,11 @@ async fn main() -> Result<()> {
 
         if !full_html_path.exists() || !cleaned_html_path.exists() || !markdown_path.exists() {
             println!("Scraping URL {}: {}", index + 1, url);
-            let (full_html, cleaned_html) = scraper::scrape_url(url, &client).await?;
-            let markdown_content = html_to_md::convert_html_to_markdown(&cleaned_html);
+            let html_content = scraper::scrape_url(url).await?;
+            let markdown_content = html_to_md::convert_html_to_markdown(&html_content);
 
-            fs::write(&full_html_path, &full_html)?;
-            fs::write(&cleaned_html_path, &cleaned_html)?;
+            fs::write(&full_html_path, &html_content)?;
+            fs::write(&cleaned_html_path, &html_content)?; // We're not cleaning HTML separately now
             fs::write(&markdown_path, &markdown_content)?;
 
             println!(
@@ -116,3 +113,4 @@ async fn main() -> Result<()> {
 
     Ok(())
 }
+
