@@ -2,6 +2,7 @@
 use crate::handlers::html_cleaner::clean_html;
 use anyhow::{Context, Result};
 use thirtyfour::prelude::*;
+use tokio::time::{sleep, Duration};
 
 pub async fn scrape_url(url: &str) -> Result<String> {
     // Set up ChromeCapabilities with the user agent
@@ -26,6 +27,17 @@ pub async fn scrape_url(url: &str) -> Result<String> {
         .find(By::Css("body"))
         .await
         .context("Failed to find body element")?;
+
+    // Scroll to the bottom of the page
+    let js = "window.scrollTo(0, document.body.scrollHeight)";
+    let args = vec![];
+    driver
+        .execute(js, args)
+        .await
+        .context("Failed to execute script")?;
+
+    // Wait for the content to load after scrolling
+    sleep(Duration::from_millis(1500)).await;
 
     // Get the page source
     let page_source = driver.source().await.context("Failed to get page source")?;
