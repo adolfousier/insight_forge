@@ -79,7 +79,7 @@ async fn main() -> Result<()> {
     // Generate FAQs from scraped content
     let mut groq_client = chat_groq::GroqClient::new(groq_api_key, faq_count);
     let content_dir = Path::new("./src/data/scraped_content");
-    let faq_dir = Path::new("./src/data/faq");
+    let faq_dir = Path::new("./src/data/scraped_content/faq");
 
     let entries: Vec<_> = fs::read_dir(content_dir)?
         .filter_map(Result::ok)
@@ -113,4 +113,3 @@ async fn main() -> Result<()> {
 
     Ok(())
 }
-
