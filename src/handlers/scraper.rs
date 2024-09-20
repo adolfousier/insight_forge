@@ -16,6 +16,10 @@ lazy_static! {
     static ref FOOTER_RE: Regex = Regex::new(r#"(?is)<footer.*?</footer>"#).unwrap();
     static ref TRUSTED_PARTNERS_RE: Regex =
         Regex::new(r#"(?is)Trusted by global partners[\s\S]*?(<h|\z)"#).unwrap();
+    static ref DISCLAIMER_RE: Regex =
+        Regex::new(r#"(?is)<div[^>]*class=['"]content dsclmr['"].*?</div>"#).unwrap();
+    static ref DARK_FOOTER_RE: Regex =
+        Regex::new(r#"(?is)<div[^>]*class=['"]footer dark['"].*?</div>"#).unwrap();
 }
 
 pub fn clean_html(html: &str) -> String {
@@ -26,6 +30,8 @@ pub fn clean_html(html: &str) -> String {
     cleaned = PARTNERS_RE.replace_all(&cleaned, "").to_string();
     cleaned = FOOTER_RE.replace_all(&cleaned, "").to_string();
     cleaned = TRUSTED_PARTNERS_RE.replace_all(&cleaned, "$1").to_string();
+    cleaned = DISCLAIMER_RE.replace_all(&cleaned, "").to_string();
+    cleaned = DARK_FOOTER_RE.replace_all(&cleaned, "").to_string();
     cleaned = WHITESPACE_RE.replace_all(cleaned.trim(), " ").to_string();
     cleaned
 }
