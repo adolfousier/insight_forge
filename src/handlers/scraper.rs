@@ -13,40 +13,13 @@ lazy_static! {
     static ref PARTNERS_RE: Regex =
         Regex::new(r#"(?is)<section[^>]*class=['"]([^'"]*g_partners[^'"]*)['"]\s*>.*?</section>"#)
             .unwrap();
-    static ref FOOTER_RE: Regex =
-        Regex::new(r#"(?is)<footer\s*class="dark">[\s\S]*?</footer>"#).unwrap();
-    static ref FOOTER_DIV_RE: Regex =
-        Regex::new(r#"(?is)<div[^>]*class=['"]footer\s*dark['"][\s\S]*?</div>"#).unwrap();
-    static ref DISCLAIMER_RE: Regex =
-        Regex::new(r#"(?is)<div[^>]*class=['"]content\s*dsclmr['"][\s\S]*?</div>"#).unwrap();
+    static ref FOOTER_RE: Regex = Regex::new(r#"(?is)<footer.*?</footer>"#).unwrap();
     static ref TRUSTED_PARTNERS_RE: Regex =
         Regex::new(r#"(?is)Trusted by global partners[\s\S]*?(<h|\z)"#).unwrap();
-    static ref SOCIAL_LINKS_RE: Regex =
-        Regex::new(r#"(?is)<a[^>]*>\s*<img[^>]*>\s*(?:LinkedIn|Youtube|Medium|Twitter)\s*</a>"#)
-            .unwrap();
-    static ref PRODUCT_SECTION_RE: Regex =
-        Regex::new(r#"(?is)<h4>\s*Products\s*</h4>[\s\S]*?(<h4|$)"#).unwrap();
-    static ref SOLUTIONS_SECTION_RE: Regex =
-        Regex::new(r#"(?is)<h4>\s*Solutions\s*</h4>[\s\S]*?(<h4|$)"#).unwrap();
-    static ref COMPANY_SECTION_RE: Regex =
-        Regex::new(r#"(?is)<h4>\s*Company\s*</h4>[\s\S]*?(<h4|$)"#).unwrap();
-    static ref LEGAL_SECTION_RE: Regex =
-        Regex::new(r#"(?is)<h4>\s*Legal\s*</h4>[\s\S]*?(<h4|$)"#).unwrap();
-    static ref HELP_SECTION_RE: Regex =
-        Regex::new(r#"(?is)<h4>\s*Help\s*</h4>[\s\S]*?(<h4|$)"#).unwrap();
-    static ref SOC_IMAGE_RE: Regex =
-        Regex::new(r#"(?is)<img[^>]*alt="System and Organization Controls \(SOC\) 2"[^>]*>"#)
-            .unwrap();
-    static ref LOGIN_FORM_RE: Regex =
-        Regex::new(r#"(?is)<div\s+class="login">[\s\S]*?</div>"#).unwrap();
-    static ref NAVIGATION_RE: Regex = Regex::new(r#"(?is)<nav[^>]*>[\s\S]*?</nav>"#).unwrap();
-    static ref LOGO_RE: Regex = Regex::new(r#"(?is)<img[^>]*src="[^"]*logo[^"]*"[^>]*>"#).unwrap();
-    static ref FORM_ELEMENTS_RE: Regex = Regex::new(
-        r#"(?is)<(input|select|button)[^>]*>(?:[^<]*</input>|[^<]*</select>|[^<]*</button>)?"#
-    )
-    .unwrap();
-    static ref PRIVACY_POLICY_RE: Regex =
-        Regex::new(r#"(?is)By completing the form[\s\S]*?Privacy Policy[^<]*</a>"#).unwrap();
+    static ref DISCLAIMER_RE: Regex =
+        Regex::new(r#"(?is)<div[^>]*class=['"]content dsclmr['"].*?</div>"#).unwrap();
+    static ref DARK_FOOTER_RE: Regex =
+        Regex::new(r#"(?is)<div[^>]*class=['"]footer dark['"].*?</div>"#).unwrap();
 }
 
 pub fn clean_html(html: &str) -> String {
@@ -56,22 +29,9 @@ pub fn clean_html(html: &str) -> String {
     cleaned = COMMENT_RE.replace_all(&cleaned, "").to_string();
     cleaned = PARTNERS_RE.replace_all(&cleaned, "").to_string();
     cleaned = FOOTER_RE.replace_all(&cleaned, "").to_string();
-    cleaned = FOOTER_DIV_RE.replace_all(&cleaned, "").to_string();
+    cleaned = TRUSTED_PARTNERS_RE.replace_all(&cleaned, "$1").to_string();
     cleaned = DISCLAIMER_RE.replace_all(&cleaned, "").to_string();
-    cleaned = TRUSTED_PARTNERS_RE.replace_all(&cleaned, "").to_string();
-    cleaned = SOCIAL_LINKS_RE.replace_all(&cleaned, "").to_string();
-    cleaned = PRODUCT_SECTION_RE.replace_all(&cleaned, "").to_string();
-    cleaned = SOLUTIONS_SECTION_RE.replace_all(&cleaned, "").to_string();
-    cleaned = COMPANY_SECTION_RE.replace_all(&cleaned, "").to_string();
-    cleaned = LEGAL_SECTION_RE.replace_all(&cleaned, "").to_string();
-    cleaned = HELP_SECTION_RE.replace_all(&cleaned, "").to_string();
-    cleaned = SOC_IMAGE_RE.replace_all(&cleaned, "").to_string();
-    cleaned = LOGIN_FORM_RE.replace_all(&cleaned, "").to_string();
-    cleaned = NAVIGATION_RE.replace_all(&cleaned, "").to_string();
-    cleaned = LOGO_RE.replace_all(&cleaned, "").to_string();
-    cleaned = FORM_ELEMENTS_RE.replace_all(&cleaned, "").to_string();
-    cleaned = PRIVACY_POLICY_RE.replace_all(&cleaned, "").to_string();
-
+    cleaned = DARK_FOOTER_RE.replace_all(&cleaned, "").to_string();
     cleaned = WHITESPACE_RE.replace_all(cleaned.trim(), " ").to_string();
     cleaned
 }
