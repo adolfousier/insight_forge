@@ -6,17 +6,26 @@ use reqwest::Client;
 use scraper::{Html, Selector};
 
 lazy_static! {
-    static ref SCRIPT_RE: Regex = Regex::new(r"(?is)<script.*?</script>").unwrap();
-    static ref STYLE_RE: Regex = Regex::new(r"(?is)<style.*?</style>").unwrap();
-    static ref COMMENT_RE: Regex = Regex::new(r"<!--[\s\S]*?-->").unwrap();
-    static ref WHITESPACE_RE: Regex = Regex::new(r"\s+").unwrap();
+    static ref SCRIPT_RE: Regex = Regex::new(r#"(?is)<script.*?</script>"#).unwrap();
+    static ref STYLE_RE: Regex = Regex::new(r#"(?is)<style.*?</style>"#).unwrap();
+    static ref COMMENT_RE: Regex = Regex::new(r#"<!--[\s\S]*?-->"#).unwrap();
+    static ref WHITESPACE_RE: Regex = Regex::new(r#"\s+"#).unwrap();
+    static ref PARTNERS_RE: Regex =
+        Regex::new(r#"(?is)<section[^>]*class=['"]([^'"]*g_partners[^'"]*)['"]\s*>.*?</section>"#)
+            .unwrap();
+    static ref FOOTER_RE: Regex = Regex::new(r#"(?is)<footer.*?</footer>"#).unwrap();
+    static ref TRUSTED_PARTNERS_RE: Regex =
+        Regex::new(r#"(?is)Trusted by global partners[\s\S]*?(<h|\z)"#).unwrap();
 }
 
-fn clean_html(html: &str) -> String {
+pub fn clean_html(html: &str) -> String {
     let mut cleaned = html.to_string();
     cleaned = SCRIPT_RE.replace_all(&cleaned, "").to_string();
     cleaned = STYLE_RE.replace_all(&cleaned, "").to_string();
     cleaned = COMMENT_RE.replace_all(&cleaned, "").to_string();
+    cleaned = PARTNERS_RE.replace_all(&cleaned, "").to_string();
+    cleaned = FOOTER_RE.replace_all(&cleaned, "").to_string();
+    cleaned = TRUSTED_PARTNERS_RE.replace_all(&cleaned, "$1").to_string();
     cleaned = WHITESPACE_RE.replace_all(cleaned.trim(), " ").to_string();
     cleaned
 }
@@ -24,7 +33,6 @@ fn clean_html(html: &str) -> String {
 fn extract_content(html: &str) -> String {
     let document = Html::parse_document(html);
 
-    // Try to find main content containers
     let content_selectors = vec![
         Selector::parse("main").unwrap(),
         Selector::parse("article").unwrap(),
@@ -39,27 +47,15 @@ fn extract_content(html: &str) -> String {
 
     for selector in content_selectors {
         for element in document.select(&selector) {
-            content.push_str(&element.inner_html());
+            content.push_str(&element.html());
             content.push('\n');
         }
     }
 
-    // If no specific content is found, extract from body but exclude header and footer
     if content.is_empty() {
         let body_selector = Selector::parse("body").unwrap();
-        let header_selector = Selector::parse("header").unwrap();
-        let footer_selector = Selector::parse("footer").unwrap();
-
         if let Some(body) = document.select(&body_selector).next() {
-            content = body.inner_html();
-
-            if let Some(header) = document.select(&header_selector).next() {
-                content = content.replace(&header.html(), "");
-            }
-
-            if let Some(footer) = document.select(&footer_selector).next() {
-                content = content.replace(&footer.html(), "");
-            }
+            content = body.html();
         }
     }
 
