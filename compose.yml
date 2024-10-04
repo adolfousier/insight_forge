@@ -1,0 +1,19 @@
+version: "3.8"
+services:
+  fanadockeralert:
+    build: .
+    image: fanadockeralert
+    container_name: ${CONTAINER_NAME}
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    ports:
+      - ${PORT}:3000
+    volumes:
+      - ./src/data/scraped_content:/usr/src/app/src/data/scraped_content
+      - ./src/data/faq:/usr/src/app/src/data/faq
+    deploy:
+      resources:
+        limits:
+          cpus: "0.8"
+          memory: 2G
+    restart: always
