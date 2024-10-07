@@ -1,73 +1,40 @@
 // handlers::pdf;
 
 use anyhow::{Context, Result};
-use image::DynamicImage;
 use lopdf::Document;
+use std::io::Cursor;
 use tesseract::Tesseract;
 
-pub async fn extract_text_from_pdf(pdf_content: &[u8]) -> Result<String> {
-    let mut text = String::new();
+pub fn extract_text_from_pdf(pdf_content: &[u8]) -> Result<String> {
+    let doc = Document::load_from(Cursor::new(pdf_content)).context("Failed to load PDF")?;
 
-    // Parse the PDF document
-    let doc = Document::load_mem(pdf_content).context("Failed to load PDF")?;
+    let mut full_text = String::new();
 
-    // Extract text from each page
-    for (_, page) in doc.get_pages() {
-        let page_text = doc
-            .extract_text(&[*page])
-            .context("Failed to extract text from page")?;
-        text.push_str(&page_text);
-        text.push('\n');
+    // Process each page
+    for (page_num, _) in doc.get_pages() {
+        if let Ok(text) = doc.extract_text(&[page_num]) {
+            full_text.push_str(&text);
+            full_text.push('\n');
+        }
     }
 
-    // Extract text from images
-    let image_text = extract_text_from_images(pdf_content).await?;
-    text.push_str(&image_text);
+    // If no text was extracted, try OCR
+    if full_text.trim().is_empty() {
+        full_text = perform_ocr_on_pdf(pdf_content).context("Failed to perform OCR")?;
+    }
 
-    Ok(text)
+    Ok(full_text)
 }
 
-async fn extract_text_from_images(pdf_content: &[u8]) -> Result<String> {
-    let mut text = String::new();
-
-    // Extract images from PDF
-    let images = extract_images_from_pdf(pdf_content)?;
-
+fn perform_ocr_on_pdf(pdf_content: &[u8]) -> Result<String> {
     // Initialize Tesseract
     let mut tesseract =
         Tesseract::new(None, Some("eng")).context("Failed to initialize Tesseract")?;
 
-    // Perform OCR on each image
-    for img in images {
-        let img_text = tesseract
-            .ocr_image(&img)
-            .context("Failed to perform OCR on image")?;
-        text.push_str(&img_text);
-        text.push('\n');
-    }
+    // Set the PDF content in Tesseract
+    tesseract = tesseract
+        .set_image_from_mem(pdf_content)
+        .context("Failed to set PDF for OCR")?;
 
-    Ok(text)
-}
-
-fn extract_images_from_pdf(pdf_content: &[u8]) -> Result<Vec<DynamicImage>> {
-    let mut images = Vec::new();
-    let doc = Document::load_mem(pdf_content).context("Failed to load PDF for image extraction")?;
-
-    for (_page_num, page) in doc.get_pages() {
-        if let Some(resources) = page.resources() {
-            if let Some(xobjects) = resources.xobjects() {
-                for (_name, &xobject_id) in xobjects.iter() {
-                    if let Ok(xobject) = doc.get_object(xobject_id) {
-                        if let Some(image_data) = xobject.as_stream() {
-                            if let Ok(image) = image::load_from_memory(image_data) {
-                                images.push(image);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    Ok(images)
+    tesseract.get_text().context("Failed to get OCR text")
 }
