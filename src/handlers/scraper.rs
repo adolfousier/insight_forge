@@ -58,6 +58,6 @@ async fn scrape_pdf(url: &str) -> Result<String> {
         .bytes()
         .await
         .context("Failed to read PDF content")?;
-    let extracted_text = pdf::extract_text_from_pdf(&pdf_content).await?;
+    let extracted_text = pdf::extract_text_from_pdf(&pdf_content)?;
     Ok(extracted_text)
 }
