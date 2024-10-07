@@ -1,5 +1,5 @@
 # Fana Website Scraper & FAQ Generator
-A powerful tool for automatically scraping websites and generating FAQs using the GROQ API.
+A powerful tool for automatically scraping websites, processing PDFs, and generating FAQs using the GROQ API.
 
 ## Table of Contents
 - [Overview](#overview)
@@ -13,6 +13,7 @@ A powerful tool for automatically scraping websites and generating FAQs using th
   - [Output Files](#output-files)
 - [Technical Details](#technical-details)
   - [Scraping Process](#scraping-process)
+  - [PDF Processing](#pdf-processing)
   - [FAQ Generation](#faq-generation)
   - [Data Persistence](#data-persistence)
   - [Error Handling](#error-handling)
@@ -24,12 +25,14 @@ A powerful tool for automatically scraping websites and generating FAQs using th
 - [Troubleshooting](#troubleshooting)
 - [Maintenance](#maintenance)
 - [Security Considerations](#security-considerations)
+- [Tech Stack and Dependencies](#tech-stack-and-dependencies)
 
 ## Overview
-Fana Website Scraper & FAQ Generator is a Rust-based application that automates the process of scraping web content and generating FAQs. It uses Selenium WebDriver for reliable web scraping and the GROQ API for intelligent FAQ generation.
+Fana Website Scraper & FAQ Generator is a Rust-based application that automates the process of scraping web content, processing PDFs, and generating FAQs. It uses Selenium WebDriver for reliable web scraping, OCR capabilities for PDF text extraction, and the GROQ API for intelligent FAQ generation.
 
 ## Features
 - 🌐 Automated website scraping with JavaScript rendering support
+- 📄 PDF processing with OCR capabilities
 - 📝 Conversion of HTML content to Markdown
 - ❓ AI-powered FAQ generation using GROQ
 - 🔄 Intelligent content processing and cleaning
@@ -40,6 +43,8 @@ Fana Website Scraper & FAQ Generator is a Rust-based application that automates 
 - Docker and Docker Compose
 - Chrome WebDriver (running on port 9515)
 - GROQ API key
+- Tesseract OCR (for PDF processing)
+- poppler-utils (for PDF to image conversion)
 
 ## Configuration
 Create a `.env` file with the following variables:
@@ -65,15 +70,15 @@ docker-compose up -d
 ### Interactive Usage
 When running the application, you'll be prompted to:
 1. Specify the number of FAQs you want per page
-2. Enter URLs to scrape (one per line)
-3. Press Enter twice when done entering URLs
+2. Enter URLs to scrape or paths to PDF files (one per line)
+3. Press Enter twice when done entering URLs/paths
 
 ### Output Files
-For each scraped URL, the system generates:
-- `{url}_full.md`: Complete raw HTML content
-- `{url}_cleaned.md`: Cleaned HTML content
-- `{url}.md`: Converted Markdown content
-- `faq_{url}.md`: Generated FAQs
+For each scraped URL or processed PDF, the system generates:
+- `{url_or_filename}_full.md`: Complete raw HTML content or PDF text
+- `{url_or_filename}_cleaned.md`: Cleaned HTML content or processed PDF text
+- `{url_or_filename}.md`: Converted Markdown content
+- `faq_{url_or_filename}.md`: Generated FAQs
 
 ## Technical Details
 
@@ -82,6 +87,11 @@ For each scraped URL, the system generates:
 2. Implements scroll-to-bottom functionality
 3. Waits for content loading (1.5s delay)
 4. Processes and cleans HTML content
+
+### PDF Processing
+1. Extracts embedded text from PDF using lopdf
+2. Performs OCR on PDF content using Tesseract
+3. Combines extracted text and OCR results
 
 ### FAQ Generation
 - Utilizes GROQ API for intelligent FAQ generation
@@ -103,6 +113,7 @@ For each scraped URL, the system generates:
 ### Key Components
 - `main.rs`: Application entry point and orchestration
 - `scraper.rs`: Web scraping functionality
+- `pdf_handler.rs`: PDF processing and OCR
 - `faq_writer.rs`: FAQ file management
 - `compose.yml`: Docker configuration
 
@@ -120,7 +131,7 @@ docker build -t fanadockeralert .
 ```
 
 ## Best Practices
-1. Monitor resource usage, especially for large-scale scraping
+1. Monitor resource usage, especially for large-scale scraping and PDF processing
 2. Respect websites' robots.txt and rate limiting
 3. Regular backup of the data directories
 4. Monitor GROQ API usage and costs
@@ -139,6 +150,22 @@ docker build -t fanadockeralert .
    - Check API rate limits
    - Review input content size
 
+4. **PDF Processing Issues**
+   - Ensure Tesseract OCR is properly installed
+   - Check PDF file integrity
+   - Install required dependencies:
+     ```bash
+     sudo apt-get update
+     sudo apt-get install tesseract-ocr libtesseract-dev libleptonica-dev poppler-utils
+     ```
+
+5. **Dependency Installation**
+   - If building outside of Docker, ensure all required dependencies are installed:
+     ```bash
+     sudo apt-get update
+     sudo apt-get install tesseract-ocr libtesseract-dev libleptonica-dev poppler-utils
+     ```
+
 ## Maintenance
 The application is configured to restart automatically (`restart: always`) and includes resource limits to prevent system overload.
 
@@ -147,3 +174,43 @@ The application is configured to restart automatically (`restart: always`) and i
 - Regular security updates for dependencies
 - Monitor and log access patterns
 - Implement rate limiting for production deployments
+
+## Tech Stack and Dependencies
+
+1. **Rust**: The core programming language used for building the application.
+   - Provides high performance and memory safety.
+
+2. **Selenium WebDriver**: Used for web scraping with JavaScript support.
+   - Allows interaction with web browsers for dynamic content scraping.
+
+3. **lopdf**: A Rust library for parsing and manipulating PDF files.
+   - Used for extracting embedded text from PDFs.
+
+4. **Tesseract**: An OCR engine used for extracting text from images in PDFs.
+   - Enables text extraction from scanned documents or image-based PDFs.
+
+5. **GROQ API**: Used for generating FAQs from the extracted content.
+   - Provides AI-powered question generation and answering capabilities.
+
+6. **anyhow**: A Rust library for flexible error handling.
+   - Simplifies error management across the application.
+
+7. **tokio**: An asynchronous runtime for Rust.
+   - Enables efficient handling of concurrent operations.
+
+8. **reqwest**: An HTTP client for Rust.
+   - Used for making API requests to GROQ.
+
+9. **serde**: A framework for serializing and deserializing Rust data structures.
+   - Facilitates working with JSON data from APIs.
+
+10. **log**: A logging facade for Rust.
+    - Provides a flexible logging system for the application.
+
+11. **dotenv**: A Rust library for loading environment variables from a file.
+    - Manages configuration and sensitive data.
+
+12. **Docker**: Used for containerization and deployment.
+    - Ensures consistent runtime environment across different systems.
+
+This tech stack combines powerful libraries and tools to create a robust, efficient, and versatile web scraping and FAQ generation system, now with added support for PDF processing and OCR capabilities.
