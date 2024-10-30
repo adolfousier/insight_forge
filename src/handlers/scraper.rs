@@ -70,7 +70,7 @@ fn remove_unwanted_sections_for_markdown(html: &str) -> Result<String> {
     let document = Html::parse_document(html);
     let mut content = html.to_string();
 
-    // INFO: Enhanced unwanted selectors
+    // INFO: Keep all existing successful cleaning patterns
     let unwanted_selectors = [
         // Contact forms
         "form.contact-form",
@@ -88,17 +88,10 @@ fn remove_unwanted_sections_for_markdown(html: &str) -> Result<String> {
         ".social-links",
         "[class*='social-media']",
         "[id*='social-media']",
-        // Cookies and tracking
-        ".cookie-notice",
-        "div[id*='cookie']",
-        "div[class*='cookie']",
-        "div[id*='tracking']",
-        "div[class*='tracking']",
-        // Other common elements
+        // Other elements
         "iframe",
         ".share-buttons",
-        ".navigation",
-        "nav",
+        ".cookie-notice",
         ".advertisement",
     ];
 
@@ -124,41 +117,24 @@ fn remove_unwanted_sections_for_markdown(html: &str) -> Result<String> {
         .replace_all(&content, "")
         .to_string();
 
-    // INFO: Remove specific markdown patterns
+    // INFO: Clean markdown patterns
     let markdown_patterns = [
-        // Contact form headers and content
         r"###\s*CONTACTO\s*\|\s*CONTACT\s*FORM\s*###",
         r"###\s*Contact:\s*\+\d+.*###",
         r"###\s*\[.*@.*\]\(mailto:.*\)\s*###",
         r"###\s*Rua.*###",
         r"###\s*\d{4}-\d{3}.*###",
         r"######\s*Follow us.*######",
-        // Form fields
         r"Nome:\s*\n",
         r"E-mail:\s*\n",
         r"Cidade e País:\s*\n",
         r"País\s*\n",
         r"Telefone:\s*\n",
         r"Mensagem:\s*\n",
-        // Response messages
-        r"Obrigado por entrar em contato\.\s*\n",
-        r"Responderemos assim que possível\.\s*\n",
-        r"Retornaremos assim que possível\.\s*\n",
-        r"Desculpe, houve um erro.*\n",
-        r"Tente novamente mais tarde\.\s*\n",
-        // Footer content
         r"©\s*\d{4}\s*\n",
-        r"Todos os direitos reservados.*\n",
-        r"LEGACIS marca registada.*\n",
-        r"Website created.*\n",
         r"\[Privacidade e Termos\].*\n",
-        r"Usamos cookies.*\n",
-        // Social media links
-        r"\[\]\(<https://(?:linkedin|facebook|twitter|instagram|youtube|web\.whatsapp)\.com[^)]*\)\s*",
-        // Misc cleanup
         r"Share by:\s*\n",
         r"×\s*\n",
-        r"---\s*\n",
     ];
 
     for pattern in markdown_patterns.iter() {
@@ -168,17 +144,18 @@ fn remove_unwanted_sections_for_markdown(html: &str) -> Result<String> {
             .to_string();
     }
 
-    // INFO: Clean up multiple consecutive newlines
+    // INFO: Finally, aggressively truncate at contact form
+    if let Some(idx) = content.find("### CONTACTO |") {
+        content = content[..idx].trim().to_string();
+    }
+
+    // INFO: Final cleanup
     content = Regex::new(r"\n{3,}")
         .unwrap()
         .replace_all(&content, "\n\n")
         .to_string();
 
-    // INFO: Remove any remaining contact form related content
-    content = content
-        .replace("FORMULÁRIO DE CONTACTO", "")
-        .replace("CONTACT FORM", "")
-        .replace("Contact Form", "");
+    content = content.trim().to_string();
 
     Ok(content)
 }
