@@ -1,10 +1,10 @@
 // main.rs
 mod handlers;
+mod utils;
 
 use crate::handlers::chat_groq;
 use crate::handlers::faq_writer;
 use crate::handlers::file_utils;
-use crate::handlers::html_to_md;
 use crate::handlers::scraper;
 
 use anyhow::{Context, Result};
@@ -57,11 +57,14 @@ async fn main() -> Result<()> {
 
         if !full_html_path.exists() || !cleaned_html_path.exists() || !markdown_path.exists() {
             println!("Scraping URL {}: {}", index + 1, url);
-            let html_content = scraper::scrape_url(url).await?;
-            let markdown_content = html_to_md::convert_html_to_markdown(&html_content);
 
-            fs::write(&full_html_path, &html_content)?;
-            fs::write(&cleaned_html_path, &html_content)?; // We're not cleaning HTML separately now
+            // INFO: Get all three versions from scraper
+            let (full_content, cleaned_content, markdown_content) =
+                scraper::scrape_url(url).await?;
+
+            // INFO: Write each version to its respective file
+            fs::write(&full_html_path, &full_content)?;
+            fs::write(&cleaned_html_path, &cleaned_content)?;
             fs::write(&markdown_path, &markdown_content)?;
 
             println!(
@@ -113,4 +116,3 @@ async fn main() -> Result<()> {
 
     Ok(())
 }
-
