@@ -5,6 +5,7 @@ use crate::utils::html_content_cleaner::{clean_content, ContentCleanerConfig};
 use crate::utils::html_to_md;
 use anyhow::{Context, Result};
 use reqwest;
+use scraper::ElementRef;
 use scraper::{Html, Selector};
 use thirtyfour::prelude::*;
 use tokio::time::{sleep, Duration};
@@ -16,7 +17,6 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
     let path = parsed_url.path();
 
     if path.ends_with(".pdf") {
-        // INFO: Handle PDF files differently since they need special processing
         let extracted_text = scrape_pdf(url).await?;
         let config = ContentCleanerConfig::default();
         let cleaned_content = clean_content(&extracted_text, &config);
@@ -24,17 +24,148 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
 
         Ok((extracted_text, cleaned_content, markdown_content))
     } else {
-        // INFO: Handle HTML content with full processing pipeline
+        // INFO: Get the raw HTML first
         let html_content = fetch_html_content(url).await?;
-        let main_content = extract_main_content(&html_content)?;
 
-        // INFO: Create three different versions of the content
-        let config = ContentCleanerConfig::default();
-        let cleaned_content = clean_content(&main_content, &config);
-        let markdown_content = html_to_md::convert_html_to_markdown(&main_content);
+        // INFO: First extract the main content, then clean unwanted parts
+        let main_content = extract_main_content(&html_content)?;
+        let filtered_content = remove_unwanted_sections(&main_content)?;
+
+        // INFO: Create cleaned version with specific config
+        let clean_config = ContentCleanerConfig {
+            remove_urls: true,
+            preserve_newlines: true,
+            max_consecutive_newlines: 2,
+            normalize_unicode: true,
+            min_text_length: 5, // Reduced to keep more content
+            ..ContentCleanerConfig::default()
+        };
+
+        // INFO: Create all versions of the content
+        let cleaned_content = clean_content(&filtered_content, &clean_config);
+        let markdown_content = html_to_md::convert_html_to_markdown(&filtered_content);
 
         Ok((main_content, cleaned_content, markdown_content))
     }
+}
+
+fn should_remove_element(element: &ElementRef) -> bool {
+    let text = element.text().collect::<String>().to_lowercase();
+
+    // INFO: Check for specific patterns that indicate unwanted content
+    let unwanted_patterns = [
+        "formulario de contacto",
+        "contact form",
+        "newsletter",
+        "subscribe",
+        "cookie",
+        "social media",
+        "share this",
+    ];
+
+    // INFO: Check HTML classes and IDs that indicate unwanted content
+    let unwanted_classes = [
+        "contact-form",
+        "newsletter",
+        "social-share",
+        "cookie-notice",
+        "advertisement",
+    ];
+
+    // Check if element has unwanted classes
+    if let Some(class_attr) = element.value().attr("class") {
+        if unwanted_classes.iter().any(|&c| class_attr.contains(c)) {
+            return true;
+        }
+    }
+
+    // Check if element contains unwanted text patterns
+    unwanted_patterns
+        .iter()
+        .any(|&pattern| text.contains(pattern))
+}
+
+fn remove_unwanted_sections(html: &str) -> Result<String> {
+    let document = Html::parse_document(html);
+    let mut content = html.to_string();
+
+    // INFO: Only remove specific elements that are clearly non-content
+    let unwanted_selectors = [
+        "form.contact-form",
+        "form.newsletter-form",
+        ".social-media-buttons",
+        ".cookie-notice",
+        ".advertisement",
+        "#contact-form",
+        "iframe",
+        ".share-buttons",
+    ];
+
+    for selector in unwanted_selectors.iter() {
+        if let Ok(sel) = Selector::parse(selector) {
+            for element in document.select(&sel) {
+                if should_remove_element(&element) {
+                    content = content.replace(&element.html(), "");
+                }
+            }
+        }
+    }
+
+    Ok(content)
+}
+
+fn extract_main_content(html: &str) -> Result<String> {
+    let document = Html::parse_document(html);
+
+    // INFO: Try to find the main content container
+    let main_selectors = [
+        "article#main-content",
+        "main",
+        ".main-content",
+        "#content",
+        ".content",
+        "article",
+        "[role='main']",
+        "#main",
+        ".article-content",
+    ];
+
+    // INFO: First try to find a specific content container
+    for selector in main_selectors.iter() {
+        if let Ok(sel) = Selector::parse(selector) {
+            if let Some(element) = document.select(&sel).next() {
+                let content = element.html();
+                if content.trim().len() > 100 {
+                    return Ok(content);
+                }
+            }
+        }
+    }
+
+    // INFO: If no specific container found, try to extract from body
+    // but remove obvious non-content elements first
+    if let Ok(body_sel) = Selector::parse("body") {
+        if let Some(body) = document.select(&body_sel).next() {
+            let mut content = body.html();
+
+            // Remove obvious non-content elements
+            let elements_to_remove = ["header", "footer", "nav", ".sidebar", "#sidebar", ".widget"];
+
+            for selector in elements_to_remove.iter() {
+                if let Ok(sel) = Selector::parse(selector) {
+                    for element in document.select(&sel) {
+                        content = content.replace(&element.html(), "");
+                    }
+                }
+            }
+
+            if content.trim().len() > 100 {
+                return Ok(content);
+            }
+        }
+    }
+
+    Err(anyhow::anyhow!("No suitable main content found"))
 }
 
 // INFO: Fetches raw HTML content using Chrome WebDriver
@@ -80,36 +211,6 @@ async fn fetch_html_content(url: &str) -> Result<String> {
     driver.quit().await.context("Failed to quit WebDriver")?;
 
     Ok(page_source)
-}
-
-// INFO: Extracts main content from HTML using various selector strategies
-fn extract_main_content(html: &str) -> Result<String> {
-    let document = Html::parse_document(html);
-
-    // INFO: Prioritized list of selectors to find main content
-    let selectors = [
-        "article#main-content",
-        "main",
-        ".main-content",
-        "#content",
-        ".content",
-        "article",
-        "[role='main']",
-        "#main",
-        ".article-content",
-        "body", // INFO: fallback to body if no specific content container is found
-    ];
-
-    // INFO: Try each selector in order until we find content
-    for selector in selectors.iter() {
-        if let Ok(sel) = Selector::parse(selector) {
-            if let Some(element) = document.select(&sel).next() {
-                return Ok(element.inner_html());
-            }
-        }
-    }
-
-    Err(anyhow::anyhow!("No main content found"))
 }
 
 // INFO: Handles PDF content extraction and cleaning
