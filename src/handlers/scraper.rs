@@ -4,6 +4,7 @@ use crate::handlers::pdf;
 use crate::utils::html_content_cleaner::{clean_content, ContentCleanerConfig};
 use crate::utils::html_to_md;
 use anyhow::{Context, Result};
+use regex::Regex;
 use reqwest;
 use scraper::ElementRef;
 use scraper::{Html, Selector};
@@ -18,35 +19,145 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
 
     if path.ends_with(".pdf") {
         let extracted_text = scrape_pdf(url).await?;
-        let config = ContentCleanerConfig::default();
-        let cleaned_content = clean_content(&extracted_text, &config);
-        let markdown_content = html_to_md::convert_html_to_markdown(&extracted_text);
+
+        // INFO: Clean for plain text version
+        let clean_config = ContentCleanerConfig {
+            remove_urls: true,
+            preserve_newlines: true,
+            max_consecutive_newlines: 2,
+            normalize_unicode: true,
+            min_text_length: 5,
+            ..ContentCleanerConfig::default()
+        };
+        let cleaned_content = clean_content(&extracted_text, &clean_config);
+
+        // INFO: For PDF, markdown will be the same as cleaned content
+        let markdown_content = cleaned_content.clone();
 
         Ok((extracted_text, cleaned_content, markdown_content))
     } else {
         // INFO: Get the raw HTML first
         let html_content = fetch_html_content(url).await?;
 
-        // INFO: First extract the main content, then clean unwanted parts
+        // INFO: Extract main content
         let main_content = extract_main_content(&html_content)?;
-        let filtered_content = remove_unwanted_sections(&main_content)?;
 
-        // INFO: Create cleaned version with specific config
+        // INFO: Create two versions of filtered content:
+        // 1. For markdown - preserve HTML structure but remove unwanted sections
+        let markdown_base = remove_unwanted_sections_for_markdown(&main_content)?;
+        // 2. For plain text - more aggressive cleaning
+        let text_base = remove_unwanted_sections(&main_content)?;
+
+        // INFO: Clean the text version
         let clean_config = ContentCleanerConfig {
             remove_urls: true,
             preserve_newlines: true,
             max_consecutive_newlines: 2,
             normalize_unicode: true,
-            min_text_length: 5, // Reduced to keep more content
+            min_text_length: 5,
             ..ContentCleanerConfig::default()
         };
 
-        // INFO: Create all versions of the content
-        let cleaned_content = clean_content(&filtered_content, &clean_config);
-        let markdown_content = html_to_md::convert_html_to_markdown(&filtered_content);
+        let cleaned_content = clean_content(&text_base, &clean_config);
+        let markdown_content = html_to_md::convert_html_to_markdown(&markdown_base);
 
         Ok((main_content, cleaned_content, markdown_content))
     }
+}
+
+// INFO: Less aggressive cleaning for markdown version
+fn remove_unwanted_sections_for_markdown(html: &str) -> Result<String> {
+    let document = Html::parse_document(html);
+    let mut content = html.to_string();
+
+    // INFO: First remove all iframes and their content
+    content = Regex::new(r"<iframe[\s\S]*?</iframe>")
+        .unwrap()
+        .replace_all(&content, "")
+        .to_string();
+
+    // INFO: Remove complete contact sections including headers
+    let section_patterns = [
+        // Headers and contact forms
+        r"###\s*CONTACTO.*?###[\s\S]*?Mensagem:\s*\n",
+        r"###\s*CONTACT.*?###[\s\S]*?Mensagem:\s*\n",
+        // Response messages blocks
+        r"Obrigado por entrar em contato\.[\s\S]*?mais tarde\.",
+        // Complete address blocks
+        r"﻿Escritório Principal[\s\S]*?###\s*\n",
+        r"###\s*Rua[\s\S]*?###\s*\n",
+        r"###\s*Contact:[\s\S]*?###\s*\n",
+        r"###\s*[^\n]*@[^\n]*###\s*\n",
+        // Social media section
+        r"######\s*Follow us[\s\S]*?###\s*\n",
+        // Footer section
+        r"©\s*\d{4}[\s\S]*?Share by:",
+        // Image sections
+        r"\[?<img[^>]*>[^\n]*\]?[^\n]*\n",
+        // Social media links
+        r"\[\]\([^)]*(?:linkedin|facebook|twitter|instagram|youtube|whatsapp)[^)]*\)[^\n]*\n",
+        // Dividers and misc
+        r"\n---\n",
+        r"\n×\n",
+        r"Share by:\s*\n",
+    ];
+
+    for pattern in section_patterns.iter() {
+        content = Regex::new(pattern)
+            .unwrap()
+            .replace_all(&content, "\n")
+            .to_string();
+    }
+
+    // INFO: Clean up form fields that might remain
+    let field_patterns = [
+        r"Nome:\s*\n",
+        r"E-mail:\s*\n",
+        r"País\s*\n",
+        r"Cidade e País:\s*\n",
+        r"Telefone:\s*\n",
+        r"Mensagem:\s*\n",
+    ];
+
+    for pattern in field_patterns.iter() {
+        content = Regex::new(pattern)
+            .unwrap()
+            .replace_all(&content, "")
+            .to_string();
+    }
+
+    // INFO: Remove privacy and terms section
+    content = Regex::new(r"\[Privacidade e Termos\].*\n")
+        .unwrap()
+        .replace_all(&content, "")
+        .to_string();
+
+    // INFO: Clean up any remaining small fragments
+    content = content
+        .replace("FORMULÁRIO DE CONTACTO", "")
+        .replace("CONTACT FORM", "")
+        .replace("Contact Form", "");
+
+    // INFO: Clean up multiple consecutive newlines and spaces
+    content = Regex::new(r"\n{3,}")
+        .unwrap()
+        .replace_all(&content, "\n\n")
+        .to_string();
+    content = Regex::new(r" {2,}")
+        .unwrap()
+        .replace_all(&content, " ")
+        .to_string();
+
+    // INFO: Remove empty headers
+    content = Regex::new(r"###\s*###")
+        .unwrap()
+        .replace_all(&content, "")
+        .to_string();
+
+    // INFO: Final cleanup of empty lines at start/end
+    content = content.trim().to_string();
+
+    Ok(content)
 }
 
 fn should_remove_element(element: &ElementRef) -> bool {
