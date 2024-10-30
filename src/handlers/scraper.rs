@@ -70,92 +70,115 @@ fn remove_unwanted_sections_for_markdown(html: &str) -> Result<String> {
     let document = Html::parse_document(html);
     let mut content = html.to_string();
 
-    // INFO: First remove all iframes and their content
-    content = Regex::new(r"<iframe[\s\S]*?</iframe>")
+    // INFO: Enhanced unwanted selectors
+    let unwanted_selectors = [
+        // Contact forms
+        "form.contact-form",
+        "form.newsletter-form",
+        "form[id*='contact']",
+        "form[class*='contact']",
+        "div[id*='contact']",
+        "div[class*='contact']",
+        "section[id*='contact']",
+        "section[class*='contact']",
+        // Footer and social
+        ".footer",
+        "#footer",
+        "footer",
+        ".social-links",
+        "[class*='social-media']",
+        "[id*='social-media']",
+        // Cookies and tracking
+        ".cookie-notice",
+        "div[id*='cookie']",
+        "div[class*='cookie']",
+        "div[id*='tracking']",
+        "div[class*='tracking']",
+        // Other common elements
+        "iframe",
+        ".share-buttons",
+        ".navigation",
+        "nav",
+        ".advertisement",
+    ];
+
+    for selector in unwanted_selectors.iter() {
+        if let Ok(sel) = Selector::parse(selector) {
+            for element in document.select(&sel) {
+                content = content.replace(&element.html(), "");
+            }
+        }
+    }
+
+    // INFO: Clean script-related content
+    content = Regex::new(r"(?is)<script[^>]*>.*?</script>")
+        .unwrap()
+        .replace_all(&content, "")
+        .to_string();
+    content = Regex::new(r"(?is)<style[^>]*>.*?</style>")
+        .unwrap()
+        .replace_all(&content, "")
+        .to_string();
+    content = Regex::new(r#"(?is)\s*on\w+\s*=\s*("[^"]*"|'[^']*')"#)
         .unwrap()
         .replace_all(&content, "")
         .to_string();
 
-    // INFO: Remove complete contact sections including headers
-    let section_patterns = [
-        // Headers and contact forms
-        r"###\s*CONTACTO.*?###[\s\S]*?Mensagem:\s*\n",
-        r"###\s*CONTACT.*?###[\s\S]*?Mensagem:\s*\n",
-        // Response messages blocks
-        r"Obrigado por entrar em contato\.[\s\S]*?mais tarde\.",
-        // Complete address blocks
-        r"﻿Escritório Principal[\s\S]*?###\s*\n",
-        r"###\s*Rua[\s\S]*?###\s*\n",
-        r"###\s*Contact:[\s\S]*?###\s*\n",
-        r"###\s*[^\n]*@[^\n]*###\s*\n",
-        // Social media section
-        r"######\s*Follow us[\s\S]*?###\s*\n",
-        // Footer section
-        r"©\s*\d{4}[\s\S]*?Share by:",
-        // Image sections
-        r"\[?<img[^>]*>[^\n]*\]?[^\n]*\n",
-        // Social media links
-        r"\[\]\([^)]*(?:linkedin|facebook|twitter|instagram|youtube|whatsapp)[^)]*\)[^\n]*\n",
-        // Dividers and misc
-        r"\n---\n",
-        r"\n×\n",
-        r"Share by:\s*\n",
-    ];
-
-    for pattern in section_patterns.iter() {
-        content = Regex::new(pattern)
-            .unwrap()
-            .replace_all(&content, "\n")
-            .to_string();
-    }
-
-    // INFO: Clean up form fields that might remain
-    let field_patterns = [
+    // INFO: Remove specific markdown patterns
+    let markdown_patterns = [
+        // Contact form headers and content
+        r"###\s*CONTACTO\s*\|\s*CONTACT\s*FORM\s*###",
+        r"###\s*Contact:\s*\+\d+.*###",
+        r"###\s*\[.*@.*\]\(mailto:.*\)\s*###",
+        r"###\s*Rua.*###",
+        r"###\s*\d{4}-\d{3}.*###",
+        r"######\s*Follow us.*######",
+        // Form fields
         r"Nome:\s*\n",
         r"E-mail:\s*\n",
-        r"País\s*\n",
         r"Cidade e País:\s*\n",
+        r"País\s*\n",
         r"Telefone:\s*\n",
         r"Mensagem:\s*\n",
+        // Response messages
+        r"Obrigado por entrar em contato\.\s*\n",
+        r"Responderemos assim que possível\.\s*\n",
+        r"Retornaremos assim que possível\.\s*\n",
+        r"Desculpe, houve um erro.*\n",
+        r"Tente novamente mais tarde\.\s*\n",
+        // Footer content
+        r"©\s*\d{4}\s*\n",
+        r"Todos os direitos reservados.*\n",
+        r"LEGACIS marca registada.*\n",
+        r"Website created.*\n",
+        r"\[Privacidade e Termos\].*\n",
+        r"Usamos cookies.*\n",
+        // Social media links
+        r"\[\]\(<https://(?:linkedin|facebook|twitter|instagram|youtube|web\.whatsapp)\.com[^)]*\)\s*",
+        // Misc cleanup
+        r"Share by:\s*\n",
+        r"×\s*\n",
+        r"---\s*\n",
     ];
 
-    for pattern in field_patterns.iter() {
+    for pattern in markdown_patterns.iter() {
         content = Regex::new(pattern)
             .unwrap()
             .replace_all(&content, "")
             .to_string();
     }
 
-    // INFO: Remove privacy and terms section
-    content = Regex::new(r"\[Privacidade e Termos\].*\n")
-        .unwrap()
-        .replace_all(&content, "")
-        .to_string();
-
-    // INFO: Clean up any remaining small fragments
-    content = content
-        .replace("FORMULÁRIO DE CONTACTO", "")
-        .replace("CONTACT FORM", "")
-        .replace("Contact Form", "");
-
-    // INFO: Clean up multiple consecutive newlines and spaces
+    // INFO: Clean up multiple consecutive newlines
     content = Regex::new(r"\n{3,}")
         .unwrap()
         .replace_all(&content, "\n\n")
         .to_string();
-    content = Regex::new(r" {2,}")
-        .unwrap()
-        .replace_all(&content, " ")
-        .to_string();
 
-    // INFO: Remove empty headers
-    content = Regex::new(r"###\s*###")
-        .unwrap()
-        .replace_all(&content, "")
-        .to_string();
-
-    // INFO: Final cleanup of empty lines at start/end
-    content = content.trim().to_string();
+    // INFO: Remove any remaining contact form related content
+    content = content
+        .replace("FORMULÁRIO DE CONTACTO", "")
+        .replace("CONTACT FORM", "")
+        .replace("Contact Form", "");
 
     Ok(content)
 }
