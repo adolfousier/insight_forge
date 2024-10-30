@@ -2,13 +2,13 @@
 use anyhow::Result;
 use std::fs::{self, File};
 use std::io::Write;
-use std::path::Path;
+use std::path::PathBuf;
 
-pub fn save_faq_to_file(faq: &str, filename: &str) -> Result<()> {
-    let dir = Path::new("./src/data/faq");
-    fs::create_dir_all(dir)?;
-    let filepath = dir.join(filename);
-    let mut file = File::create(filepath)?;
+pub fn save_faq_to_file(faq: &str, faq_path: &PathBuf) -> Result<()> {
+    if let Some(parent) = faq_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut file = File::create(faq_path)?;
     file.write_all(faq.as_bytes())?;
     Ok(())
 }

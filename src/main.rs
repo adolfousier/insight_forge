@@ -13,7 +13,12 @@ use std::fs;
 use std::io::{self, BufRead};
 use std::path::Path;
 
-fn get_user_input() -> Result<(usize, Vec<String>)> {
+fn get_user_input() -> Result<(String, usize, Vec<String>)> {
+    println!("Enter name for the content directory:");
+    let mut dir_name = String::new();
+    io::stdin().read_line(&mut dir_name)?;
+    let dir_name = dir_name.trim().to_string();
+
     println!("How many FAQs do you want per page?");
     let mut input = String::new();
     io::stdin().read_line(&mut input)?;
@@ -29,7 +34,7 @@ fn get_user_input() -> Result<(usize, Vec<String>)> {
         urls.push(line);
     }
 
-    Ok((faq_count, urls))
+    Ok((dir_name, faq_count, urls))
 }
 
 #[tokio::main]
@@ -38,40 +43,46 @@ async fn main() -> Result<()> {
     let groq_api_key = env::var("GROQ_API_KEY").context("GROQ_API_KEY not set")?;
 
     // Get user input
-    let (faq_count, urls) = get_user_input()?;
+    let (dir_name, faq_count, urls) = get_user_input()?;
 
-    // Create directories
-    fs::create_dir_all("./src/data").context("Failed to create data directory")?;
-    fs::create_dir_all("./src/data/scraped_content")
-        .context("Failed to create scraped_content directory")?;
-    fs::create_dir_all("./src/data/faq").context("Failed to create faq directory")?;
+    // Create base directories
+    let content_base_path = Path::new("./src/data/scraped_content").join(&dir_name);
+    let markdown_dir = content_base_path.join("markdown");
+    let cleaned_dir = content_base_path.join("cleaned");
+    let full_dir = content_base_path.join("full");
+    let faq_dir = content_base_path.join("faq");
+
+    for dir in &[
+        &content_base_path,
+        &markdown_dir,
+        &cleaned_dir,
+        &full_dir,
+        &faq_dir,
+    ] {
+        fs::create_dir_all(dir).context("Failed to create content subdirectory")?;
+    }
 
     for (index, url) in urls.iter().enumerate() {
         let filename = file_utils::url_to_filename(url);
-        let full_html_path =
-            Path::new("./src/data/scraped_content").join(format!("{}_full.md", filename));
-        let cleaned_html_path =
-            Path::new("./src/data/scraped_content").join(format!("{}_cleaned.md", filename));
-        let markdown_path =
-            Path::new("./src/data/scraped_content").join(format!("{}.md", filename));
+        let full_path = full_dir.join(format!("{}_full.md", filename));
+        let cleaned_path = cleaned_dir.join(format!("{}_cleaned.md", filename));
+        let markdown_path = markdown_dir.join(format!("{}.md", filename));
 
-        if !full_html_path.exists() || !cleaned_html_path.exists() || !markdown_path.exists() {
+        if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
             println!("Scraping URL {}: {}", index + 1, url);
 
-            // INFO: Get all three versions from scraper
             let (full_content, cleaned_content, markdown_content) =
                 scraper::scrape_url(url).await?;
 
-            // INFO: Write each version to its respective file
-            fs::write(&full_html_path, &full_content)?;
-            fs::write(&cleaned_html_path, &cleaned_content)?;
+            fs::write(&full_path, &full_content)?;
+            fs::write(&cleaned_path, &cleaned_content)?;
             fs::write(&markdown_path, &markdown_content)?;
 
             println!(
                 "Saved content for URL {} to {:?}, {:?}, and {:?}",
                 index + 1,
-                full_html_path,
-                cleaned_html_path,
+                full_path,
+                cleaned_path,
                 markdown_path
             );
         } else {
@@ -81,10 +92,8 @@ async fn main() -> Result<()> {
 
     // Generate FAQs from scraped content
     let mut groq_client = chat_groq::GroqClient::new(groq_api_key, faq_count);
-    let content_dir = Path::new("./src/data/scraped_content");
-    let faq_dir = Path::new("./src/data/scraped_content/faq");
 
-    let entries: Vec<_> = fs::read_dir(content_dir)?
+    let entries: Vec<_> = fs::read_dir(&markdown_dir)?
         .filter_map(Result::ok)
         .filter(|entry| entry.path().extension().and_then(|s| s.to_str()) == Some("md"))
         .collect();
@@ -102,8 +111,8 @@ async fn main() -> Result<()> {
 
             match groq_client.generate_faq_groq(&content, &url).await {
                 Ok(faq) => {
-                    faq_writer::save_faq_to_file(&faq, &faq_filename)?;
-                    println!("Saved FAQ for {} to {}", filename_without_ext, faq_filename);
+                    faq_writer::save_faq_to_file(&faq, &faq_path)?;
+                    println!("Saved FAQ for {} to {:?}", filename_without_ext, faq_path);
                 }
                 Err(e) => {
                     eprintln!("Error generating FAQ for {:?}: {}", path, e);
