@@ -12,6 +12,7 @@ use std::env;
 use std::fs;
 use std::io::{self, BufRead};
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 fn get_user_input() -> Result<(String, usize, Vec<String>)> {
     println!("Enter name for the content directory:");
@@ -40,6 +41,21 @@ fn get_user_input() -> Result<(String, usize, Vec<String>)> {
     Ok((dir_name, faq_count, urls))
 }
 
+fn format_duration(duration: Duration) -> String {
+    let total_seconds = duration.as_secs();
+    let hours = total_seconds / 3600;
+    let minutes = (total_seconds % 3600) / 60;
+    let seconds = total_seconds % 60;
+    
+    if hours > 0 {
+        format!("{}h {}m {}s", hours, minutes, seconds)
+    } else if minutes > 0 {
+        format!("{}m {}s", minutes, seconds)
+    } else {
+        format!("{}s", seconds)
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
@@ -51,15 +67,15 @@ async fn main() -> Result<()> {
     // Create base directories
     let content_base_path = Path::new("./src/data/scraped_content").join(&dir_name);
     let markdown_dir = content_base_path.join("markdown");
-    let cleaned_dir = content_base_path.join("cleaned");
-    let full_dir = content_base_path.join("full");
+    let raw_text_dir = content_base_path.join("raw_text");
+    let raw_dir = content_base_path.join("raw");
     let faq_dir = content_base_path.join("faq");
 
     for dir in &[
         &content_base_path,
         &markdown_dir,
-        &cleaned_dir,
-        &full_dir,
+        &raw_text_dir,
+        &raw_dir,
         &faq_dir,
     ] {
         fs::create_dir_all(dir).context("Failed to create content subdirectory")?;
@@ -87,36 +103,58 @@ async fn main() -> Result<()> {
         }
     }
 
+    // Start timing the scraping process
+    let scraping_start = Instant::now();
+    println!("Starting to scrape {} URLs...", urls_to_scrape.len());
+
     // Scrape each URL
+    let mut scraped_count = 0;
+    let mut skipped_count = 0;
+
     for (index, url) in urls_to_scrape.iter().enumerate() {
         let filename = file_utils::url_to_filename(url);
-        let full_path = full_dir.join(format!("{}_full.md", filename));
-        let cleaned_path = cleaned_dir.join(format!("{}_cleaned.md", filename));
+        let raw_path = raw_dir.join(format!("{}_raw.md", filename));
+        let raw_text_path = raw_text_dir.join(format!("{}_raw_text.md", filename));
         let markdown_path = markdown_dir.join(format!("{}.md", filename));
 
-        if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
+        if !raw_path.exists() || !raw_text_path.exists() || !markdown_path.exists() {
             println!("Scraping URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
 
-            let (full_content, cleaned_content, markdown_content) =
+            let (raw_content, raw_text_content, markdown_content) =
                 scraper::scrape_url(url).await?;
 
-            fs::write(&full_path, &full_content)?;
-            fs::write(&cleaned_path, &cleaned_content)?;
+            fs::write(&raw_path, &raw_content)?;
+            fs::write(&raw_text_path, &raw_text_content)?;
             fs::write(&markdown_path, &markdown_content)?;
 
             println!(
                 "Saved content for URL {} to {:?}, {:?}, and {:?}",
                 index + 1,
-                full_path,
-                cleaned_path,
+                raw_path,
+                raw_text_path,
                 markdown_path
             );
+            
+            scraped_count += 1;
         } else {
             println!("Files already exist for URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
+            skipped_count += 1;
         }
     }
 
+    // Calculate and display scraping time
+    let scraping_duration = scraping_start.elapsed();
+    let formatted_duration = format_duration(scraping_duration);
+    
+    println!("\n----- Scraping Summary -----");
+    println!("Total URLs: {}", urls_to_scrape.len());
+    println!("Scraped: {}", scraped_count);
+    println!("Skipped (already existed): {}", skipped_count);
+    println!("Total scraping time: {}", formatted_duration);
+    println!("---------------------------\n");
+
     // Generate FAQs from scraped content
+    println!("Starting FAQ generation process...");
     let mut groq_client = chat_groq::GroqClient::new(groq_api_key, faq_count);
 
     let entries: Vec<_> = fs::read_dir(&markdown_dir)?
