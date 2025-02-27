@@ -24,7 +24,10 @@ fn get_user_input() -> Result<(String, usize, Vec<String>)> {
     io::stdin().read_line(&mut input)?;
     let faq_count: usize = input.trim().parse()?;
 
-    println!("Please paste the URLs to scrape, 1 per line. Enter a blank line to finish:");
+    println!("Please paste the URLs to scrape (1 per line) or a sitemap URL.");
+    println!("If providing a sitemap URL, prefix it with 'sitemap:' (e.g., 'sitemap:https://example.com/sitemap.xml')");
+    println!("Enter a blank line to finish:");
+    
     let mut urls = Vec::new();
     for line in io::stdin().lock().lines() {
         let line = line?;
@@ -43,7 +46,7 @@ async fn main() -> Result<()> {
     let groq_api_key = env::var("GROQ_API_KEY").context("GROQ_API_KEY not set")?;
 
     // Get user input
-    let (dir_name, faq_count, urls) = get_user_input()?;
+    let (dir_name, faq_count, raw_urls) = get_user_input()?;
 
     // Create base directories
     let content_base_path = Path::new("./src/data/scraped_content").join(&dir_name);
@@ -62,14 +65,37 @@ async fn main() -> Result<()> {
         fs::create_dir_all(dir).context("Failed to create content subdirectory")?;
     }
 
-    for (index, url) in urls.iter().enumerate() {
+    // Process URLs - extract from sitemap if necessary
+    let mut urls_to_scrape = Vec::new();
+    
+    for url in raw_urls {
+        if url.trim().starts_with("sitemap:") {
+            let sitemap_url = url.trim()[8..].to_string(); // Remove the "sitemap:" prefix
+            println!("Processing sitemap URL: {}", sitemap_url);
+            
+            match scraper::extract_urls_from_sitemap(&sitemap_url).await {
+                Ok(sitemap_urls) => {
+                    println!("Extracted {} URLs from sitemap", sitemap_urls.len());
+                    urls_to_scrape.extend(sitemap_urls);
+                }
+                Err(e) => {
+                    eprintln!("Error extracting URLs from sitemap {}: {}", sitemap_url, e);
+                }
+            }
+        } else {
+            urls_to_scrape.push(url);
+        }
+    }
+
+    // Scrape each URL
+    for (index, url) in urls_to_scrape.iter().enumerate() {
         let filename = file_utils::url_to_filename(url);
         let full_path = full_dir.join(format!("{}_full.md", filename));
         let cleaned_path = cleaned_dir.join(format!("{}_cleaned.md", filename));
         let markdown_path = markdown_dir.join(format!("{}.md", filename));
 
         if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
-            println!("Scraping URL {}: {}", index + 1, url);
+            println!("Scraping URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
 
             let (full_content, cleaned_content, markdown_content) =
                 scraper::scrape_url(url).await?;
@@ -86,7 +112,7 @@ async fn main() -> Result<()> {
                 markdown_path
             );
         } else {
-            println!("Files already exist for URL {}: {}", index + 1, url);
+            println!("Files already exist for URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
         }
     }
 
