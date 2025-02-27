@@ -11,6 +11,12 @@ use scraper::{Html, Selector};
 use thirtyfour::prelude::*;
 use tokio::time::{sleep, Duration};
 use url::Url;
+use roxmltree::{Document, NodeType};
+use std::future::Future;
+use std::pin::Pin;
+
+// Type alias for the boxed future
+type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 // INFO: Main entry point for scraping URLs, returns all three versions of content
 pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
@@ -63,6 +69,96 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
 
         Ok((main_content, cleaned_content, markdown_content))
     }
+}
+
+// INFO: Extract URLs from a sitemap XML file or sitemap index
+pub async fn extract_urls_from_sitemap(sitemap_url: &str) -> Result<Vec<String>> {
+    extract_urls_from_sitemap_boxed(sitemap_url).await
+}
+
+// Boxed version to handle recursion
+fn extract_urls_from_sitemap_boxed<'a>(sitemap_url: &'a str) -> BoxFuture<'a, Result<Vec<String>>> {
+    Box::pin(async move {
+        let client = reqwest::Client::new();
+        let response = client.get(sitemap_url)
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
+            .send()
+            .await
+            .context("Failed to fetch sitemap")?;
+        
+        let content = response.text().await.context("Failed to read sitemap content")?;
+        
+        // INFO: Check if this is a sitemap index (which contains links to other sitemaps)
+        if content.contains("<sitemapindex") {
+            return extract_urls_from_sitemap_index(&content, sitemap_url).await;
+        }
+        
+        // Regular sitemap
+        extract_urls_from_sitemap_content(&content)
+    })
+}
+
+// INFO: Process sitemap index files (which contain references to other sitemaps)
+async fn extract_urls_from_sitemap_index(content: &str, base_url: &str) -> Result<Vec<String>> {
+    let doc = Document::parse(content).context("Failed to parse sitemap index XML")?;
+    let mut all_urls = Vec::new();
+    let base_parsed = Url::parse(base_url).ok();
+    
+    // Find all sitemap locations
+    for node in doc.descendants() {
+        if node.has_tag_name("loc") && node.first_child().map_or(false, |n| n.node_type() == NodeType::Text) {
+            if let Some(sitemap_url) = node.text() {
+                let sitemap_url = if let Some(base) = &base_parsed {
+                    if !sitemap_url.starts_with("http") {
+                        match base.join(sitemap_url) {
+                            Ok(full_url) => full_url.as_str().to_string(),
+                            Err(_) => sitemap_url.to_string(),
+                        }
+                    } else {
+                        sitemap_url.to_string()
+                    }
+                } else {
+                    sitemap_url.to_string()
+                };
+                
+                println!("Processing nested sitemap: {}", sitemap_url);
+                match extract_urls_from_sitemap_boxed(&sitemap_url).await {
+                    Ok(urls) => {
+                        println!("  - Found {} URLs in nested sitemap", urls.len());
+                        all_urls.extend(urls);
+                    },
+                    Err(e) => {
+                        eprintln!("  - Error processing nested sitemap {}: {}", sitemap_url, e);
+                    }
+                }
+                
+                // Add a small delay to avoid overloading the server
+                sleep(Duration::from_millis(500)).await;
+            }
+        }
+    }
+    
+    Ok(all_urls)
+}
+
+// INFO: Extract URLs from a standard sitemap
+fn extract_urls_from_sitemap_content(content: &str) -> Result<Vec<String>> {
+    let doc = Document::parse(content).context("Failed to parse sitemap XML")?;
+    let mut urls = Vec::new();
+    
+    // Find all URL locations
+    for node in doc.descendants() {
+        if node.has_tag_name("loc") && node.first_child().map_or(false, |n| n.node_type() == NodeType::Text) {
+            if let Some(url) = node.text() {
+                // Optional: Filter URLs based on criteria
+                if !url.ends_with(".xml") && !url.ends_with(".jpg") && !url.ends_with(".png") {
+                    urls.push(url.to_string());
+                }
+            }
+        }
+    }
+    
+    Ok(urls)
 }
 
 // INFO: Less aggressive cleaning for markdown version
