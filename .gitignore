@@ -4,3 +4,4 @@ src/data/faq
 src/data/scraped_content
 src/data/scrape_urls.txt
 src/data/scrape_urls_outdated.txt
+*.DS_Store
