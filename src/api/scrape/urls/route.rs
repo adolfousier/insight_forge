@@ -1,0 +1,220 @@
+// api/scrape/urls/route.rs
+
+use crate::handlers::chat_groq;
+use crate::handlers::faq_writer;
+use crate::handlers::file_utils;
+use crate::handlers::scraper;
+use crate::utils::environment_settings;
+use actix_web::{web, HttpResponse, Responder};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::Path;
+use std::time::{Duration, Instant};
+use anyhow::Result;
+
+#[derive(Deserialize)]
+pub struct ScrapeRequest {
+    dir_name: String,
+    faq_enabled: bool,
+    faq_size: Option<usize>,
+    urls: Vec<String>,
+}
+
+#[derive(Serialize)]
+pub struct ScrapeResponse {
+    status: String,
+    total_urls: usize,
+    scraped_count: usize,
+    skipped_count: usize,
+    scraping_time: String,
+    result_paths: ScrapeResultPaths,
+    faq_generated: bool,
+}
+
+#[derive(Serialize)]
+pub struct ScrapeResultPaths {
+    content_base_path: String,
+    markdown_dir: String,
+    cleaned_dir: String,
+    full_dir: String,
+    faq_dir: Option<String>,
+}
+
+fn format_duration(duration: Duration) -> String {
+    let total_seconds = duration.as_secs();
+    let hours = total_seconds / 3600;
+    let minutes = (total_seconds % 3600) / 60;
+    let seconds = total_seconds % 60;
+    
+    if hours > 0 {
+        format!("{}h {}m {}s", hours, minutes, seconds)
+    } else if minutes > 0 {
+        format!("{}m {}s", minutes, seconds)
+    } else {
+        format!("{}s", seconds)
+    }
+}
+
+pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
+    let ScrapeRequest { dir_name, faq_enabled, faq_size, urls: raw_urls } = request.into_inner();
+    
+    // Determine the number of FAQs to generate.
+    let faq_count = if faq_enabled {
+        faq_size.unwrap_or(5)
+    } else {
+        0
+    };
+    
+    // Create base directories.
+    let content_base_path = Path::new("./src/data/scraped_content").join(&dir_name);
+    let markdown_dir = content_base_path.join("markdown");
+    let cleaned_dir = content_base_path.join("cleaned");
+    let full_dir = content_base_path.join("full");
+    
+    // Create required directories.
+    let required_dirs = vec![
+        &content_base_path,
+        &markdown_dir,
+        &cleaned_dir,
+        &full_dir,
+    ];
+    
+    for dir in &required_dirs {
+        if let Err(e) = fs::create_dir_all(dir) {
+            return HttpResponse::InternalServerError()
+                .json(format!("Failed to create directory: {}", e));
+        }
+    }
+    
+    // Create FAQ directory only if enabled.
+    let faq_dir = content_base_path.join("faq");
+    if faq_enabled {
+        if let Err(e) = fs::create_dir_all(&faq_dir) {
+            return HttpResponse::InternalServerError()
+                .json(format!("Failed to create FAQ directory: {}", e));
+        }
+    }
+
+    // Process URLs, extracting from a sitemap if necessary.
+    let mut urls_to_scrape = Vec::new();
+    for url in raw_urls {
+        if url.trim().starts_with("sitemap:") {
+            let sitemap_url = url.trim()[8..].to_string(); // Remove the "sitemap:" prefix
+            match scraper::extract_urls_from_sitemap(&sitemap_url).await {
+                Ok(sitemap_urls) => {
+                    urls_to_scrape.extend(sitemap_urls);
+                }
+                Err(e) => {
+                    return HttpResponse::BadRequest().json(format!(
+                        "Error extracting URLs from sitemap {}: {}",
+                        sitemap_url, e
+                    ));
+                }
+            }
+        } else {
+            urls_to_scrape.push(url);
+        }
+    }
+
+    // Start timing the scraping process.
+    let scraping_start = Instant::now();
+    
+    // Scrape each URL.
+    let mut scraped_count = 0;
+    let mut skipped_count = 0;
+    let mut scrape_errors = Vec::new();
+    for url in &urls_to_scrape {
+        let filename = file_utils::url_to_filename(url);
+        let full_path = full_dir.join(format!("{}_full.md", filename));
+        let cleaned_path = cleaned_dir.join(format!("{}_cleaned.md", filename));
+        let markdown_path = markdown_dir.join(format!("{}.md", filename));
+
+        if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
+            match scraper::scrape_url(url).await {
+                Ok((full_content, cleaned_content, markdown_content)) => {
+                    if let Err(e) = fs::write(&full_path, &full_content) {
+                        scrape_errors.push(format!("Failed to write full content for {}: {}", url, e));
+                        continue;
+                    }
+                    if let Err(e) = fs::write(&cleaned_path, &cleaned_content) {
+                        scrape_errors.push(format!("Failed to write cleaned content for {}: {}", url, e));
+                        continue;
+                    }
+                    if let Err(e) = fs::write(&markdown_path, &markdown_content) {
+                        scrape_errors.push(format!("Failed to write markdown content for {}: {}", url, e));
+                        continue;
+                    }
+                    scraped_count += 1;
+                }
+                Err(e) => {
+                    scrape_errors.push(format!("Failed to scrape {}: {}", url, e));
+                }
+            }
+        } else {
+            skipped_count += 1;
+        }
+    }
+
+    // Calculate the total scraping time.
+    let scraping_duration = scraping_start.elapsed();
+    let formatted_duration = format_duration(scraping_duration);
+    
+    // Generate FAQs if enabled.
+    let mut faq_generated = false;
+    if faq_enabled {
+        // Retrieve all necessary environment variables from our EnvironmentSettings.
+        let env_settings = environment_settings::EnvironmentSettings::new();
+        let mut groq_client = chat_groq::GroqClient::new(env_settings.groq_api_key.clone(), faq_count);
+        
+        if let Ok(entries) = fs::read_dir(&markdown_dir) {
+            let markdown_files: Vec<_> = entries
+                .filter_map(Result::ok)
+                .filter(|entry| entry.path().extension().and_then(|s| s.to_str()) == Some("md"))
+                .collect();
+            
+            for entry in markdown_files {
+                let path = entry.path();
+                let filename_without_ext = path.file_stem().unwrap().to_str().unwrap();
+                let faq_filename = format!("faq_{}.md", filename_without_ext);
+                let faq_path = faq_dir.join(&faq_filename);
+                
+                if !faq_path.exists() {
+                    if let Ok(content) = fs::read_to_string(&path) {
+                        let url = file_utils::filename_to_url(filename_without_ext);
+                        if let Ok(faq) = groq_client.generate_faq_groq(&content, &url).await {
+                            if faq_writer::save_faq_to_file(&faq, &faq_path).is_ok() {
+                                faq_generated = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    // Prepare response paths.
+    let result_paths = ScrapeResultPaths {
+        content_base_path: content_base_path.to_string_lossy().to_string(),
+        markdown_dir: markdown_dir.to_string_lossy().to_string(),
+        cleaned_dir: cleaned_dir.to_string_lossy().to_string(),
+        full_dir: full_dir.to_string_lossy().to_string(),
+        faq_dir: if faq_enabled {
+            Some(faq_dir.to_string_lossy().to_string())
+        } else {
+            None
+        },
+    };
+    
+    // Create and return the response.
+    let response = ScrapeResponse {
+        status: if scrape_errors.is_empty() { "success".to_string() } else { "partial_success".to_string() },
+        total_urls: urls_to_scrape.len(),
+        scraped_count,
+        skipped_count,
+        scraping_time: formatted_duration,
+        result_paths,
+        faq_generated,
+    };
+    
+    HttpResponse::Ok().json(response)
+}

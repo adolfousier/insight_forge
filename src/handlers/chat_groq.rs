@@ -8,8 +8,8 @@ use tiktoken_rs::p50k_base;
 use tokio::time::Instant;
 use tokio::time::Duration;
 
-const MAX_TOKENS_PER_MINUTE: usize = 5000;
-const MAX_TOKENS_PER_REQUEST: usize = 4000;
+const MAX_TOKENS_PER_MINUTE: usize = 200000;
+const MAX_TOKENS_PER_REQUEST: usize = 32000;
 
 #[derive(Clone)]
 pub struct GroqClient {
@@ -36,7 +36,7 @@ impl GroqClient {
         let truncated_content = truncate_content_by_tokens(content, MAX_TOKENS_PER_REQUEST / 2, &bpe);
         
         let payload = json!({
-            "model": "llama-3.1-8b-instant",
+            "model": "llama-3.3-70b-versatile",
             "messages": [
                 {
                     "role": "system",
