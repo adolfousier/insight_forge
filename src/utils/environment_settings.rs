@@ -11,26 +11,23 @@ pub struct EnvironmentSettings {
     pub neura_api_url: String,
     pub faq_enabled: bool,
     pub groq_api_key: String,
+    pub langfuse_public_key: String,
+    pub langfuse_secret_key: String,
+    pub langfuse_api_url: String,
 }
 
 impl EnvironmentSettings {
     pub fn new() -> Self {
         let mode = env::var("MODE").unwrap_or_else(|_| "cli".to_string());
-        let port = env::var("PORT")
-            .unwrap_or_else(|_| "11111".to_string())
-            .parse()
-            .unwrap_or(8080);
-        let api_key = env::var("API_KEY")
-            .expect("API_KEY must be set in the environment");   
-        let neura_api_key = env::var("NEURA_API_KEY")
-            .expect("NEURA_API_KEY must be set in the environment");   
-        let neura_api_url = env::var("NEURA_API_URL")
-            .expect("NEURA_API_URL must be set in the environment");   
-        let faq_enabled = env::var("FAQ_ENABLED")
-            .unwrap_or_else(|_| "true".to_string())
-            .to_lowercase() == "true";
-        let groq_api_key = env::var("GROQ_API_KEY")
-            .expect("GROQ_API_KEY must be set in the environment");            
+        let port = env::var("PORT").unwrap_or_else(|_| "11111".to_string()).parse().unwrap_or(8080);
+        let api_key = env::var("API_KEY").expect("API_KEY must be set in the environment");   
+        let neura_api_key = env::var("NEURA_API_KEY").expect("NEURA_API_KEY must be set in the environment");   
+        let neura_api_url = env::var("NEURA_API_URL").expect("NEURA_API_URL must be set in the environment");   
+        let faq_enabled = env::var("FAQ_ENABLED").unwrap_or_else(|_| "true".to_string()).to_lowercase() == "true";
+        let groq_api_key = env::var("GROQ_API_KEY").expect("GROQ_API_KEY must be set in the environment");            
+        let langfuse_public_key = env::var("LANGFUSE_PUBLIC_KEY").expect("LANGFUSE_PUBLIC_KEY must be set in the environment");   
+        let langfuse_secret_key = env::var("LANGFUSE_SECRET_KEY").expect("LANGFUSE_SECRET_KEY must be set in the environment");
+        let langfuse_api_url = env::var("LANGFUSE_API_URL").expect("LANGFUSE_API_URL must be set in the environment");           
         Self {
             mode,
             port,
@@ -39,6 +36,9 @@ impl EnvironmentSettings {
             neura_api_url,
             faq_enabled,
             groq_api_key,
+            langfuse_public_key,
+            langfuse_secret_key,
+            langfuse_api_url,
         }
     }
 }

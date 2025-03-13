@@ -12,7 +12,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 use anyhow::Result;
 
-use crate::api::observability::langfuse::trace::track_interaction;
+use crate::api::observability::langfuse::trace::route::track_interaction;
 
 #[derive(Deserialize)]
 pub struct ScrapeRequest {
