@@ -14,7 +14,7 @@ use anyhow::Result;
 
 use crate::api::observability::langfuse::trace::route::track_interaction;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 pub struct ScrapeRequest {
     dir_name: String,
     faq_enabled: bool,
@@ -33,7 +33,7 @@ pub struct ScrapeResponse {
     faq_generated: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug, Clone)]
 pub struct ScrapeResultPaths {
     content_base_path: String,
     markdown_dir: String,
@@ -151,7 +151,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Process URLs, extracting from a sitemap if necessary.
     let mut urls_to_scrape = Vec::new();
-    for url in raw_urls {
+    for url in &raw_urls {
         if url.trim().starts_with("sitemap:") {
             let sitemap_url = url.trim()[8..].to_string(); // Remove the "sitemap:" prefix
             match scraper::extract_urls_from_sitemap(&sitemap_url).await {
