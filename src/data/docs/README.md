@@ -1,9 +1,9 @@
 ```markdown
-# FANA Intelligent FAQ Generator Documentation
+# neura Intelligent FAQ Generator Documentation
 
 ## Overview
 
-The FANA Intelligent FAQ Generator has been updated with significant improvements to the URL scraper and FAQ generator. These updates focus on efficient API usage, rate limit management, full HTML scraping, and Markdown conversion. The system now implements token counting, content truncation, rate limiting, and HTML-to-Markdown conversion to ensure smooth operation within the Groq API's constraints while preserving rich content from scraped websites.
+The neura Intelligent FAQ Generator has been updated with significant improvements to the URL scraper and FAQ generator. These updates focus on efficient API usage, rate limit management, full HTML scraping, and Markdown conversion. The system now implements token counting, content truncation, rate limiting, and HTML-to-Markdown conversion to ensure smooth operation within the Groq API's constraints while preserving rich content from scraped websites.
 
 ## Key Features
 
@@ -149,8 +149,8 @@ let _permit = self.rate_limiter.acquire_many(total_tokens as u32).await.unwrap()
 
 1. **Clone the Repository**:
     ```bash
-    git clone https://github.com/your-repo/fana-intelligent-faq-generator.git
-    cd fana-intelligent-faq-generator
+    git clone https://github.com/your-repo/neura-intelligent-faq-generator.git
+    cd neura-intelligent-faq-generator
     ```
 
 2. **Install Dependencies**:
@@ -173,7 +173,7 @@ let _permit = self.rate_limiter.acquire_many(total_tokens as u32).await.unwrap()
 
 ## Conclusion
 
-The updates to the FANA Intelligent FAQ Generator enhance its efficiency, reliability, and content preservation capabilities. The addition of full HTML scraping and Markdown conversion allows for richer content processing while still complying with API constraints. These improvements ensure optimal performance, scalability, and resource usage, making the system better suited for handling large data volumes and generating high-quality FAQs.
+The updates to the neura Intelligent FAQ Generator enhance its efficiency, reliability, and content preservation capabilities. The addition of full HTML scraping and Markdown conversion allows for richer content processing while still complying with API constraints. These improvements ensure optimal performance, scalability, and resource usage, making the system better suited for handling large data volumes and generating high-quality FAQs.
 
 ## Considerations
 
@@ -182,5 +182,5 @@ The updates to the FANA Intelligent FAQ Generator enhance its efficiency, reliab
 - Consider implementing delays between requests to avoid overwhelming target servers.
 ```
 
-This updated documentation now covers all aspects of the FANA Intelligent FAQ Generator, including the new HTML scraping and Markdown conversion features, while maintaining the information about token counting, rate limiting, and other important aspects of the system.
+This updated documentation now covers all aspects of the neura Intelligent FAQ Generator, including the new HTML scraping and Markdown conversion features, while maintaining the information about token counting, rate limiting, and other important aspects of the system.
 

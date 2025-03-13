@@ -1,8 +1,8 @@
 version: "3.8"
 services:
-  fanadockeralert:
+  neuradockeralert:
     build: .
-    image: fanadockeralert
+    image: neuradockeralert
     container_name: ${CONTAINER_NAME}
     environment:
       - GROQ_API_KEY=${GROQ_API_KEY}

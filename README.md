@@ -1,4 +1,4 @@
-# Fana Website Scraper & FAQ Generator
+# Neura Website Scraper & FAQ Generator
 A powerful tool for automatically scraping websites, processing PDFs, and generating FAQs using the GROQ API.
 
 ## Table of Contents
@@ -28,7 +28,7 @@ A powerful tool for automatically scraping websites, processing PDFs, and genera
 - [Tech Stack and Dependencies](#tech-stack-and-dependencies)
 
 ## Overview
-Fana Website Scraper & FAQ Generator is a Rust-based application that automates the process of scraping web content, processing PDFs, and generating FAQs. It uses Selenium WebDriver for reliable web scraping, OCR capabilities for PDF text extraction, and the GROQ API for intelligent FAQ generation.
+Neura Website Scraper & FAQ Generator is a Rust-based application that automates the process of scraping web content, processing PDFs, and generating FAQs. It uses Selenium WebDriver for reliable web scraping, OCR capabilities for PDF text extraction, and the GROQ API for intelligent FAQ generation.
 
 ## Features
 - 🌐 Automated website scraping with JavaScript rendering support
@@ -127,7 +127,7 @@ cargo run
 
 ### Docker Build
 ```bash
-docker build -t fanadockeralert .
+docker build -t neuradockeralert .
 ```
 
 ## Best Practices
