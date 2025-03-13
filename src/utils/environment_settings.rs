@@ -13,7 +13,7 @@ pub struct EnvironmentSettings {
     pub groq_api_key: String,
     pub langfuse_public_key: String,
     pub langfuse_secret_key: String,
-    pub langfuse_api_url: String,
+    pub langfuse_base_url: String,
 }
 
 impl EnvironmentSettings {
@@ -27,7 +27,7 @@ impl EnvironmentSettings {
         let groq_api_key = env::var("GROQ_API_KEY").expect("GROQ_API_KEY must be set in the environment");            
         let langfuse_public_key = env::var("LANGFUSE_PUBLIC_KEY").expect("LANGFUSE_PUBLIC_KEY must be set in the environment");   
         let langfuse_secret_key = env::var("LANGFUSE_SECRET_KEY").expect("LANGFUSE_SECRET_KEY must be set in the environment");
-        let langfuse_api_url = env::var("LANGFUSE_API_URL").expect("LANGFUSE_API_URL must be set in the environment");           
+        let langfuse_base_url = env::var("LANGFUSE_BASE_URL").expect("LANGFUSE_BASE_URL must be set in the environment");           
         Self {
             mode,
             port,
@@ -38,7 +38,7 @@ impl EnvironmentSettings {
             groq_api_key,
             langfuse_public_key,
             langfuse_secret_key,
-            langfuse_api_url,
+            langfuse_base_url,
         }
     }
 }
