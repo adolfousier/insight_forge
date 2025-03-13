@@ -12,6 +12,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 use anyhow::Result;
 
+use crate::api::observability::langfuse::trace::track_interaction;
+
 #[derive(Deserialize)]
 pub struct ScrapeRequest {
     dir_name: String,
@@ -58,6 +60,23 @@ fn format_duration(duration: Duration) -> String {
 pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     let ScrapeRequest { dir_name, faq_enabled, faq_size, urls: raw_urls } = request.into_inner();
     
+    // Track the initiation of the scrape process
+    if let Err(e) = track_interaction(
+        "scrape_urls_initiated",
+        None,
+        None,
+        &format!("{:?}", raw_urls),
+        "Starting scrape process",
+        None,
+        0,
+        true,
+        None,
+        None,
+        Some("scrape_url_starting_scrape_process"),
+    ).await {
+        log::error!("Failed to track initiation: {}", e);
+    }
+    
     // Determine the number of FAQs to generate.
     let faq_count = if faq_enabled {
         faq_size.unwrap_or(5)
@@ -70,6 +89,23 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     let markdown_dir = content_base_path.join("markdown");
     let cleaned_dir = content_base_path.join("cleaned");
     let full_dir = content_base_path.join("full");
+    
+    // Track directory creation
+    if let Err(e) = track_interaction(
+        "directory_creation_started",
+        None,
+        None,
+        &format!("{:?}", required_dirs),
+        "Creating directories",
+        None,
+        0,
+        true,
+        None,
+        None,
+        Some("scrape_url_directory_creation_started"),
+    ).await {
+        log::error!("Failed to track directory creation: {}", e);
+    }
     
     // Create required directories.
     let required_dirs = vec![
@@ -86,6 +122,23 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         }
     }
     
+    // Track successful directory creation
+    if let Err(e) = track_interaction(
+        "directories_created",
+        None,
+        None,
+        &format!("{:?}", required_dirs),
+        "Directories created successfully",
+        None,
+        0,
+        true,
+        None,
+        None,
+        Some("scrape_url_successful_directory_creation"),
+    ).await {
+        log::error!("Failed to track successful directory creation: {}", e);
+    }
+    
     // Create FAQ directory only if enabled.
     let faq_dir = content_base_path.join("faq");
     if faq_enabled {
@@ -94,7 +147,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 .json(format!("Failed to create FAQ directory: {}", e));
         }
     }
-
+    
     // Process URLs, extracting from a sitemap if necessary.
     let mut urls_to_scrape = Vec::new();
     for url in raw_urls {
@@ -115,9 +168,26 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
             urls_to_scrape.push(url);
         }
     }
-
+    
     // Start timing the scraping process.
     let scraping_start = Instant::now();
+    
+    // Track the start of URL processing
+    if let Err(e) = track_interaction(
+        "url_processing_started",
+        None,
+        None,
+        &format!("{:?}", urls_to_scrape),
+        "Starting URL processing",
+        None,
+        0,
+        true,
+        None,
+        None,
+        Some("scrape_url_starting_url_processing"),
+    ).await {
+        log::error!("Failed to track URL processing start: {}", e);
+    }
     
     // Scrape each URL.
     let mut scraped_count = 0;
@@ -154,7 +224,24 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
             skipped_count += 1;
         }
     }
-
+    
+    // Track the completion of URL scraping
+    if let Err(e) = track_interaction(
+        "url_scraping_completed",
+        None,
+        None,
+        &format!("{:?}", urls_to_scrape),
+        &format!("Scraped: {}, Skipped: {}, Errors: {}", scraped_count, skipped_count, scrape_errors.len()),
+        None,
+        scraping_start.elapsed().as_millis() as u128,
+        scrape_errors.is_empty(),
+        None,
+        None,
+        Some("scrape_url_completion_of_urls_scraping"),
+    ).await {
+        log::error!("Failed to track URL scraping completion: {}", e);
+    }
+    
     // Calculate the total scraping time.
     let scraping_duration = scraping_start.elapsed();
     let formatted_duration = format_duration(scraping_duration);
@@ -215,6 +302,23 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         result_paths,
         faq_generated,
     };
+    
+    // Track the final completion of the scrape process
+    if let Err(e) = track_interaction(
+        "scrape_process_completed",
+        None,
+        None,
+        &format!("{:?}", raw_urls),
+        &format!("{:?}", response),
+        None,
+        scraping_duration.as_millis() as u128,
+        scrape_errors.is_empty(),
+        None,
+        None,
+        Some("scrape_url_process_completed"),
+    ).await {
+        log::error!("Failed to track final completion: {}", e);
+    }
     
     HttpResponse::Ok().json(response)
 }

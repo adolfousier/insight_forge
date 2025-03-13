@@ -11,14 +11,13 @@ pub struct EnvironmentSettings {
     pub neura_api_url: String,
     pub faq_enabled: bool,
     pub groq_api_key: String,
-    // Other environment settings can be added here
 }
 
 impl EnvironmentSettings {
     pub fn new() -> Self {
         let mode = env::var("MODE").unwrap_or_else(|_| "cli".to_string());
         let port = env::var("PORT")
-            .unwrap_or_else(|_| "8080".to_string())
+            .unwrap_or_else(|_| "11111".to_string())
             .parse()
             .unwrap_or(8080);
         let api_key = env::var("API_KEY")
@@ -40,7 +39,6 @@ impl EnvironmentSettings {
             neura_api_url,
             faq_enabled,
             groq_api_key,
-            // Initialize other settings here
         }
     }
 }

@@ -8,6 +8,8 @@ edition = "2021"
 [dependencies]
 actix-web = "4.9.0"
 anyhow = "1.0.86"
+base64 = "0.22.1"
+chrono = { version = "0.4.38", features = ["serde"] }
 dotenv = "0.15"
 futures = "0.3.30"
 html2md = "0.2.14"
@@ -28,4 +30,6 @@ tesseract = "0.15.1"
 thirtyfour = "0.34"
 tokio = { version = "1.39.2", features = ["full"] }
 tiktoken-rs = "0.6.0"
+# utoipa = { version = "5", features = ["actix_extras"] }
+# utoipa-swagger-ui = { version = "9", features = ["actix-web"] }
 url = "2.5.2"
