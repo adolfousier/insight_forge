@@ -166,7 +166,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 }
             }
         } else {
-            urls_to_scrape.push(url);
+            urls_to_scrape.push(url.to_string());
         }
     }
     
