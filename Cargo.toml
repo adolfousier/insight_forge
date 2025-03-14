@@ -7,8 +7,8 @@ author = "adolfo@meetneura.ai"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-actix-cors = "0.7.0"
-actix-web = "4.9.0"
+actix-cors = "0.7.1"
+actix-web = { version = "4.10.2", features = ["actix-cors"] }
 anyhow = "1.0.86"
 base64 = "0.22.1"
 chrono = { version = "0.4.38", features = ["serde"] }
