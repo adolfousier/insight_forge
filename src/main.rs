@@ -44,7 +44,9 @@ async fn main() -> Result<()> {
             // Clone the allowed_origin for use in the closure
             let allowed_origin = env_settings.if_ui_base_url.clone();
             let neura_api_url = env_settings.neura_api_url.clone();
-            // Create a CORS middleware using the allowed_origin_fn approach
+            println!("Secondary allowed CORS origin: {}", neura_api_url);
+
+            // CORS middleware using the allowed_origin_fn approach
             // This is more flexible and reliable than the individual allowed_origin method
             let cors = Cors::default()
                 .allowed_origin_fn(move |origin, _req_head| {
