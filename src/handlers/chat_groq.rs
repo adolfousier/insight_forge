@@ -14,17 +14,18 @@ const MAX_TOKENS_PER_REQUEST: usize = 32000;
 #[derive(Clone)]
 pub struct GroqClient {
     client: Client,
-    api_key: String,
+    groq_api_key: String,
     rate_limiter: Arc<Semaphore>,
     last_request_time: Instant,
     faq_count: usize,
 }
 
 impl GroqClient {
-    pub fn new(api_key: String, faq_count: usize) -> Self {
+    pub fn new(groq_api_key: String, faq_count: usize) -> Self {
+        log::info!("Creating new GroqClient with FAQ count: {}", faq_count);
         Self {
             client: Client::new(),
-            api_key,
+            groq_api_key,
             rate_limiter: Arc::new(Semaphore::new(MAX_TOKENS_PER_MINUTE)),
             last_request_time: Instant::now(),
             faq_count,
@@ -32,8 +33,14 @@ impl GroqClient {
     }
 
     pub async fn generate_faq_groq(&mut self, content: &str, url: &str) -> Result<String> {
+        log::info!("Generating FAQ for URL: {}", url);
+        let start_time = Instant::now();
+        
         let bpe = p50k_base().unwrap();
+        log::debug!("Tokenizer initialized successfully");
+        
         let truncated_content = truncate_content_by_tokens(content, MAX_TOKENS_PER_REQUEST / 2, &bpe);
+        log::debug!("Content truncated to fit within token limits");
         
         let payload = json!({
             "model": "llama-3.3-70b-versatile",
@@ -63,26 +70,36 @@ impl GroqClient {
         });
 
         let total_tokens = bpe.encode_ordinary(&payload.to_string()).len();
-        println!("URL: {}", url);
-        println!("Total tokens for request: {}", total_tokens);
+        log::info!("URL: {}, Total tokens for request: {}", url, total_tokens);
 
         if total_tokens > MAX_TOKENS_PER_REQUEST {
+            log::error!("Content exceeds maximum allowed tokens: {} > {}", total_tokens, MAX_TOKENS_PER_REQUEST);
             anyhow::bail!("Content exceeds maximum allowed tokens per request: {}", MAX_TOKENS_PER_REQUEST);
         }
 
         // Wait if less than two minutes have passed since the last request
         let elapsed = self.last_request_time.elapsed();
         if elapsed < Duration::from_secs(120) {
-            tokio::time::sleep(Duration::from_secs(120) - elapsed).await;
+            let wait_time = Duration::from_secs(120) - elapsed;
+            log::info!("Rate limiting: Waiting for {} seconds before next request", wait_time.as_secs());
+            tokio::time::sleep(wait_time).await;
         }
 
         // Acquire tokens from the rate limiter
+        log::debug!("Acquiring {} tokens from rate limiter", total_tokens);
         let _permit = self.rate_limiter.acquire_many(total_tokens as u32).await.unwrap();
+        log::debug!("Tokens acquired successfully");
+
+        log::info!("Sending request to Groq API for URL: {}", url);
+        if self.groq_api_key.is_empty() {
+            log::error!("Groq API key is empty");
+            anyhow::bail!("Groq API key is empty or not properly set");
+        }
 
         let response = self.client
             .post("https://api.groq.com/openai/v1/chat/completions")
             .header("Content-Type", "application/json")
-            .header("Authorization", format!("Bearer {}", self.api_key.trim()))
+            .header("Authorization", format!("Bearer {}", self.groq_api_key.trim()))
             .json(&payload)
             .send()
             .await
@@ -91,23 +108,46 @@ impl GroqClient {
         self.last_request_time = Instant::now();
 
         let status = response.status();
+        log::info!("Groq API response status: {}", status);
+        
         let body = response.text().await.context("Failed to get response body")?;
 
         if !status.is_success() {
+            log::error!("Groq API error: Status {}, Response: {}", status, body);
             anyhow::bail!("Groq API returned non-success status code: {}. Response: {}", status, body);
         }
 
         let json: serde_json::Value = serde_json::from_str(&body).context("Failed to parse JSON response")?;
+        log::debug!("Successfully parsed JSON response");
 
-        json["choices"].get(0)
+        let result = json["choices"].get(0)
             .and_then(|choice| choice["message"]["content"].as_str())
             .map(String::from)
-            .context("Failed to extract content from Groq API response")
+            .context("Failed to extract content from Groq API response");
+        
+        match &result {
+            Ok(_) => {
+                let elapsed = start_time.elapsed();
+                log::info!("Successfully generated FAQ for URL: {} in {:?}", url, elapsed);
+            },
+            Err(e) => {
+                log::error!("Failed to extract content from Groq API response: {}", e);
+            }
+        }
+        
+        result
     }
 }
 
 fn truncate_content_by_tokens(content: &str, max_tokens: usize, bpe: &tiktoken_rs::CoreBPE) -> String {
     let tokens = bpe.encode_ordinary(content);
+    let original_token_count = tokens.len();
     let truncated_tokens = tokens.into_iter().take(max_tokens).collect::<Vec<_>>();
+    let truncated_token_count = truncated_tokens.len();
+    
+    if truncated_token_count < original_token_count {
+        log::info!("Content truncated from {} to {} tokens", original_token_count, truncated_token_count);
+    }
+    
     bpe.decode(truncated_tokens).unwrap()
 }
