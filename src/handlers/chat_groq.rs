@@ -7,6 +7,7 @@ use tokio::sync::Semaphore;
 use tiktoken_rs::p50k_base;
 use tokio::time::Instant;
 use tokio::time::Duration;
+use log::{info, debug, error};
 
 const MAX_TOKENS_PER_MINUTE: usize = 200000;
 const MAX_TOKENS_PER_REQUEST: usize = 32000;
