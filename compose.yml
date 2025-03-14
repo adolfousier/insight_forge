@@ -1,11 +1,21 @@
+version: '3.8'
 
 services:
-  neura-insight-forge:
+  chromedriver:
+    build:
+      context: .
+      dockerfile: Dockerfile.chromedriver
+    ports:
+      - "9515:9515"
+    networks:
+      - neura-network
+
+  neura-if:
     build:
       context: .
       dockerfile: Dockerfile
     image: neura-insight-forge
-    container_name: ${CONTAINER_NAME}
+    container_name: neura-insight-forge_v0.3
     environment:
       - GROQ_API_KEY=${GROQ_API_KEY}
       - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
@@ -21,6 +31,10 @@ services:
     volumes:
       - ./src/data/scraped_content:/usr/src/app/src/data/scraped_content
       - ./src/data/faq:/usr/src/app/src/data/faq
+    networks:
+      - neura-network
+    depends_on:
+      - chromedriver
     deploy:
       resources:
         limits:
@@ -33,3 +47,8 @@ services:
         max-file: "7"
         compress: "true"
     restart: always
+
+# Define a custom network
+networks:
+  neura-network:
+    driver: bridge

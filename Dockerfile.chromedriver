@@ -1,0 +1,13 @@
+# Use a lightweight base image
+FROM ubuntu:jammy
+
+# Install dependencies
+RUN apt-get update && apt-get install -y \
+    chromium-driver \
+    && rm -rf /var/lib/apt/lists*
+
+# Expose the port
+EXPOSE 9515
+
+# Run chromedriver on startup
+CMD ["chromium-driver", "--port=9515"]
