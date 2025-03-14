@@ -5,7 +5,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.chromedriver
-    container_name: autonomous-browser
+    container_name: ${AUTONOMOUS_BROWSER_CONTAINER_NAME}
     ports:
       - "9515:9515"
     networks:
@@ -16,7 +16,7 @@ services:
       context: .
       dockerfile: Dockerfile
     image: neura-insight-forge
-    container_name: neura-insight-forge_v0.3
+    container_name: ${CONTAINER_NAME}
     environment:
       - GROQ_API_KEY=${GROQ_API_KEY}
       - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
