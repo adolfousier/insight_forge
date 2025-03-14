@@ -1,5 +1,5 @@
 [package]
-name = "neura_insight_forge"
+name = "neura-insight-forge"
 version = "0.2.0"
 edition = "2021"
 
