@@ -51,7 +51,7 @@ async fn main() -> Result<()> {
             let allowed_origin = env_settings.if_ui_base_url.clone();
 
             let mut cors = Cors::default()
-                .allowed_origin(allowed_origin)
+                .allowed_origin(&allowed_origin)
                 .allowed_origin("https://smart-data-scraper.meetneura.ai")
                 .allowed_methods(vec![
                     "GET",
