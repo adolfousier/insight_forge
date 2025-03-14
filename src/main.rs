@@ -1,8 +1,7 @@
-// main.rs
+// Neura Insight Forge | main.rs
 mod api;
 mod handlers;
 mod utils;
-
 
 use crate::api::security::auth::route::ApiKey;
 use crate::handlers::chat_groq;
@@ -24,8 +23,6 @@ use std::fs;
 use std::path::Path;
 use std::time::Instant;
 
-
-
 #[tokio::main]
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
@@ -33,6 +30,7 @@ async fn main() -> Result<()> {
     // Initialize our centralized environment settings.
     let env_settings = EnvironmentSettings::new();
     
+    // CLI OR API HANDLING
     if env_settings.mode == "api" {
         // Start the Actix‑web API server.
         let bind_address = format!("0.0.0.0:{}", env_settings.app_port);
@@ -40,19 +38,39 @@ async fn main() -> Result<()> {
         
         // Extract the allowed origin from settings
         let allowed_origin = env_settings.if_ui_base_url.clone();
-        println!("Allowing CORS for origin: {}", allowed_origin);
+        println!("Primary allowed CORS origin: {}", allowed_origin);
         
         HttpServer::new(move || {
-
-            // Inside the main function where you configure the server
+            // Clone the allowed_origin for use in the closure
             let allowed_origin = env_settings.if_ui_base_url.clone();
-            println!("Allowing CORS for origin: {}", allowed_origin);
-
-            let allowed_origin = env_settings.if_ui_base_url.clone();
-
+            let neura_api_url = env_settings.neura_api_url.clone();
+            // Create a CORS middleware using the allowed_origin_fn approach
+            // This is more flexible and reliable than the individual allowed_origin method
             let cors = Cors::default()
-                .allowed_origin(&allowed_origin)
-                .allowed_origin("https://smart-data-scraper.meetneura.ai")
+                .allowed_origin_fn(move |origin, _req_head| {
+                    let origin_str = origin.as_bytes();
+                    let allowed_origin_bytes = allowed_origin.as_bytes();
+                    let neura_api_url_bytes = neura_api_url.as_bytes();
+                    let localhost_bytes = b"http://localhost:3000";
+                    
+                    // Log the incoming origin for debugging
+                    if let Ok(origin_text) = std::str::from_utf8(origin_str) {
+                        println!("Received request from origin: {}", origin_text);
+                    }
+                    
+                    // Check if the origin matches any of our allowed origins
+                    let is_allowed = origin_str == allowed_origin_bytes || 
+                                    origin_str == neura_api_url_bytes ||
+                                    origin_str == localhost_bytes;
+                    
+                    if is_allowed {
+                        println!("CORS: Allowing origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+                    } else {
+                        println!("CORS: Blocking origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+                    }
+                    
+                    is_allowed
+                })
                 .allowed_methods(vec![
                     "GET",
                     "POST",
@@ -61,17 +79,19 @@ async fn main() -> Result<()> {
                     "OPTIONS",
                 ])
                 .allowed_headers(vec![
-                    HeaderName::from_static("Authorization"),
-                    HeaderName::from_static("Accept"),
-                    HeaderName::from_static("Content-Type"),
-                    HeaderName::from_static("X-Requested-With"),
+                    HeaderName::from_static("authorization"),
+                    HeaderName::from_static("accept"),
+                    HeaderName::from_static("content-type"),
+                    HeaderName::from_static("x-requested-with"),
                 ])
                 .expose_headers(vec![
-                    HeaderName::from_static("Content-Length"),
-                    HeaderName::from_static("Content-Type"),
+                    HeaderName::from_static("content-length"),
+                    HeaderName::from_static("content-type"),
                 ])
                 .supports_credentials()
                 .max_age(3600);
+            
+            println!("CORS configuration initialized");
             
             App::new()
                 .app_data(Data::new(env_settings.clone()))
