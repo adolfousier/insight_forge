@@ -1,3 +1,4 @@
+version: '3.8'
 
 services:
   neura-insight-forge:
@@ -16,7 +17,7 @@ services:
       - NEURA_API_URL=${NEURA_API_URL}
       - FAQ_ENABLED=${FAQ_ENABLED}
     ports:
-      - ${PORT}:3000
+      - "${APP_PORT}:3000"
     volumes:
       - ./src/data/scraped_content:/usr/src/app/src/data/scraped_content
       - ./src/data/faq:/usr/src/app/src/data/faq
@@ -32,4 +33,3 @@ services:
         max-file: "7"
         compress: "true"
     restart: always
-

@@ -7,6 +7,10 @@ RUN apt-get update && apt-get install -y \
     libtesseract-dev \
     libleptonica-dev \
     poppler-utils \
+    chromedriver \
+    libxi6 \
+    libgconf-2-4 \
+    libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory
@@ -22,12 +26,15 @@ RUN rustup default nightly
 RUN mkdir -p data/logs data/botstate && \
   chmod -R 777 data
 
-# Install any needed packages and build with the additional config
+# Build the application
 RUN cargo build --release
 
-# Make port accessible to the world outside this container
+# Make ports accessible
 EXPOSE 3000
+EXPOSE 9515
 
-# Run the binary program produced by cargo build
-CMD ["cargo", "run", "--release"]
+# Use a script to start both chromedriver and your application
+RUN echo '#!/bin/sh\nchromedriver --port=9515 &\ncargo run --release' > start.sh && \
+  chmod +x start.sh
 
+CMD ["./start.sh"]
