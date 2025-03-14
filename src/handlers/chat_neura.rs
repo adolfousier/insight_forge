@@ -1,5 +1,7 @@
 // chat_neura.rs
 
+// Fix for chat_neura.rs
+
 use anyhow::{Context, Result};
 use reqwest::Client;
 use serde_json::json;
@@ -23,11 +25,10 @@ pub struct NeuraClient {
 }
 
 impl NeuraClient {
-    /// Create a new NeuraClient with the desired FAQ count.
-    pub fn new(faq_count: usize) -> Result<Self> {
+    /// Create a new NeuraClient with the given API key and default FAQ count.
+    pub fn new(api_key: String) -> Result<Self> {
         let settings = EnvironmentSettings::new();
-        let api_key = settings.neura_api_key().context("Missing NEURA_API_KEY")?;
-        let api_url = settings.neura_api_url().context("Missing NEURA_API_URL")?;
+        let api_url = settings.neura_api_url.clone();
 
         Ok(Self {
             client: Client::new(),
@@ -35,13 +36,19 @@ impl NeuraClient {
             api_key,
             rate_limiter: Arc::new(Semaphore::new(MAX_TOKENS_PER_MINUTE)),
             last_request_time: Instant::now(),
-            faq_count,
+            faq_count: 5, // Default FAQ count
         })
+    }
+
+    /// Set the FAQ count for this client.
+    pub fn with_faq_count(mut self, count: usize) -> Self {
+        self.faq_count = count;
+        self
     }
 
     /// Generates FAQs from the given content by sending a request to the Neura JSON endpoint.
     /// The payload is constructed to match the expected CompletionsRequest structure.
-    pub async fn generate_faq_neura(&mut self, content: &str) -> Result<String> {
+    pub async fn generate_faq_neura(&mut self, content: &str, url: &str) -> Result<String> {
         // Use the tiktoken_rs tokenizer (here, p50k_base) to truncate content if needed.
         let bpe = p50k_base().unwrap();
         let truncated_content = truncate_content_by_tokens(content, MAX_TOKENS_PER_REQUEST / 2, &bpe);
@@ -56,8 +63,8 @@ impl NeuraClient {
         );
 
         let user_message = format!(
-            "Generate {} FAQs in MarkdownV2 format based on the following content:\n\n{}",
-            self.faq_count, truncated_content
+            "Generate {} FAQs in MarkdownV2 format based on the following content from {}:\n\n{}",
+            self.faq_count, url, truncated_content
         );
 
         // Since your completions route expects a single string for messages (with additional metadata),
@@ -89,7 +96,7 @@ impl NeuraClient {
 
         // Enforce a delay so that at least two minutes pass between requests.
         let elapsed = self.last_request_time.elapsed();
-        if elapsed< Duration::from_secs(120) {
+        if elapsed < Duration::from_secs(120) {
             tokio::time::sleep(Duration::from_secs(120) - elapsed).await;
         }
 
