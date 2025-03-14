@@ -40,7 +40,7 @@ async fn main() -> Result<()> {
         HttpServer::new(move || {
             println!("Creating extremely permissive CORS configuration");
             
-            let cors = Cors::permissive()  // Allow ALL origins - REMOVE IN PRODUCTION!
+            let cors = Cors::default()
                 .allow_any_origin()
                 .allow_any_method()
                 .allow_any_header()
