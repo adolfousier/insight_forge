@@ -8,7 +8,7 @@ author = "adolfo@meetneura.ai"
 
 [dependencies]
 actix-cors = "0.7.1"
-actix-web = { version = "4.10.2", features = ["actix-cors"] }
+actix-web = "4.9.0"
 anyhow = "1.0.86"
 base64 = "0.22.1"
 chrono = { version = "0.4.38", features = ["serde"] }
