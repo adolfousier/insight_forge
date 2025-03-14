@@ -7,7 +7,6 @@ use tokio::sync::Semaphore;
 use tiktoken_rs::p50k_base;
 use tokio::time::Instant;
 use tokio::time::Duration;
-use log::{info, debug, error};
 
 const MAX_TOKENS_PER_MINUTE: usize = 200000;
 const MAX_TOKENS_PER_REQUEST: usize = 32000;
@@ -23,7 +22,7 @@ pub struct GroqClient {
 
 impl GroqClient {
     pub fn new(groq_api_key: String, faq_count: usize) -> Self {
-        log::info!("Creating new GroqClient with FAQ count: {}", faq_count);
+        println!("[INFO] Creating new GroqClient with FAQ count: {}", faq_count);
         Self {
             client: Client::new(),
             groq_api_key,
@@ -34,14 +33,14 @@ impl GroqClient {
     }
 
     pub async fn generate_faq_groq(&mut self, content: &str, url: &str) -> Result<String> {
-        log::info!("Generating FAQ for URL: {}", url);
+        println!("[INFO] Generating FAQ for URL: {}", url);
         let start_time = Instant::now();
         
         let bpe = p50k_base().unwrap();
-        log::debug!("Tokenizer initialized successfully");
+        println!("[DEBUG] Tokenizer initialized successfully");
         
         let truncated_content = truncate_content_by_tokens(content, MAX_TOKENS_PER_REQUEST / 2, &bpe);
-        log::debug!("Content truncated to fit within token limits");
+        println!("[DEBUG] Content truncated to fit within token limits");
         
         let payload = json!({
             "model": "llama-3.3-70b-versatile",
@@ -52,7 +51,7 @@ impl GroqClient {
                     Make sure all urls that are on each page are included in your response and relevant to the content. 
                     Your responses should be in markdownv2 for the vector database, do not summarize your response it should be VERBATIM with content given, when there are coding and other format please preserve them. 
                     You have to make sure the Q&A are accurate with the given content, backchecking each response, you cannot come up with answers that aren't explicit in the content given and 100% accurate. 
-                    Make sure you will add below at the bottom, after all the {} FAQs generated in Markdownv2, the relevant parts, that you took from the content given, to generate the response to back check and make sure it's 100% accurate and with the necessary context.
+                    Make sure you will add below at the bottom, after all the {} questions FAQs generated in Markdownv2, the relevant parts, that you took from the content given, to generate the response to back check and make sure it's 100% accurate and with the necessary context.
                     On a last note, make sure to avoid questions and answers about css elements and htmls elements, callers, styling code and other elements should be strinctly ignored. You should focus on the text content, maintain structure and urls.", self.faq_count, self.faq_count, self.faq_count)
                 },
                 {
@@ -71,10 +70,10 @@ impl GroqClient {
         });
 
         let total_tokens = bpe.encode_ordinary(&payload.to_string()).len();
-        log::info!("URL: {}, Total tokens for request: {}", url, total_tokens);
+        println!("[INFO] URL: {}, Total tokens for request: {}", url, total_tokens);
 
         if total_tokens > MAX_TOKENS_PER_REQUEST {
-            log::error!("Content exceeds maximum allowed tokens: {} > {}", total_tokens, MAX_TOKENS_PER_REQUEST);
+            println!("[ERROR] Content exceeds maximum allowed tokens: {} > {}", total_tokens, MAX_TOKENS_PER_REQUEST);
             anyhow::bail!("Content exceeds maximum allowed tokens per request: {}", MAX_TOKENS_PER_REQUEST);
         }
 
@@ -82,18 +81,18 @@ impl GroqClient {
         let elapsed = self.last_request_time.elapsed();
         if elapsed < Duration::from_secs(120) {
             let wait_time = Duration::from_secs(120) - elapsed;
-            log::info!("Rate limiting: Waiting for {} seconds before next request", wait_time.as_secs());
+            println!("[INFO] Rate limiting: Waiting for {} seconds before next request", wait_time.as_secs());
             tokio::time::sleep(wait_time).await;
         }
 
         // Acquire tokens from the rate limiter
-        log::debug!("Acquiring {} tokens from rate limiter", total_tokens);
+        println!("[DEBUG] Acquiring {} tokens from rate limiter", total_tokens);
         let _permit = self.rate_limiter.acquire_many(total_tokens as u32).await.unwrap();
-        log::debug!("Tokens acquired successfully");
+        println!("[DEBUG] Tokens acquired successfully");
 
-        log::info!("Sending request to Groq API for URL: {}", url);
+        println!("[INFO] Sending request to Groq API for URL: {}", url);
         if self.groq_api_key.is_empty() {
-            log::error!("Groq API key is empty");
+            println!("[ERROR] Groq API key is empty");
             anyhow::bail!("Groq API key is empty or not properly set");
         }
 
@@ -109,17 +108,17 @@ impl GroqClient {
         self.last_request_time = Instant::now();
 
         let status = response.status();
-        log::info!("Groq API response status: {}", status);
+        println!("[INFO] Groq API response status: {}", status);
         
         let body = response.text().await.context("Failed to get response body")?;
 
         if !status.is_success() {
-            log::error!("Groq API error: Status {}, Response: {}", status, body);
+            println!("[ERROR] Groq API error: Status {}, Response: {}", status, body);
             anyhow::bail!("Groq API returned non-success status code: {}. Response: {}", status, body);
         }
 
         let json: serde_json::Value = serde_json::from_str(&body).context("Failed to parse JSON response")?;
-        log::debug!("Successfully parsed JSON response");
+        println!("[DEBUG] Successfully parsed JSON response");
 
         let result = json["choices"].get(0)
             .and_then(|choice| choice["message"]["content"].as_str())
@@ -129,10 +128,10 @@ impl GroqClient {
         match &result {
             Ok(_) => {
                 let elapsed = start_time.elapsed();
-                log::info!("Successfully generated FAQ for URL: {} in {:?}", url, elapsed);
+                println!("[INFO] Successfully generated FAQ for URL: {} in {:?}", url, elapsed);
             },
             Err(e) => {
-                log::error!("Failed to extract content from Groq API response: {}", e);
+                println!("[ERROR] Failed to extract content from Groq API response: {}", e);
             }
         }
         
@@ -147,7 +146,7 @@ fn truncate_content_by_tokens(content: &str, max_tokens: usize, bpe: &tiktoken_r
     let truncated_token_count = truncated_tokens.len();
     
     if truncated_token_count < original_token_count {
-        log::info!("Content truncated from {} to {} tokens", original_token_count, truncated_token_count);
+        println!("[INFO] Content truncated from {} to {} tokens", original_token_count, truncated_token_count);
     }
     
     bpe.decode(truncated_tokens).unwrap()
