@@ -12,13 +12,10 @@ use crate::utils::environment_settings::EnvironmentSettings;
 use crate::handlers::user_input::get_user_input; 
 use crate::utils::format_duration::format_duration;
 use crate::api::init_routes;
-
 use actix_web::{App, HttpServer};
-use actix_web::web::Data;
 use actix_web::http::header;
 use actix_cors::Cors;
 use anyhow::{Context, Result};
-use actix_web::http::header::HeaderName;
 use std::fs;
 
 use std::path::Path;
@@ -40,7 +37,10 @@ async fn main() -> Result<()> {
         HttpServer::new(move || {
             // Clone values for use in the closure
             let allowed_origin = env_settings.if_ui_base_url.clone();
+            println!("Primary allowed CORS origin: {}", allowed_origin);
+
             let neura_api_url = env_settings.neura_api_url.clone();
+            println!("Secondary allowed CORS origin: {}", neura_api_url);
             
             App::new()
                 .wrap(ApiKey)  // First middleware - consistent with working version
