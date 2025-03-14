@@ -7,6 +7,7 @@ use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tiktoken_rs::p50k_base;
 use tokio::time::{Instant, Duration};
+use utils::environment_settings::EnvironmentSettings;
 
 const MAX_TOKENS_PER_MINUTE: usize = 200000;
 const MAX_TOKENS_PER_REQUEST: usize = 32000;
@@ -14,23 +15,28 @@ const MAX_TOKENS_PER_REQUEST: usize = 32000;
 #[derive(Clone)]
 pub struct NeuraClient {
     client: Client,
-    /// The full URL for the JSON endpoint (for example, "https://yourdomain.com/api/chat/neura")
     api_url: String,
+    api_key: String,
     rate_limiter: Arc<Semaphore>,
     last_request_time: Instant,
     faq_count: usize,
 }
 
 impl NeuraClient {
-    /// Create a new NeuraClient with the target API URL and desired FAQ count.
-    pub fn new(api_url: String, faq_count: usize) -> Self {
-        Self {
+    /// Create a new NeuraClient with the desired FAQ count.
+    pub fn new(faq_count: usize) -> Result<Self> {
+        let settings = EnvironmentSettings::new();
+        let api_key = settings.neura_api_key().context("Missing NEURA_API_KEY")?;
+        let api_url = settings.neura_api_url().context("Missing NEURA_API_URL")?;
+
+        Ok(Self {
             client: Client::new(),
             api_url,
+            api_key,
             rate_limiter: Arc::new(Semaphore::new(MAX_TOKENS_PER_MINUTE)),
             last_request_time: Instant::now(),
             faq_count,
-        }
+        })
     }
 
     /// Generates FAQs from the given content by sending a request to the Neura JSON endpoint.
@@ -69,7 +75,7 @@ impl NeuraClient {
             "user_id": null,
             "file_data": null,
             "stream": false,
-            "reasoning_format": "markdownv2"
+            "reasoning_format": "hidden",
         });
 
         // Calculate token usage.
@@ -83,7 +89,7 @@ impl NeuraClient {
 
         // Enforce a delay so that at least two minutes pass between requests.
         let elapsed = self.last_request_time.elapsed();
-        if elapsed < Duration::from_secs(120) {
+        if elapsed< Duration::from_secs(120) {
             tokio::time::sleep(Duration::from_secs(120) - elapsed).await;
         }
 
@@ -95,6 +101,7 @@ impl NeuraClient {
             .client
             .post(&self.api_url)
             .header("Content-Type", "application/json")
+            .header("Authorization", format!("Bearer {}", self.api_key))
             .json(&payload)
             .send()
             .await

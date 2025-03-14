@@ -1,6 +1,6 @@
 // api/scrape/urls/route.rs
 
-use crate::handlers::chat_groq;
+use crate::handlers::chat_neura;
 use crate::handlers::faq_writer;
 use crate::handlers::file_utils;
 use crate::handlers::scraper;
@@ -252,7 +252,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     if faq_enabled {
         // Retrieve all necessary environment variables from our EnvironmentSettings.
         let env_settings = environment_settings::EnvironmentSettings::new();
-        let mut groq_client = chat_groq::GroqClient::new(env_settings.groq_api_key.clone(), faq_count);
+        let mut neura_client = chat_neura::NeuraClient::new(env_settings.neura_api_key.clone());
         
         if let Ok(entries) = fs::read_dir(&markdown_dir) {
             let markdown_files: Vec<_> = entries
@@ -269,7 +269,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 if !faq_path.exists() {
                     if let Ok(content) = fs::read_to_string(&path) {
                         let url = file_utils::filename_to_url(filename_without_ext);
-                        if let Ok(faq) = groq_client.generate_faq_groq(&content, &url).await {
+                        if let Ok(faq) = neura_client.generate_faq_neura(&content, &url).await {
                             if faq_writer::save_faq_to_file(&faq, &faq_path).is_ok() {
                                 faq_generated = true;
                             }
