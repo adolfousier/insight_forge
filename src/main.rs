@@ -18,7 +18,7 @@ use actix_web::{App, HttpServer, http};
 use actix_web::web::Data;
 use actix_cors::Cors;
 use anyhow::{Context, Result};
-use actix_web::http::header;
+use actix_web::http::header::{HeaderName, HeaderValue};
 use std::fs;
 
 use std::path::Path;
@@ -48,20 +48,27 @@ async fn main() -> Result<()> {
             let allowed_origin = env_settings.if_ui_base_url.clone();
             println!("Allowing CORS for origin: {}", allowed_origin);
 
-            // Configure CORS middleware with more permissive settings
-            let mut cors = Cors::new()
-                .allowed_origin(&allowed_origin)
+            let allowed_origin = env_settings.if_ui_base_url.clone();
+
+            let mut cors = Cors::default()
+                .allowed_origin(allowed_origin)
                 .allowed_origin("https://smart-data-scraper.meetneura.ai")
-                .allowed_methods(vec![header::METHOD_GET, header::METHOD_POST, header::METHOD_PUT, header::METHOD_DELETE, header::METHOD_OPTIONS])
+                .allowed_methods(vec![
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "DELETE",
+                    "OPTIONS",
+                ])
                 .allowed_headers(vec![
-                    header::AUTHORIZATION,
-                    header::ACCEPT,
-                    header::CONTENT_TYPE,
-                    header::X_REQUESTED_WITH,
+                    HeaderName::from_static("Authorization"),
+                    HeaderName::from_static("Accept"),
+                    HeaderName::from_static("Content-Type"),
+                    HeaderName::from_static("X-Requested-With"),
                 ])
                 .expose_headers(vec![
-                    header::CONTENT_LENGTH,
-                    header::CONTENT_TYPE,
+                    HeaderName::from_static("Content-Length"),
+                    HeaderName::from_static("Content-Type"),
                 ])
                 .supports_credentials()
                 .max_age(3600);
