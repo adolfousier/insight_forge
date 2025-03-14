@@ -151,7 +151,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Process URLs, extracting from a sitemap if necessary.
     let mut urls_to_scrape = Vec::new();
-    for url in raw_urls {
+    for url in &raw_urls {
         if url.trim().starts_with("sitemap:") {
             let sitemap_url = url.trim()[8..].to_string(); // Remove the "sitemap:" prefix
             match scraper::extract_urls_from_sitemap(&sitemap_url).await {
