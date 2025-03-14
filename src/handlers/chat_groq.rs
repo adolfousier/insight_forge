@@ -79,8 +79,8 @@ impl GroqClient {
 
         // Wait if less than two minutes have passed since the last request
         let elapsed = self.last_request_time.elapsed();
-        if elapsed < Duration::from_secs(120) {
-            let wait_time = Duration::from_secs(120) - elapsed;
+        if elapsed < Duration::from_secs(2) {
+            let wait_time = Duration::from_secs(2) - elapsed;
             println!("[INFO] Rate limiting: Waiting for {} seconds before next request", wait_time.as_secs());
             tokio::time::sleep(wait_time).await;
         }
