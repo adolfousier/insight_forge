@@ -153,7 +153,7 @@ async fn main() -> Result<()> {
         // Generate FAQs only if enabled.
         if env_settings.faq_enabled {
             println!("Starting FAQ generation process...");
-            let mut groq_client = chat_groq::GroqClient::new(env_settings.groq_api_key.clone(), faq_count);
+            let mut neura_client = chat_neura::NeuraClient::new(env_settings.neura_api_key.clone());
     
             let entries: Vec<_> = fs::read_dir(&markdown_dir)?
                 .filter_map(Result::ok)
@@ -171,7 +171,7 @@ async fn main() -> Result<()> {
                     let content = fs::read_to_string(&path)?;
                     let url = file_utils::filename_to_url(filename_without_ext);
     
-                    match groq_client.generate_faq_groq(&content, &url).await {
+                    match neura_client.generate_faq_neura(&content, &url).await {
                         Ok(faq) => {
                             faq_writer::save_faq_to_file(&faq, &faq_path)?;
                             println!("Saved FAQ for {} to {:?}", filename_without_ext, faq_path);
