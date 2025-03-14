@@ -33,7 +33,7 @@ async fn main() -> Result<()> {
     
     if env_settings.mode == "api" {
         // Start the Actix‑web API server.
-        let bind_address = format!("127.0.0.1:{}", env_settings.port);
+        let bind_address = format!("127.0.0.1:{}", env_settings.app_port);
         println!("Starting API server at http://{}", bind_address);
         
         HttpServer::new(move || {
