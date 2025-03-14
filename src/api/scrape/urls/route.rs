@@ -252,7 +252,11 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     if faq_enabled {
         // Retrieve all necessary environment variables from our EnvironmentSettings.
         let env_settings = environment_settings::EnvironmentSettings::new();
-        let mut neura_client = chat_neura::NeuraClient::new(env_settings.neura_api_key.clone());
+        let mut neura_client = match chat_neura::NeuraClient::new(env_settings.neura_api_key.clone()) {
+            Ok(client) => client,
+            Err(e) => return HttpResponse::InternalServerError().json(format!("Failed to create NeuraClient: {}", e)),
+        };
+        
         
         if let Ok(entries) = fs::read_dir(&markdown_dir) {
             let markdown_files: Vec<_> = entries

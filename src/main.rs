@@ -49,7 +49,7 @@ async fn main() -> Result<()> {
     } else {
         // CLI Mode: Continue with your scraping logic.
         // Get user input from the CLI.
-        let (dir_name, faq_count, raw_urls) = get_user_input?;
+        let (dir_name, faq_count, raw_urls) = get_user_input()?;
 
         // Create base directories.
         let content_base_path = Path::new("./src/data/scraped_content").join(&dir_name);
@@ -149,7 +149,12 @@ async fn main() -> Result<()> {
         // Generate FAQs only if enabled.
         if env_settings.faq_enabled {
             println!("Starting FAQ generation process...");
-            let mut neura_client = chat_neura::NeuraClient::new(faq_count);
+            
+            // Fix the NeuraClient initialization in the main file
+            let mut neura_client = match chat_neura::NeuraClient::new(env_settings.neura_api_key.clone()) {
+                Ok(client) => client.with_faq_count(faq_count),
+                Err(e) => return HttpResponse::InternalServerError().json(format!("Failed to create NeuraClient: {}", e)),
+            };
 
             let entries = fs::read_dir(&markdown_dir).context("Failed to read markdown directory")?;
 

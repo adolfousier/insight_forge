@@ -1,5 +1,4 @@
 // utils/environment_settings.rs
-
 use std::env;
 
 #[derive(Clone)]
@@ -28,6 +27,7 @@ impl EnvironmentSettings {
         let langfuse_public_key = env::var("LANGFUSE_PUBLIC_KEY").expect("LANGFUSE_PUBLIC_KEY must be set in the environment");   
         let langfuse_secret_key = env::var("LANGFUSE_SECRET_KEY").expect("LANGFUSE_SECRET_KEY must be set in the environment");
         let langfuse_base_url = env::var("LANGFUSE_BASE_URL").expect("LANGFUSE_BASE_URL must be set in the environment");           
+        
         Self {
             mode,
             port,
