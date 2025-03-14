@@ -29,58 +29,33 @@ async fn main() -> Result<()> {
     let env_settings = EnvironmentSettings::new();
     
     // CLI OR API HANDLING
+    // CLI OR API HANDLING
     if env_settings.mode == "api" {
         // Start the Actix‑web API server.
         let bind_address = format!("0.0.0.0:{}", env_settings.app_port);
         println!("Starting API server at http://{}", bind_address);
         
-        // IMPORTANT: For debugging, create a more permissive CORS setup
+        // IMPORTANT: Super permissive CORS setup for debugging
         HttpServer::new(move || {
-            // Clone settings for use in the closure
-            let api_base_url = env_settings.if_ui_base_url.clone();
+            println!("Creating extremely permissive CORS configuration");
             
-            println!("CORS debugging: Creating new server with permissive CORS");
-            println!("Frontend origin: https://smart-data-scraper.meetneura.ai");
-            println!("API origin: https://scraper-api.meetneura.ai");
-            
-            let cors = Cors::default()
-                // Explicitly allow the frontend domain
-                .allowed_origin("https://smart-data-scraper.meetneura.ai")
-                // Allow localhost for development
-                .allowed_origin("http://localhost:3000")
-                // Allow API domain itself
-                .allowed_origin("https://scraper-api.meetneura.ai")
-                // Fall back to a permissive pattern
-                .allowed_origin_fn(move |origin, _req_head| {
-                    let origin_text = origin.to_str().unwrap_or("invalid");
-                    let is_allowed = origin_text.contains("meetneura.ai");
-                    println!("CORS check for origin '{}': {}", 
-                              origin_text, 
-                              if is_allowed { "ALLOWED" } else { "DENIED" });
-                    is_allowed
-                })
-                .allowed_methods(vec!["GET", "POST", "PUT", "DELETE", "OPTIONS"])
-                .allowed_headers(vec![
-                    header::AUTHORIZATION,
-                    header::ACCEPT,
-                    header::CONTENT_TYPE,
-                    header::ORIGIN,
-                    header::HeaderName::from_static("x-requested-with"),
-                ])
-                .expose_headers(vec![
-                    header::CONTENT_LENGTH,
-                    header::CONTENT_TYPE,
-                ])
-                .supports_credentials()
+            let cors = Cors::permissive()  // Allow ALL origins - REMOVE IN PRODUCTION!
+                .allow_any_origin()
+                .allow_any_method()
+                .allow_any_header()
+                .expose_any_header()
                 .max_age(3600);
             
-            println!("CORS configuration complete");
+            println!("CORS configuration complete - allowing ALL origins");
             
-            // IMPORTANT: Put CORS middleware BEFORE ApiKey middleware
             App::new()
-                .wrap(cors)          // CORS handler first to handle OPTIONS preflight
-                .wrap(ApiKey)        // Auth middleware second
-                .configure(init_routes::init_routes)            
+                // Add logging middleware first
+                .wrap(middleware::Logger::default())
+                // Permissive CORS goes before any auth
+                .wrap(cors)
+                // Authentication middleware comes after CORS
+                .wrap(ApiKey)
+                .configure(init_routes::init_routes)
         })
         .bind(bind_address)?
         .run()
@@ -88,7 +63,7 @@ async fn main() -> Result<()> {
         
         Ok(())
     } else {
-        // CLI Mode logic (unchanged)
+        // CLI Mode: Continue with your scraping logic.
         // Get user input from the CLI.
         let (dir_name, faq_count, raw_urls) = get_user_input()?;
     
