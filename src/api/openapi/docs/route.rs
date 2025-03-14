@@ -1,10 +1,5 @@
 use utoipa::OpenApi;
-use crate::api::chat::completions::route::CompletionsRequest;
-use crate::api::chat::completions::multipart::route::MultipartCompletionsRequest;
-use crate::api::research::web::route::{ResearchRequest, ResearchResponse, SearchResult};
-
-use crate::api::cv::upload::route::{CVUploadSuccessResponse, CVUploadErrorResponse, UploadRequest};
-use crate::api::cv::upload::batch::route::{CVBatchUploadRequest, CVBatchUploadSuccessResponse, CVBatchUploadErrorResponse};
+use crate::api::scrape::urls::route::scrape_urls;
 
 #[derive(OpenApi)]
 #[openapi(
