@@ -14,7 +14,7 @@ use crate::handlers::user_input::get_user_input;
 use crate::utils::format_duration::format_duration;
 use crate::api::init_routes;
 
-use actix_web::{App, HttpServer};
+use actix_web::{App, HttpServer, http};
 use actix_web::web::Data;
 use actix_cors::Cors;
 use anyhow::{Context, Result};
@@ -34,15 +34,32 @@ async fn main() -> Result<()> {
     
     if env_settings.mode == "api" {
         // Start the Actix‑web API server.
-        let bind_address = format!("127.0.0.1:{}", env_settings.app_port);
+        let bind_address = format!("0.0.0.0:{}", env_settings.app_port);
         println!("Starting API server at http://{}", bind_address);
         
+        // Extract the allowed origin from settings
+        let allowed_origin = env_settings.if_ui_base_url.clone();
+        println!("Allowing CORS for origin: {}", allowed_origin);
+        
         HttpServer::new(move || {
-            // Configure CORS middleware
+            // Configure CORS middleware with more permissive settings
             let cors = Cors::default()
-                .allowed_origin(&env_settings.if_ui_base_url)
-                .allow_any_method()
-                .allow_any_header()
+                // Allow the specific origin from settings
+                .allowed_origin(&allowed_origin)
+                // For development, you might want to allow more origins
+                .allowed_origin("https://smart-data-scraper.meetneura.ai")
+                // Allow common methods explicitly
+                .allowed_methods(vec!["GET", "POST", "PUT", "DELETE", "OPTIONS"])
+                // Allow common headers
+                .allowed_headers(vec![
+                    http::header::AUTHORIZATION,
+                    http::header::ACCEPT,
+                    http::header::CONTENT_TYPE,
+                ])
+                .expose_headers(vec![
+                    http::header::CONTENT_LENGTH,
+                    http::header::CONTENT_TYPE,
+                ])
                 .supports_credentials()
                 .max_age(3600);
                 
