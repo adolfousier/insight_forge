@@ -96,8 +96,8 @@ impl NeuraClient {
 
         // Enforce a delay so that at least two minutes pass between requests.
         let elapsed = self.last_request_time.elapsed();
-        if elapsed < Duration::from_secs(120) {
-            tokio::time::sleep(Duration::from_secs(120) - elapsed).await;
+        if elapsed < Duration::from_secs(2) {
+            tokio::time::sleep(Duration::from_secs(2) - elapsed).await;
         }
 
         // Acquire tokens from the rate limiter.
