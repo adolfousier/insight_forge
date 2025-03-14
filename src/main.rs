@@ -16,6 +16,7 @@ use crate::api::init_routes;
 
 use actix_web::{App, HttpServer};
 use actix_web::web::Data;
+use actix_cors::Cors;
 use anyhow::{Context, Result};
 use std::fs;
 
@@ -37,9 +38,19 @@ async fn main() -> Result<()> {
         println!("Starting API server at http://{}", bind_address);
         
         HttpServer::new(move || {
+            // Configure CORS middleware
+            let cors = Cors::default()
+                .allowed_origin(&env_settings.if_ui_base_url)
+                .allow_any_method()
+                .allow_any_header()
+                .supports_credentials()
+                .max_age(3600);
+                
             App::new()
                 // Make environment settings available to your handlers if needed.
                 .app_data(Data::new(env_settings.clone()))
+                // Apply CORS middleware before API Key middleware
+                .wrap(cors)
                 // Apply your ApiKey middleware to secure your endpoints.
                 .wrap(ApiKey)
                 // Register your API endpoints (including /scrape/urls) via init_routes.

@@ -15,6 +15,7 @@ services:
       - NEURA_API_KEY=${NEURA_API_KEY}
       - NEURA_API_URL=${NEURA_API_URL}
       - FAQ_ENABLED=${FAQ_ENABLED}
+      - IF_UI_BASE_URL=${IF_UI_BASE_URL}
     ports:
       - "${APP_PORT}:3000"
     volumes:
