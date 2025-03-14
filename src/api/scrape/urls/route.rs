@@ -1,6 +1,6 @@
 // api/scrape/urls/route.rs
 
-use crate::handlers::chat_neura;
+use crate::handlers::chat_groq;
 use crate::handlers::faq_writer;
 use crate::handlers::file_utils;
 use crate::handlers::scraper;
@@ -14,7 +14,7 @@ use anyhow::Result;
 
 use crate::api::observability::langfuse::trace::route::track_interaction;
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize)]
 pub struct ScrapeRequest {
     dir_name: String,
     faq_enabled: bool,
@@ -22,7 +22,7 @@ pub struct ScrapeRequest {
     urls: Vec<String>,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize)]
 pub struct ScrapeResponse {
     status: String,
     total_urls: usize,
@@ -33,7 +33,7 @@ pub struct ScrapeResponse {
     faq_generated: bool,
 }
 
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize)]
 pub struct ScrapeResultPaths {
     content_base_path: String,
     markdown_dir: String,
@@ -90,14 +90,6 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     let cleaned_dir = content_base_path.join("cleaned");
     let full_dir = content_base_path.join("full");
     
-    // Create required directories declaration
-    let required_dirs = vec![
-        &content_base_path,
-        &markdown_dir,
-        &cleaned_dir,
-        &full_dir,
-    ];
-
     // Track directory creation
     if let Err(e) = track_interaction(
         "directory_creation_started",
@@ -114,8 +106,15 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     ).await {
         log::error!("Failed to track directory creation: {}", e);
     }
-
-    // Create required directories
+    
+    // Create required directories.
+    let required_dirs = vec![
+        &content_base_path,
+        &markdown_dir,
+        &cleaned_dir,
+        &full_dir,
+    ];
+    
     for dir in &required_dirs {
         if let Err(e) = fs::create_dir_all(dir) {
             return HttpResponse::InternalServerError()
@@ -151,7 +150,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Process URLs, extracting from a sitemap if necessary.
     let mut urls_to_scrape = Vec::new();
-    for url in &raw_urls {
+    for url in raw_urls {
         if url.trim().starts_with("sitemap:") {
             let sitemap_url = url.trim()[8..].to_string(); // Remove the "sitemap:" prefix
             match scraper::extract_urls_from_sitemap(&sitemap_url).await {
@@ -166,7 +165,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 }
             }
         } else {
-            urls_to_scrape.push(url.to_string());
+            urls_to_scrape.push(url);
         }
     }
     
@@ -252,11 +251,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     if faq_enabled {
         // Retrieve all necessary environment variables from our EnvironmentSettings.
         let env_settings = environment_settings::EnvironmentSettings::new();
-        let mut neura_client = match chat_neura::NeuraClient::new(env_settings.neura_api_key.clone()) {
-            Ok(client) => client,
-            Err(e) => return HttpResponse::InternalServerError().json(format!("Failed to create NeuraClient: {}", e)),
-        };
-        
+        let mut groq_client = chat_groq::GroqClient::new(env_settings.groq_api_key.clone(), faq_count);
         
         if let Ok(entries) = fs::read_dir(&markdown_dir) {
             let markdown_files: Vec<_> = entries
@@ -273,7 +268,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 if !faq_path.exists() {
                     if let Ok(content) = fs::read_to_string(&path) {
                         let url = file_utils::filename_to_url(filename_without_ext);
-                        if let Ok(faq) = neura_client.generate_faq_neura(&content, &url).await {
+                        if let Ok(faq) = groq_client.generate_faq_groq(&content, &url).await {
                             if faq_writer::save_faq_to_file(&faq, &faq_path).is_ok() {
                                 faq_generated = true;
                             }
