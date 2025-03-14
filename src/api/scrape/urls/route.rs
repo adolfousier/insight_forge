@@ -90,6 +90,14 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     let cleaned_dir = content_base_path.join("cleaned");
     let full_dir = content_base_path.join("full");
     
+    // Create required directories declaration
+    let required_dirs = vec![
+        &content_base_path,
+        &markdown_dir,
+        &cleaned_dir,
+        &full_dir,
+    ];
+
     // Track directory creation
     if let Err(e) = track_interaction(
         "directory_creation_started",
@@ -106,15 +114,8 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     ).await {
         log::error!("Failed to track directory creation: {}", e);
     }
-    
-    // Create required directories.
-    let required_dirs = vec![
-        &content_base_path,
-        &markdown_dir,
-        &cleaned_dir,
-        &full_dir,
-    ];
-    
+
+    // Create required directories
     for dir in &required_dirs {
         if let Err(e) = fs::create_dir_all(dir) {
             return HttpResponse::InternalServerError()
