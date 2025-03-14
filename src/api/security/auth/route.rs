@@ -2,7 +2,7 @@ use crate::utils::environment_settings::EnvironmentSettings;
 use actix_web::{
     body::{BoxBody, EitherBody},
     dev::{Service, ServiceRequest, ServiceResponse, Transform},
-    http::{header, Method, StatusCode},
+    http::{header, Method},
     Error, HttpResponse,
 };
 use futures::future::LocalBoxFuture;

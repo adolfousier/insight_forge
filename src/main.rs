@@ -17,6 +17,7 @@ use actix_web::http::header;
 use actix_cors::Cors;
 use anyhow::{Context, Result};
 use std::fs;
+use actix_web::middleware;
 
 use std::path::Path;
 use std::time::Instant;
