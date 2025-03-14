@@ -12,7 +12,7 @@ use crate::handlers::user_input::get_user_input;
 use crate::utils::format_duration::format_duration;
 use crate::api::init_routes;
 
-use actix_web::{App, HttpServer};
+use actix_web::{App, HttpServer, HttpResponse};
 use actix_web::web::Data;
 use anyhow::{Context, Result};
 use std::fs;
@@ -177,7 +177,7 @@ async fn main() -> Result<()> {
 
                     let faq = neura_client.generate_faq_neura(&content, &url).await.context("Failed to generate FAQ")?;
 
-                    faq_writer::save_faq_to_file(&faq_path, &faq).context("Failed to save FAQ file")?;
+                    faq_writer::save_faq_to_file(&faq, &faq_path).context("Failed to save FAQ file")?;
                     println!("Saved FAQ for {} to {:?}", filename_without_ext, faq_path);
                 } else {
                     println!("FAQ already exists for {:?}", path);
