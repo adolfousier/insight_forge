@@ -33,65 +33,68 @@ async fn main() -> Result<()> {
         // Start the Actix‑web API server.
         let bind_address = format!("0.0.0.0:{}", env_settings.app_port);
         println!("Starting API server at http://{}", bind_address);
+
+        // Clone values for use in the closure
+        let allowed_origin = env_settings.if_ui_base_url.clone();
+        let neura_api_url = env_settings.neura_api_url.clone();
+        
+        println!("Configured CORS allowed origins:");
+        println!("  - Primary UI origin: {}", allowed_origin);
+        println!("  - Neura API origin: {}", neura_api_url);
+        println!("  - localhost:3000 (for development)");
+        println!("  - smart-data-scraper.meetneura.ai");
         
         HttpServer::new(move || {
+            let method = req_head.method.as_str();
+            let origin_str = origin.as_bytes();
+            
+            println!("CORS check: Method: {}, Origin: {:?}", 
+            method, 
+            std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+            
             // Clone values for use in the closure
             let allowed_origin = env_settings.if_ui_base_url.clone();
+            println!("Primary allowed CORS origin: {}", allowed_origin);
+
             let neura_api_url = env_settings.neura_api_url.clone();
-            
-            println!("Configured CORS allowed origins:");
-            println!("  - Primary UI origin: {}", allowed_origin);
-            println!("  - Neura API origin: {}", neura_api_url);
-            println!("  - localhost:3000 (for development)");
-            println!("  - smart-data-scraper.meetneura.ai");
+            println!("Secondary allowed CORS origin: {}", neura_api_url);
             
             App::new()
-                .wrap(ApiKey)  // First middleware - authentication
+                .wrap(ApiKey)  // First middleware - consistent with working version
                 .wrap(
                     Cors::default()
                         .allowed_origin_fn(move |origin, _req_head| {
                             let origin_str = origin.as_bytes();
-                            let origin_text = std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8");
                             
-                            // Check if this origin should be allowed
-                            let allowed = origin_str == allowed_origin.as_bytes() || 
-                                origin_str == neura_api_url.as_bytes() ||
-                                origin_str == b"http://localhost:3000" ||
-                                origin_str == b"https://localhost:3000" ||
-                                origin_str == b"https://smart-data-scraper.meetneura.ai" ||
-                                // Check if it's the same domain but different subdomain
-                                origin_text.contains("meetneura.ai");
-                            
-                            // Log the CORS check for debugging
-                            println!("CORS check for origin '{}': {}", origin_text, if allowed { "ALLOWED" } else { "DENIED" });
-                            
-                            allowed
+                            // Match against our allowed origins
+                            origin_str == allowed_origin.as_bytes() || 
+                            origin_str == neura_api_url.as_bytes() ||
+                            origin_str == b"http://localhost:3000"
                         })
                         .allowed_methods(vec!["GET", "POST", "PUT", "DELETE", "OPTIONS"])
                         .allowed_headers(vec![
                             header::AUTHORIZATION,
                             header::ACCEPT,
                             header::CONTENT_TYPE,
-                            header::ORIGIN,
                             header::HeaderName::from_static("x-requested-with"),
                         ])
                         .expose_headers(vec![
                             header::CONTENT_LENGTH,
                             header::CONTENT_TYPE,
-                            header::HeaderName::from_static("access-control-allow-origin"),
                         ])
                         .supports_credentials()
                         .max_age(3600)
                 )
-                .configure(init_routes::init_routes)            
-        })
-        .bind(bind_address)?
-        .run()
+                .configure(init_routes::init_routes)
+            
+            })
+            .bind(bind_address)?
+            .run()
         .await?;
         
         Ok(())
     } else {
-        // CLI Mode logic (unchanged)
+        // CLI Mode: Continue with your scraping logic.
         // Get user input from the CLI.
         let (dir_name, faq_count, raw_urls) = get_user_input()?;
     
