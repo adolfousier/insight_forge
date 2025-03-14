@@ -17,7 +17,7 @@ const MAX_TOKENS_PER_REQUEST: usize = 32000;
 #[derive(Clone)]
 pub struct NeuraClient {
     client: Client,
-    api_url: String,
+    neura_completions_url: String,
     api_key: String,
     rate_limiter: Arc<Semaphore>,
     last_request_time: Instant,
@@ -28,15 +28,15 @@ impl NeuraClient {
     /// Create a new NeuraClient with the given API key and default FAQ count.
     pub fn new(api_key: String) -> Result<Self> {
         let settings = EnvironmentSettings::new();
-        let api_url = settings.neura_api_url.clone();
+        let neura_completions_url = settings.neura_chat_completions_api_url.clone();
 
         Ok(Self {
             client: Client::new(),
-            api_url,
+            neura_completions_url,
             api_key,
             rate_limiter: Arc::new(Semaphore::new(MAX_TOKENS_PER_MINUTE)),
             last_request_time: Instant::now(),
-            faq_count: 5, // Default FAQ count
+            faq_count: 10, // Default FAQ count
         })
     }
 
@@ -87,7 +87,7 @@ impl NeuraClient {
 
         // Calculate token usage.
         let total_tokens = bpe.encode_ordinary(&payload.to_string()).len();
-        println!("Neura API URL: {}", self.api_url);
+        println!("Neura API URL: {}", self.neura_completions_url);
         println!("Total tokens for request: {}", total_tokens);
 
         if total_tokens > MAX_TOKENS_PER_REQUEST {
@@ -106,7 +106,7 @@ impl NeuraClient {
         // Send the POST request to your Neura endpoint.
         let response = self
             .client
-            .post(&self.api_url)
+            .post(&self.neura_completions_url)
             .header("Content-Type", "application/json")
             .header("Authorization", format!("Bearer {}", self.api_key))
             .json(&payload)
