@@ -36,13 +36,11 @@ async fn main() -> Result<()> {
         let bind_address = format!("0.0.0.0:{}", env_settings.app_port);
         println!("Starting API server at http://{}", bind_address);
         
-        // Extract the allowed origin from settings
-        let allowed_origin = env_settings.if_ui_base_url.clone();
-        println!("Primary allowed CORS origin: {}", allowed_origin);
-        
         HttpServer::new(move || {
             // Clone the allowed_origin for use in the closure
             let allowed_origin = env_settings.if_ui_base_url.clone();
+            println!("Primary allowed CORS origin: {}", allowed_origin);
+
             let neura_api_url = env_settings.neura_api_url.clone();
             println!("Secondary allowed CORS origin: {}", neura_api_url);
 
