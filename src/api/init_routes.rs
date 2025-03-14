@@ -1,6 +1,8 @@
 // File: api/init_routes.rs
 
 use actix_web::web;
+use actix_web::HttpResponse;
+use actix_web::http::header;
 use crate::api::scrape::urls::route::scrape_urls;
 
 /// Registers the `/scrape/urls` endpoint.
