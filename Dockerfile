@@ -35,4 +35,4 @@ RUN mkdir -p data/logs data/botstate && \
 EXPOSE 3000
 
 # Run the application
-CMD ["RUST_BACKTRACE=1", "cargo", "run", "--release"]
+CMD ["cargo", "run", "--release"]
