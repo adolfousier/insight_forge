@@ -14,7 +14,7 @@ use anyhow::Result;
 
 use crate::api::observability::langfuse::trace::route::track_interaction;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 pub struct ScrapeRequest {
     dir_name: String,
     faq_enabled: bool,
@@ -33,7 +33,7 @@ pub struct ScrapeResponse {
     faq_generated: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 pub struct ScrapeResultPaths {
     content_base_path: String,
     markdown_dir: String,
