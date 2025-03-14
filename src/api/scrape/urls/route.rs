@@ -22,7 +22,7 @@ pub struct ScrapeRequest {
     urls: Vec<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 pub struct ScrapeResponse {
     status: String,
     total_urls: usize,
