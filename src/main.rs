@@ -18,6 +18,7 @@ use actix_web::{App, HttpServer, http};
 use actix_web::web::Data;
 use actix_cors::Cors;
 use anyhow::{Context, Result};
+use actix_web::http::header;
 use std::fs;
 
 use std::path::Path;
@@ -42,39 +43,38 @@ async fn main() -> Result<()> {
         println!("Allowing CORS for origin: {}", allowed_origin);
         
         HttpServer::new(move || {
+
+            // Inside the main function where you configure the server
+            let allowed_origin = env_settings.if_ui_base_url.clone();
+            println!("Allowing CORS for origin: {}", allowed_origin);
+
             // Configure CORS middleware with more permissive settings
-            let cors = Cors::default()
-                // Allow the specific origin from settings
+            let mut cors = Cors::new()
                 .allowed_origin(&allowed_origin)
-                // For development, you might want to allow more origins
                 .allowed_origin("https://smart-data-scraper.meetneura.ai")
-                // Allow common methods explicitly
-                .allowed_methods(vec!["GET", "POST", "PUT", "DELETE", "OPTIONS"])
-                // Allow common headers
+                .allowed_methods(vec![header::METHOD_GET, header::METHOD_POST, header::METHOD_PUT, header::METHOD_DELETE, header::METHOD_OPTIONS])
                 .allowed_headers(vec![
-                    http::header::AUTHORIZATION,
-                    http::header::ACCEPT,
-                    http::header::CONTENT_TYPE,
+                    header::AUTHORIZATION,
+                    header::ACCEPT,
+                    header::CONTENT_TYPE,
+                    header::X_REQUESTED_WITH,
                 ])
                 .expose_headers(vec![
-                    http::header::CONTENT_LENGTH,
-                    http::header::CONTENT_TYPE,
+                    header::CONTENT_LENGTH,
+                    header::CONTENT_TYPE,
                 ])
                 .supports_credentials()
                 .max_age(3600);
-                
+            
             App::new()
-                // Make environment settings available to your handlers if needed.
                 .app_data(Data::new(env_settings.clone()))
-                // Apply CORS middleware before API Key middleware
                 .wrap(cors)
-                // Apply your ApiKey middleware to secure your endpoints.
                 .wrap(ApiKey)
-                // Register your API endpoints (including /scrape/urls) via init_routes.
                 .configure(init_routes::init_routes)
-        })
-        .bind(bind_address)?
-        .run()
+            
+            })
+            .bind(bind_address)?
+            .run()
         .await?;
         
         Ok(())
