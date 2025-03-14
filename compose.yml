@@ -5,10 +5,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.chromedriver
+    container_name: autonomous-browser
     ports:
       - "9515:9515"
     networks:
-      - neura-network
+      - if-network
 
   neura-if:
     build:
@@ -32,7 +33,7 @@ services:
       - ./src/data/scraped_content:/usr/src/app/src/data/scraped_content
       - ./src/data/faq:/usr/src/app/src/data/faq
     networks:
-      - neura-network
+      - if-network
     depends_on:
       - chromedriver
     deploy:
@@ -50,5 +51,5 @@ services:
 
 # Define a custom network
 networks:
-  neura-network:
+  if-network:
     driver: bridge
