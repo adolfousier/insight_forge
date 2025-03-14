@@ -7,7 +7,7 @@ use crate::api::scrape::urls::route::scrape_urls;
 pub fn init_routes(cfg: &mut web::ServiceConfig) {
     cfg.service(
         // This creates a scope so that the endpoint path is prefixed.
-        web::scope("/scrape/urls")
-            .route("", web::post().to(scrape_urls))
+        web::scope("/v1")
+            .route("/scrape/urls", web::post().to(scrape_urls))
     );
 }

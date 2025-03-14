@@ -5,6 +5,7 @@ use std::env;
 pub struct EnvironmentSettings {
     pub mode: String,
     pub app_port: u16,
+    pub if_ui_base_url: String,
     pub api_key: String,
     pub neura_api_key: String,
     pub neura_api_url: String,
@@ -19,6 +20,7 @@ impl EnvironmentSettings {
     pub fn new() -> Self {
         let mode = env::var("MODE").unwrap_or_else(|_| "cli".to_string());
         let app_port = env::var("APP_PORT").unwrap_or_else(|_| "11111".to_string()).parse().unwrap_or(8080);
+        let if_ui_base_url = env::var("IF_UI_BASE_URL").expect("IF_UI_BASE_URL must be set in the environment");           
         let api_key = env::var("API_KEY").expect("API_KEY must be set in the environment");   
         let neura_api_key = env::var("NEURA_API_KEY").expect("NEURA_API_KEY must be set in the environment");   
         let neura_api_url = env::var("NEURA_API_URL").expect("NEURA_API_URL must be set in the environment");   
@@ -31,6 +33,7 @@ impl EnvironmentSettings {
         Self {
             mode,
             app_port,
+            if_ui_base_url,
             api_key,
             neura_api_key,
             neura_api_url,
