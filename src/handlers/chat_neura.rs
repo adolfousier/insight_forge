@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tiktoken_rs::p50k_base;
 use tokio::time::{Instant, Duration};
-use utils::environment_settings::EnvironmentSettings;
+use crate::utils::environment_settings::EnvironmentSettings;
 
 const MAX_TOKENS_PER_MINUTE: usize = 200000;
 const MAX_TOKENS_PER_REQUEST: usize = 32000;
