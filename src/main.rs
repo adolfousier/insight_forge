@@ -14,11 +14,11 @@ use crate::handlers::user_input::get_user_input;
 use crate::utils::format_duration::format_duration;
 use crate::api::init_routes;
 
-use actix_web::{App, HttpServer, http};
+use actix_web::{App, HttpServer};
 use actix_web::web::Data;
 use actix_cors::Cors;
 use anyhow::{Context, Result};
-use actix_web::http::header::{HeaderName, HeaderValue};
+use actix_web::http::header::HeaderName;
 use std::fs;
 
 use std::path::Path;
@@ -50,7 +50,7 @@ async fn main() -> Result<()> {
 
             let allowed_origin = env_settings.if_ui_base_url.clone();
 
-            let mut cors = Cors::default()
+            let cors = Cors::default()
                 .allowed_origin(&allowed_origin)
                 .allowed_origin("https://smart-data-scraper.meetneura.ai")
                 .allowed_methods(vec![
