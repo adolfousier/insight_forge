@@ -249,16 +249,39 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Generate FAQs if enabled.
     let mut faq_generated = false;
-    if faq_enabled {
+    if faq_enabled && faq_count > 0 {
+        // Track the start of FAQ generation
+        if let Err(e) = track_interaction(
+            "faq_generation_started",
+            None,
+            None,
+            &format!("Generating {} FAQs", faq_count),
+            "Starting FAQ generation",
+            None,
+            0,
+            true,
+            None,
+            None,
+            Some("scrape_url_starting_faq_generation"),
+        ).await {
+            log::error!("Failed to track FAQ generation start: {}", e);
+        }
+        
         // Retrieve all necessary environment variables from our EnvironmentSettings.
         let env_settings = environment_settings::EnvironmentSettings::new();
         let mut groq_client = chat_groq::GroqClient::new(env_settings.groq_api_key.clone(), faq_count);
+        
+        let faq_start_time = Instant::now();
+        let mut faq_success_count = 0;
+        let mut faq_error_count = 0;
         
         if let Ok(entries) = fs::read_dir(&markdown_dir) {
             let markdown_files: Vec<_> = entries
                 .filter_map(Result::ok)
                 .filter(|entry| entry.path().extension().and_then(|s| s.to_str()) == Some("md"))
                 .collect();
+            
+            log::info!("Found {} markdown files for FAQ generation", markdown_files.len());
             
             for entry in markdown_files {
                 let path = entry.path();
@@ -267,58 +290,63 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 let faq_path = faq_dir.join(&faq_filename);
                 
                 if !faq_path.exists() {
-                    if let Ok(content) = fs::read_to_string(&path) {
-                        let url = file_utils::filename_to_url(filename_without_ext);
-                        if let Ok(faq) = groq_client.generate_faq_groq(&content, &url).await {
-                            if faq_writer::save_faq_to_file(&faq, &faq_path).is_ok() {
-                                faq_generated = true;
+                    match fs::read_to_string(&path) {
+                        Ok(content) => {
+                            let url = file_utils::filename_to_url(filename_without_ext);
+                            log::info!("Generating FAQ for URL: {}", url);
+                            
+                            match groq_client.generate_faq_groq(&content, &url).await {
+                                Ok(faq) => {
+                                    match faq_writer::save_faq_to_file(&faq, &faq_path) {
+                                        Ok(_) => {
+                                            log::info!("Successfully generated and saved FAQ for {}", url);
+                                            faq_success_count += 1;
+                                            faq_generated = true;
+                                        },
+                                        Err(e) => {
+                                            log::error!("Failed to save FAQ for {}: {}", url, e);
+                                            faq_error_count += 1;
+                                        }
+                                    }
+                                },
+                                Err(e) => {
+                                    log::error!("Failed to generate FAQ for {}: {}", url, e);
+                                    faq_error_count += 1;
+                                }
                             }
+                        },
+                        Err(e) => {
+                            log::error!("Failed to read content file {}: {}", path.display(), e);
+                            faq_error_count += 1;
                         }
                     }
+                } else {
+                    log::info!("FAQ already exists for {}", filename_without_ext);
+                    faq_generated = true;  // Count existing FAQs as generated
                 }
             }
-        }
-    }
-    
-    // Prepare response paths.
-    let result_paths = ScrapeResultPaths {
-        content_base_path: content_base_path.to_string_lossy().to_string(),
-        markdown_dir: markdown_dir.to_string_lossy().to_string(),
-        cleaned_dir: cleaned_dir.to_string_lossy().to_string(),
-        full_dir: full_dir.to_string_lossy().to_string(),
-        faq_dir: if faq_enabled {
-            Some(faq_dir.to_string_lossy().to_string())
         } else {
-            None
-        },
-    };
-    
-    // Create and return the response.
-    let response = ScrapeResponse {
-        status: if scrape_errors.is_empty() { "success".to_string() } else { "partial_success".to_string() },
-        total_urls: urls_to_scrape.len(),
-        scraped_count,
-        skipped_count,
-        scraping_time: formatted_duration,
-        result_paths,
-        faq_generated,
-    };
-    
-    // Track the final completion of the scrape process
-    if let Err(e) = track_interaction(
-        "scrape_process_completed",
-        None,
-        None,
-        &format!("{:?}", raw_urls),
-        &format!("{:?}", response),
-        None,
-        scraping_duration.as_millis() as u128,
-        scrape_errors.is_empty(),
-        None,
-        None,
-        Some("scrape_url_process_completed"),
-    ).await {
-        log::error!("Failed to track final completion: {}", e);
+            log::error!("Failed to read markdown directory");
+        }
+        
+        let faq_duration = faq_start_time.elapsed();
+        
+        // Track the completion of FAQ generation
+        if let Err(e) = track_interaction(
+            "faq_generation_completed",
+            None,
+            None,
+            &format!("Generated FAQs: {}, Errors: {}", faq_success_count, faq_error_count),
+            &format!("FAQ generation completed in {}", format_duration(faq_duration)),
+            None,
+            faq_duration.as_millis() as u128,
+            faq_error_count == 0,
+            None,
+            None,
+            Some("scrape_url_faq_generation_completed"),
+        ).await {
+            log::error!("Failed to track FAQ generation completion: {}", e);
+        }
     }
     
     HttpResponse::Ok().json(response)
