@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y \
     libtesseract-dev \
     libleptonica-dev \
     poppler-utils \
-    chromedriver \
+    chromium-chromedriver \
     libxi6 \
     libgconf-2-4 \
     libssl-dev \
