@@ -2,7 +2,7 @@ use crate::utils::environment_settings::EnvironmentSettings;
 use actix_web::{
     body::{BoxBody, EitherBody},
     dev::{Service, ServiceRequest, ServiceResponse, Transform},
-    http::header,
+    http::{header, Method, StatusCode},
     Error, HttpResponse,
 };
 use futures::future::LocalBoxFuture;
@@ -46,19 +46,18 @@ where
 
     fn call(&self, req: ServiceRequest) -> Self::Future {
         // Log all incoming requests for debugging
-        println!("Received request: {} {} with headers: {:?}", 
+        println!("ApiKeyMiddleware handling request: {} {}", 
                  req.method(), 
-                 req.path(), 
-                 req.headers());
+                 req.path());
 
-        // Check if this is an OPTIONS request (CORS preflight)
-        if req.method() == "OPTIONS" {
-            println!("Handling OPTIONS preflight request");
+        // CRITICAL: Always allow OPTIONS requests to pass through
+        // This is needed for CORS preflight requests
+        if req.method() == Method::OPTIONS {
+            println!("OPTIONS request detected - bypassing authentication");
             let fut = self.service.call(req);
             return Box::pin(async move {
                 let res = fut.await?;
-                // Add more logging for the response
-                println!("Sending OPTIONS response with status: {}", res.status());
+                println!("OPTIONS request processed with status: {}", res.status());
                 Ok(res.map_into_left_body())
             });
         }
@@ -66,6 +65,7 @@ where
         let environment_settings = EnvironmentSettings::new();
         let api_key = environment_settings.api_key;
         
+        // Process standard requests with auth
         let bearer_token = req
             .headers()
             .get("Authorization")
@@ -74,15 +74,11 @@ where
             .map(String::from);
         
         if let Some(token) = bearer_token {
-            println!("Received bearer token (first 4 chars): {}...", 
-                     if token.len() > 4 { &token[0..4] } else { &token });
-                     
             if token == api_key {
                 println!("API key validation successful");
                 let fut = self.service.call(req);
                 Box::pin(async move {
                     let res: ServiceResponse<B> = fut.await?;
-                    println!("Sending authenticated response with status: {}", res.status());
                     Ok(res.map_into_left_body())
                 })
             } else {
@@ -90,8 +86,8 @@ where
                 Box::pin(async move {
                     let (http_req, _payload) = req.into_parts();
                     let res = HttpResponse::Unauthorized()
-                        .append_header((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
-                        .body("Invalid API key");
+                        .insert_header((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
+                        .finish();
                     Ok(ServiceResponse::new(http_req, res).map_into_right_body())
                 })
             }
@@ -100,8 +96,8 @@ where
             Box::pin(async move {
                 let (http_req, _payload) = req.into_parts();
                 let res = HttpResponse::Unauthorized()
-                    .append_header((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
-                    .body("Missing API key");
+                    .insert_header((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
+                    .finish();
                 Ok(ServiceResponse::new(http_req, res).map_into_right_body())
             })
         }

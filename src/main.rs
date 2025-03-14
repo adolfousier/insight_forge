@@ -34,52 +34,52 @@ async fn main() -> Result<()> {
         let bind_address = format!("0.0.0.0:{}", env_settings.app_port);
         println!("Starting API server at http://{}", bind_address);
         
+        // IMPORTANT: For debugging, create a more permissive CORS setup
         HttpServer::new(move || {
-            // Clone values for use in the closure
-            let allowed_origin = env_settings.if_ui_base_url.clone();
-            let neura_api_url = env_settings.neura_api_url.clone();
+            // Clone settings for use in the closure
+            let api_base_url = env_settings.if_ui_base_url.clone();
             
-            println!("Configured CORS allowed origins:");
-            println!("  - Primary UI origin: {}", allowed_origin);
-            println!("  - Neura API origin: {}", neura_api_url);
-            println!("  - localhost:3000 (for development)");
+            println!("CORS debugging: Creating new server with permissive CORS");
+            println!("Frontend origin: https://smart-data-scraper.meetneura.ai");
+            println!("API origin: https://scraper-api.meetneura.ai");
             
+            let cors = Cors::default()
+                // Explicitly allow the frontend domain
+                .allowed_origin("https://smart-data-scraper.meetneura.ai")
+                // Allow localhost for development
+                .allowed_origin("http://localhost:3000")
+                // Allow API domain itself
+                .allowed_origin("https://scraper-api.meetneura.ai")
+                // Fall back to a permissive pattern
+                .allowed_origin_fn(move |origin, _req_head| {
+                    let origin_text = origin.to_str().unwrap_or("invalid");
+                    let is_allowed = origin_text.contains("meetneura.ai");
+                    println!("CORS check for origin '{}': {}", 
+                              origin_text, 
+                              if is_allowed { "ALLOWED" } else { "DENIED" });
+                    is_allowed
+                })
+                .allowed_methods(vec!["GET", "POST", "PUT", "DELETE", "OPTIONS"])
+                .allowed_headers(vec![
+                    header::AUTHORIZATION,
+                    header::ACCEPT,
+                    header::CONTENT_TYPE,
+                    header::ORIGIN,
+                    header::HeaderName::from_static("x-requested-with"),
+                ])
+                .expose_headers(vec![
+                    header::CONTENT_LENGTH,
+                    header::CONTENT_TYPE,
+                ])
+                .supports_credentials()
+                .max_age(3600);
+            
+            println!("CORS configuration complete");
+            
+            // IMPORTANT: Put CORS middleware BEFORE ApiKey middleware
             App::new()
-                .wrap(ApiKey)  // First middleware - authentication
-                .wrap(
-                    Cors::default()
-                        .allowed_origin_fn(move |origin, _req_head| {
-                            let origin_str = origin.as_bytes();
-                            let origin_text = std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8");
-                            
-                            // Check if this origin should be allowed
-                            let allowed = origin_str == allowed_origin.as_bytes() || 
-                                origin_str == neura_api_url.as_bytes() ||
-                                origin_str == b"http://localhost:3000" ||
-                                // Check if it's a subdomain of meetneura.ai
-                                origin_text.contains("meetneura.ai");
-                            
-                            // Log the CORS check for debugging
-                            println!("CORS check for origin '{}': {}", origin_text, if allowed { "ALLOWED" } else { "DENIED" });
-                            
-                            allowed
-                        })
-                        .allowed_methods(vec!["GET", "POST", "PUT", "DELETE", "OPTIONS"])
-                        .allowed_headers(vec![
-                            header::AUTHORIZATION,
-                            header::ACCEPT,
-                            header::CONTENT_TYPE,
-                            header::ORIGIN,
-                            header::HeaderName::from_static("x-requested-with"),
-                        ])
-                        .expose_headers(vec![
-                            header::CONTENT_LENGTH,
-                            header::CONTENT_TYPE,
-                            header::HeaderName::from_static("access-control-allow-origin"),
-                        ])
-                        .supports_credentials()
-                        .max_age(3600)
-                )
+                .wrap(cors)          // CORS handler first to handle OPTIONS preflight
+                .wrap(ApiKey)        // Auth middleware second
                 .configure(init_routes::init_routes)            
         })
         .bind(bind_address)?
