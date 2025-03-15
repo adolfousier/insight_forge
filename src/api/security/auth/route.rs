@@ -77,8 +77,7 @@ where
             if token == api_key {
                 let fut = self.service.call(req);
                 Box::pin(async move {
-                    let mut res: ServiceResponse
-<B> = fut.await?;
+                    let mut res: ServiceResponse<B> = fut.await?;
                     
                     // Ensure CORS headers are present
                     res.headers_mut().insert(
