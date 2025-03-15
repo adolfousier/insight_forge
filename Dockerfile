@@ -50,7 +50,7 @@ RUN apt-get update && apt-get install -y \
     lsb-release \
     wget \
     xdg-utils \
-    chromium-browser \
+    chromium-driver \
     && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory
