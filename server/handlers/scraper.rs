@@ -380,11 +380,24 @@ async fn fetch_html_content(url: &str) -> Result<String> {
     // INFO: Set up ChromeCapabilities with the user agent
     let mut caps = DesiredCapabilities::chrome();
     caps.set_base_capability("goog:chromeOptions", serde_json::json!({
-        "args": ["--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"]
+        "args": [
+            "--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+            "--headless",
+            "--disable-gpu",
+            "--no-sandbox",
+            "--disable-dev-shm-usage"
+        ]
     }))?;
 
     // INFO: Set up the WebDriver with the modified capabilities
-    let driver = WebDriver::new("http://localhost:9515", caps)
+    // Use service name in Docker, fallback to localhost for local development
+    let webdriver_url = if std::env::var("CONTAINER_NAME").is_ok() {
+        "http://chromedriver:9515"
+    } else {
+        "http://localhost:9515"
+    };
+    
+    let driver = WebDriver::new(webdriver_url, caps)
         .await
         .context("Failed to create WebDriver")?;
 
