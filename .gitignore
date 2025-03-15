@@ -4,4 +4,6 @@ server/data/faq
 server/data/scraped_content
 server/data/scrape_urls.txt
 server/data/scrape_urls_outdated.txt
+client/.env
 *.DS_Store
+*.env*
