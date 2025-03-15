@@ -2,9 +2,12 @@
 name = "neura-insight-forge"
 version = "0.3.0"
 edition = "2021"
-author = "adolfo@meetneura.ai"
+authors = ["adolfo@meetneura.ai"]
+description = "Neura Insight Forge is a server application built with Actix-web for various data processing tasks."
 
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+[[bin]]
+name = "neura_insight_forge"
+path = "server/main.rs"
 
 [dependencies]
 actix-cors = "0.7.1"
@@ -18,7 +21,7 @@ html2md = "0.2.14"
 html5ever = "0.29"
 lazy_static = "1.5.0"
 log = "0.4.22"
-markup5ever_rcdom = "0.5"
+markup5ever_rcdom = "0.5.0-unofficial"
 lopdf = "0.35.0"
 unicode-normalization = "0.1.24"
 regex = "1.10.6"
