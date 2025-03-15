@@ -1,5 +1,4 @@
-// Neura Insight Forge | main.rs
-mod api;
+// server/main.rs;
 mod handlers;
 mod utils;
 
