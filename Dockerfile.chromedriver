@@ -4,10 +4,15 @@ FROM ubuntu:jammy
 # Install dependencies
 RUN apt-get update && apt-get install -y \
     chromium-driver \
+    wget \
     && rm -rf /var/lib/apt/lists*
 
 # Expose the port
 EXPOSE 9515
 
-# Run chromedriver with additional flags for better Docker compatibility
-CMD ["chromedriver", "--port=9515", "--whitelisted-ips=", "--verbose", "--no-sandbox", "--disable-dev-shm-usage"]
+# Create a startup script
+RUN echo '#!/bin/bash\necho "Starting chromedriver..."\nexec chromedriver --port=9515 --whitelisted-ips="" --url-base="/" --verbose' > /start.sh \
+    && chmod +x /start.sh
+
+# Run chromedriver on startup with proper configuration
+CMD ["/start.sh"]
