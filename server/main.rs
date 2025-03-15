@@ -1,4 +1,4 @@
-// server/main;
+// Neura Insight Forge | main.rs
 mod api;
 mod handlers;
 mod utils;
@@ -14,14 +14,14 @@ use crate::utils::format_duration::format_duration;
 use crate::api::init_routes;
 
 use actix_web::{App, HttpServer};
+use actix_web::web::Data;
 use actix_cors::Cors;
 use anyhow::{Context, Result};
+use actix_web::http::header::HeaderName;
 use std::fs;
-use actix_web::middleware;
 
 use std::path::Path;
 use std::time::Instant;
-
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -31,36 +31,77 @@ async fn main() -> Result<()> {
     let env_settings = EnvironmentSettings::new();
     
     // CLI OR API HANDLING
-    // CLI OR API HANDLING
     if env_settings.mode == "api" {
         // Start the Actix‑web API server.
         let bind_address = format!("0.0.0.0:{}", env_settings.app_port);
         println!("Starting API server at http://{}", bind_address);
         
-        // IMPORTANT: Super permissive CORS setup for debugging
+        // Extract the allowed origin from settings
+        let allowed_origin = env_settings.if_ui_base_url.clone();
+        println!("Primary allowed CORS origin: {}", allowed_origin);
+        
         HttpServer::new(move || {
-            println!("Creating extremely permissive CORS configuration");
-            
+            // Clone the allowed_origin for use in the closure
+            let allowed_origin = env_settings.if_ui_base_url.clone();
+            let neura_api_url = env_settings.neura_api_url.clone();
+            // Create a CORS middleware using the allowed_origin_fn approach
+            // This is more flexible and reliable than the individual allowed_origin method
             let cors = Cors::default()
-                .allow_any_origin()
-                .allow_any_method()
-                .allow_any_header()
-                .expose_any_header()
+                .allowed_origin_fn(move |origin, _req_head| {
+                    let origin_str = origin.as_bytes();
+                    let allowed_origin_bytes = allowed_origin.as_bytes();
+                    let neura_api_url_bytes = neura_api_url.as_bytes();
+                    let localhost_bytes = b"http://localhost:3000";
+                    
+                    // Log the incoming origin for debugging
+                    if let Ok(origin_text) = std::str::from_utf8(origin_str) {
+                        println!("Received request from origin: {}", origin_text);
+                    }
+                    
+                    // Check if the origin matches any of our allowed origins
+                    let is_allowed = origin_str == allowed_origin_bytes || 
+                                    origin_str == neura_api_url_bytes ||
+                                    origin_str == localhost_bytes;
+                    
+                    if is_allowed {
+                        println!("CORS: Allowing origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+                    } else {
+                        println!("CORS: Blocking origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+                    }
+                    
+                    is_allowed
+                })
+                .allowed_methods(vec![
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "DELETE",
+                    "OPTIONS",
+                ])
+                .allowed_headers(vec![
+                    HeaderName::from_static("authorization"),
+                    HeaderName::from_static("accept"),
+                    HeaderName::from_static("content-type"),
+                    HeaderName::from_static("x-requested-with"),
+                ])
+                .expose_headers(vec![
+                    HeaderName::from_static("content-length"),
+                    HeaderName::from_static("content-type"),
+                ])
+                .supports_credentials()
                 .max_age(3600);
-           
-            println!("CORS configuration complete - allowing ALL origins");
+            
+            println!("CORS configuration initialized");
             
             App::new()
-                // Add logging middleware first
-                .wrap(middleware::Logger::default())
-                // Permissive CORS goes before any auth
+                .app_data(Data::new(env_settings.clone()))
                 .wrap(cors)
-                // Authentication middleware comes after CORS
                 .wrap(ApiKey)
                 .configure(init_routes::init_routes)
-        })
-        .bind(bind_address)?
-        .run()
+            
+            })
+            .bind(bind_address)?
+            .run()
         .await?;
         
         Ok(())
@@ -70,7 +111,7 @@ async fn main() -> Result<()> {
         let (dir_name, faq_count, raw_urls) = get_user_input()?;
     
         // Create base directories.
-        let content_base_path = Path::new("./server/data/scraped_content").join(&dir_name);
+        let content_base_path = Path::new("./src/data/scraped_content").join(&dir_name);
         let markdown_dir = content_base_path.join("markdown");
         let cleaned_dir = content_base_path.join("cleaned");
         let full_dir = content_base_path.join("full");
