@@ -31,19 +31,17 @@ pub struct ApiKeyMiddleware<S> {
     service: S,
 }
 
-impl<S, B> Service<ServiceRequest> for ApiKeyMiddleware<S>
+impl
+<S, B> Service<ServiceRequest> for ApiKeyMiddleware<S>
 where
     S: Service<ServiceRequest, Response = ServiceResponse<B>, Error = Error> + 'static,
     B: 'static,
 {
     type Response = ServiceResponse<EitherBody<B, BoxBody>>;
     type Error = Error;
-    type Future = LocalBoxFuture
-<'static, Result<Self::Response, Self::Error>>;
+    type Future = LocalBoxFuture<'static, Result<Self::Response, Self::Error>>;
 
-    fn poll_ready(&self, cx: &mut Context
-<'_>) -> Poll<Result
-<(), Self::Error>> {
+    fn poll_ready(&self, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
         self.service.poll_ready(cx)
     }
 
@@ -52,7 +50,14 @@ where
         if req.method() == Method::OPTIONS {
             let fut = self.service.call(req);
             return Box::pin(async move {
-                let res = fut.await?;
+                let mut res = fut.await?;
+                
+                // Ensure CORS headers are present
+                res.headers_mut().insert(
+                    header::ACCESS_CONTROL_ALLOW_ORIGIN,
+                    header::HeaderValue::from_static("*"),
+                );
+                
                 Ok(res.map_into_left_body())
             });
         }
@@ -72,26 +77,34 @@ where
             if token == api_key {
                 let fut = self.service.call(req);
                 Box::pin(async move {
-                    let res: ServiceResponse<B> = fut.await?;
+                    let mut res: ServiceResponse
+<B> = fut.await?;
+                    
+                    // Ensure CORS headers are present
+                    res.headers_mut().insert(
+                        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+                        header::HeaderValue::from_static("*"),
+                    );
+                    
                     Ok(res.map_into_left_body())
                 })
             } else {
-                println!("API key validation failed - invalid token");
                 Box::pin(async move {
                     let (http_req, _payload) = req.into_parts();
-                    let res = HttpResponse::Unauthorized()
+                    let mut res = HttpResponse::Unauthorized()
                         .insert_header((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
                         .finish();
+                    
                     Ok(ServiceResponse::new(http_req, res).map_into_right_body())
                 })
             }
         } else {
-            println!("API key validation failed - no Authorization header");
             Box::pin(async move {
                 let (http_req, _payload) = req.into_parts();
-                let res = HttpResponse::Unauthorized()
+                let mut res = HttpResponse::Unauthorized()
                     .insert_header((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
                     .finish();
+                
                 Ok(ServiceResponse::new(http_req, res).map_into_right_body())
             })
         }

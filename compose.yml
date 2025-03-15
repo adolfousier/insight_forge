@@ -28,7 +28,7 @@ services:
       - FAQ_ENABLED=${FAQ_ENABLED}
       - IF_UI_BASE_URL=${IF_UI_BASE_URL}
     ports:
-      - "${APP_PORT}:3000"
+      - "${APP_PORT}:11111"
     volumes:
       - ./src/data/scraped_content:/usr/src/app/src/data/scraped_content
       - ./src/data/faq:/usr/src/app/src/data/faq
