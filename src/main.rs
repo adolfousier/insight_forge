@@ -12,8 +12,8 @@ use crate::utils::environment_settings::EnvironmentSettings;
 use crate::handlers::user_input::get_user_input; 
 use crate::utils::format_duration::format_duration;
 use crate::api::init_routes;
-use actix_web::{App, HttpServer};
-use actix_web::http::header;
+
+use actix_web::{web, App, HttpServer, http::header};
 use actix_cors::Cors;
 use anyhow::{Context, Result};
 use std::fs;
@@ -45,10 +45,11 @@ async fn main() -> Result<()> {
                 .allow_any_method()
                 .allow_any_header()
                 .expose_any_header()
-                .max_age(3600)
-                .header("Access-Control-Allow-Origin", "https://smart-data-scraper.meetneura.ai");
-
-            
+                .expose_headers(vec![header::ACCESS_CONTROL_ALLOW_ORIGIN])
+                .expose_headers(vec![header::ACCESS_CONTROL_ALLOW_METHODS])
+                .expose_headers(vec![header::ACCESS_CONTROL_ALLOW_HEADERS])
+                .max_age(3600);
+           
             println!("CORS configuration complete - allowing ALL origins");
             
             App::new()
