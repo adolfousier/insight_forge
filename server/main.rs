@@ -1,4 +1,4 @@
-// server/main.rs;
+// server/main;
 mod handlers;
 mod utils;
 
