@@ -11,7 +11,6 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 use anyhow::Result;
-use std::io;
 
 use crate::api::observability::langfuse::trace::route::track_interaction;
 
