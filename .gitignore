@@ -1,9 +1,31 @@
+# server dependencies
 /target
 .env
-server/data/faq
-server/data/scraped_content
-server/data/scrape_urls.txt
-server/data/scrape_urls_outdated.txt
-client/.env
+/client/.env
 *.DS_Store
 *.env*
+Cargo.lock
+
+
+# client dependencies
+/client/node_modules
+
+# next.js
+/client/.next/
+/client/out/
+
+# production
+/client/build
+
+# debug
+/client/npm-debug.log*
+/client/yarn-debug.log*
+/client/yarn-error.log*
+/client/.pnpm-debug.log*
+
+# vercel
+/client/.vercel
+
+# typescript
+/client/*.tsbuildinfo
+/client/next-env.d.ts
