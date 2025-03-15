@@ -8,14 +8,13 @@ use regex::Regex;
 use reqwest;
 use scraper::ElementRef;
 use scraper::{Html, Selector};
-use thirtyfour::prelude::*;
+use headless_chrome::{Browser, LaunchOptionsBuilder};
 use tokio::time::{sleep, Duration};
 use url::Url;
 use roxmltree::{Document, NodeType};
 use std::future::Future;
 use std::pin::Pin;
-
-use crate::utils::environment_settings::EnvironmentSettings;
+use std::ffi::OsStr;
 
 // Type alias for the boxed future
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -378,68 +377,45 @@ fn extract_main_content(html: &str) -> Result<String> {
     Err(anyhow::anyhow!("No suitable main content found"))
 }
 
-// INFO: Fetches raw HTML content using Chrome WebDriver
+// INFO: Fetches raw HTML content using headless_chrome
 async fn fetch_html_content(url: &str) -> Result<String> {
-    // INFO: Set up ChromeCapabilities with the user agent
-    let mut caps = DesiredCapabilities::chrome();
-    caps.set_base_capability("goog:chromeOptions", serde_json::json!({
-        "args": [
-            "--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
-            "--headless",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-            "--disable-extensions",
-            "--disable-setuid-sandbox"
-        ]
-    }))?;
-
-    // INFO: Set up the WebDriver with the modified capabilities
-    // Use EnvironmentSettings instead of direct env vars
-    let env_settings = EnvironmentSettings::new();
+    println!("[INFO] Setting up headless Chrome browser");
     
-    // Try multiple detection methods for Docker environment
-    let container_name = env_settings.container_name.is_empty();
-    let autonomous_browser = env_settings.autonomous_browser_container_name.is_empty();
-    let cgroup_file_exists = std::path::Path::new("/proc/1/cgroup").exists();
+    // Set up browser launch options
+    let options = LaunchOptionsBuilder::default()
+        .headless(true)
+        .enable_gpu(false)
+        .disable_default_args(false)
+        .args(vec![
+            OsStr::new("--no-sandbox"),
+            OsStr::new("--disable-dev-shm-usage"),
+            OsStr::new("--disable-extensions"),
+            OsStr::new("--disable-setuid-sandbox"),
+            OsStr::new("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
+        ])
+        .build()
+        .map_err(|e| anyhow::anyhow!("Failed to build Chrome launch options: {}", e))?;
     
-    // If any Docker detection method succeeds, use the chromedriver service name
-    let is_container = !container_name || !autonomous_browser || cgroup_file_exists;
-    
-    let webdriver_url = if is_container {
-        println!("[INFO] Docker environment detected. Using chromedriver service.");
-        println!("[INFO] Container name exists: {}", !container_name);
-        println!("[INFO] Autonomous browser exists: {}", !autonomous_browser);
-        println!("[INFO] Cgroup file exists: {}", cgroup_file_exists);
-        "http://chromedriver:9515"
-    } else {
-        println!("[INFO] Running in local development. Using localhost.");
-        "http://localhost:9515"
-    };
-    
-    println!("[INFO] Connecting to WebDriver at: {}", webdriver_url);
-    
-    // Try to connect with a retry mechanism
+    // Launch the browser with retry mechanism
     let mut retry_count = 0;
     let max_retries = 3;
-    let mut last_error = None;
-    
-    let driver = loop {
-        match WebDriver::new(webdriver_url, caps.clone()).await {
-            Ok(d) => {
-                println!("[INFO] Successfully connected to WebDriver");
-                break d;
+
+    let browser = loop {
+        match Browser::new(options.clone()) {
+            Ok(b) => {
+                println!("[INFO] Successfully launched Chrome browser");
+                break b;
             },
-            Err(e) => {
+            Err(_) => {
                 retry_count += 1;
-                println!("[ERROR] Failed to connect to WebDriver (attempt {}/{}): {}", 
-                         retry_count, max_retries, e);
-                last_error = Some(e);
+                println!("[ERROR] Failed to launch Chrome browser (attempt {}/{}):", 
+                         retry_count, max_retries);
+
                 
                 if retry_count >= max_retries {
-                    println!("[ERROR] Max retries reached. Giving up on WebDriver connection.");
-                    return Err(anyhow::anyhow!("Failed to create WebDriver after {} attempts: {}", 
-                                              max_retries, last_error.unwrap()));
+                    println!("[ERROR] Max retries reached. Giving up on Chrome browser launch.");
+                    return Err(anyhow::anyhow!("Failed to launch Chrome browser after {} attempts", 
+                                              max_retries));
                 }
                 
                 // Wait before retrying
@@ -449,55 +425,38 @@ async fn fetch_html_content(url: &str) -> Result<String> {
         }
     };
 
-    // Continue with the rest of the function
-    // INFO: Navigate to the URL and wait for load
+    // Create a new tab
+    println!("[INFO] Creating new tab");
+    let tab = browser.new_tab()
+        .map_err(|e| anyhow::anyhow!("Failed to create new tab: {}", e))?;
+
+    // Navigate to the URL
     println!("[INFO] Navigating to URL: {}", url);
-    match driver.goto(url).await {
-        Ok(_) => println!("[INFO] Successfully navigated to URL"),
-        Err(e) => println!("[ERROR] Failed to navigate to URL: {}", e)
-    };
+    tab.navigate_to(url)
+        .map_err(|e| anyhow::anyhow!("Failed to navigate to URL: {}", e))?;
 
-    // INFO: Ensure body is loaded before proceeding
-    println!("[INFO] Looking for body element");
-    match driver.find(By::Css("body")).await {
-        Ok(_) => println!("[INFO] Found body element successfully"),
-        Err(e) => println!("[ERROR] Failed to find body element: {}", e)
-    };
+    // Wait for page to load completely
+    println!("[INFO] Waiting for page to load");
+    tab.wait_until_navigated()
+        .map_err(|e| anyhow::anyhow!("Failed to wait for navigation: {}", e))?;
 
-    // INFO: Scroll to bottom to trigger any lazy-loaded content
+    // Scroll to bottom to trigger any lazy-loaded content
     println!("[INFO] Scrolling to bottom of page");
-    let js = "window.scrollTo(0, document.body.scrollHeight)";
-    let args = vec![];
-    match driver.execute(js, args).await {
-        Ok(_) => println!("[INFO] Successfully executed scroll script"),
-        Err(e) => println!("[ERROR] Failed to execute scroll script: {}", e)
-    };
+    tab.evaluate(
+        "window.scrollTo(0, document.body.scrollHeight);", 
+        true
+    ).map_err(|e| anyhow::anyhow!("Failed to scroll page: {}", e))?;
 
-    // INFO: Wait for dynamic content to load
+    // Wait for dynamic content to load
     println!("[INFO] Waiting for dynamic content to load");
     sleep(Duration::from_millis(1500)).await;
 
-    // INFO: Capture the final page source
+    // Capture the final page source
     println!("[INFO] Capturing page source");
-    let page_source = match driver.source().await {
-        Ok(source) => {
-            println!("[INFO] Successfully captured page source");
-            source
-        },
-        Err(e) => {
-            println!("[ERROR] Failed to capture page source: {}", e);
-            return Err(anyhow::anyhow!("Failed to get page source: {}", e));
-        }
-    };
+    let page_source = tab.get_content()
+        .map_err(|e| anyhow::anyhow!("Failed to get page content: {}", e))?;
 
-    // INFO: Clean up WebDriver instance
-    println!("[INFO] Quitting WebDriver");
-    if let Err(e) = driver.quit().await {
-        println!("[ERROR] Failed to quit WebDriver: {}", e);
-    } else {
-        println!("[INFO] Successfully quit WebDriver");
-    }
-
+    println!("[INFO] Successfully captured page source");
     Ok(page_source)
 }
 

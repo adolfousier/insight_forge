@@ -1,14 +1,4 @@
 services:
-  chromedriver:
-    build:
-      context: .
-      dockerfile: Dockerfile.chromedriver
-    container_name: ${AUTONOMOUS_BROWSER_CONTAINER_NAME}
-    ports:
-      - "9515:3000"
-    networks:
-      - if-network
-
   neura-if:
     build:
       context: .
@@ -33,8 +23,6 @@ services:
       - ./server/data/faq:/usr/server/app/server/data/faq
     networks:
       - if-network
-    depends_on:
-      - chromedriver
     deploy:
       resources:
         limits:
