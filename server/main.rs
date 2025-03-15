@@ -1,4 +1,5 @@
 // server/main;
+mod api;
 mod handlers;
 mod utils;
 
