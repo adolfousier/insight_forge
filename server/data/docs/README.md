@@ -164,7 +164,7 @@ let _permit = self.rate_limiter.acquire_many(total_tokens as u32).await.unwrap()
     - Go to [XML Sitemaps](https://www.xml-sitemaps.com/).
     - Input the GitBook website you want to scrape data from.
     - Take all the URLs generated from the sitemap and save them to `scrape_urls.txt`, one per line.
-    - Copy `scrape_urls.txt` to the `src/data` folder.
+    - Copy `scrape_urls.txt` to the `server/data` folder.
 
 2. **Run the Scraper and FAQ Generator**:
     ```bash

@@ -83,7 +83,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     };
     
     // Create base directories.
-    let content_base_path = Path::new("./src/data/scraped_content").join(&dir_name);
+    let content_base_path = Path::new("./server/data/scraped_content").join(&dir_name);
     let markdown_dir = content_base_path.join("markdown");
     let cleaned_dir = content_base_path.join("cleaned");
     let full_dir = content_base_path.join("full");

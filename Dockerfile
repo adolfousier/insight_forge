@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory
-WORKDIR /usr/src/app
+WORKDIR /usr/server/server/app
 
 # Copy the current directory contents into the container
 COPY . .
@@ -28,8 +28,8 @@ RUN rustup default nightly
 RUN cargo build --release
 
 # Create necessary directories
-RUN mkdir -p data/logs data/botstate && \
-  chmod -R 777 data
+RUN mkdir -p ./server/data/logs ./server/data/botstate && \
+  chmod -R 777 ./server/data
 
 # Make ports accessible
 EXPOSE 11111
