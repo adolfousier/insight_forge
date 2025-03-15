@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile.chromedriver
     container_name: ${AUTONOMOUS_BROWSER_CONTAINER_NAME}
     ports:
-      - "9515:9515"
+      - "9515:3000"
     networks:
       - if-network
 
@@ -52,4 +52,3 @@ services:
 networks:
   if-network:
     driver: bridge
-
