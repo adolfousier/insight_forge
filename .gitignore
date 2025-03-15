@@ -1,4 +1,4 @@
-# server dependencies
+# Server dependencies
 /target
 .env
 /client/.env
