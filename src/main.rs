@@ -45,7 +45,9 @@ async fn main() -> Result<()> {
                 .allow_any_method()
                 .allow_any_header()
                 .expose_any_header()
-                .max_age(3600);
+                .max_age(3600)
+                .header("Access-Control-Allow-Origin", "https://smart-data-scraper.meetneura.ai");
+
             
             println!("CORS configuration complete - allowing ALL origins");
             
