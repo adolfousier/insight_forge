@@ -91,7 +91,7 @@ where
             } else {
                 Box::pin(async move {
                     let (http_req, _payload) = req.into_parts();
-                    let mut res = HttpResponse::Unauthorized()
+                    let res = HttpResponse::Unauthorized()
                         .insert_header((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
                         .finish();
                     
@@ -101,7 +101,7 @@ where
         } else {
             Box::pin(async move {
                 let (http_req, _payload) = req.into_parts();
-                let mut res = HttpResponse::Unauthorized()
+                let res = HttpResponse::Unauthorized()
                     .insert_header((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
                     .finish();
                 
