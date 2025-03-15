@@ -32,7 +32,7 @@ RUN mkdir -p data/logs data/botstate && \
   chmod -R 777 data
 
 # Make ports accessible
-EXPOSE 3000
+EXPOSE 11111
 
 # Run the application
 CMD ["cargo", "run", "--release"]

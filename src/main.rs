@@ -22,6 +22,13 @@ use actix_web::middleware;
 use std::path::Path;
 use std::time::Instant;
 
+expose_headers!(
+    AccessControlAllowHeaders,
+    AccessControlAllowMethods,
+    AccessControlAllowOrigin,
+    AccessControlExposeHeaders
+);
+
 #[tokio::main]
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
@@ -45,9 +52,6 @@ async fn main() -> Result<()> {
                 .allow_any_method()
                 .allow_any_header()
                 .expose_any_header()
-                .expose_headers(vec![header::ACCESS_CONTROL_ALLOW_ORIGIN])
-                .expose_headers(vec![header::ACCESS_CONTROL_ALLOW_METHODS])
-                .expose_headers(vec![header::ACCESS_CONTROL_ALLOW_HEADERS])
                 .max_age(3600);
            
             println!("CORS configuration complete - allowing ALL origins");
