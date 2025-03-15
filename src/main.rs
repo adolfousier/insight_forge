@@ -22,12 +22,6 @@ use actix_web::middleware;
 use std::path::Path;
 use std::time::Instant;
 
-expose_headers!(
-    AccessControlAllowHeaders,
-    AccessControlAllowMethods,
-    AccessControlAllowOrigin,
-    AccessControlExposeHeaders
-);
 
 #[tokio::main]
 async fn main() -> Result<()> {
