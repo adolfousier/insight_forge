@@ -13,7 +13,7 @@ use crate::handlers::user_input::get_user_input;
 use crate::utils::format_duration::format_duration;
 use crate::api::init_routes;
 
-use actix_web::{App, HttpServer, http::header};
+use actix_web::{App, HttpServer};
 use actix_cors::Cors;
 use anyhow::{Context, Result};
 use std::fs;
