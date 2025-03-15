@@ -73,6 +73,7 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
 
 // INFO: Extract URLs from a sitemap XML file or sitemap index
 pub async fn extract_urls_from_sitemap(sitemap_url: &str) -> Result<Vec<String>> {
+    println!("[INFO] Extracting URLs from sitemap: {}", sitemap_url);
     extract_urls_from_sitemap_boxed(sitemap_url).await
 }
 
@@ -385,50 +386,112 @@ async fn fetch_html_content(url: &str) -> Result<String> {
             "--headless",
             "--disable-gpu",
             "--no-sandbox",
-            "--disable-dev-shm-usage"
+            "--disable-dev-shm-usage",
+            "--disable-extensions",
+            "--disable-setuid-sandbox"
         ]
     }))?;
 
     // INFO: Set up the WebDriver with the modified capabilities
-    // Use service name in Docker, fallback to localhost for local development
-    let webdriver_url = if std::env::var("CONTAINER_NAME").is_ok() {
+    // Try multiple detection methods for Docker environment
+    let container_name_exists = std::env::var("CONTAINER_NAME").is_ok();
+    let autonomous_browser_exists = std::env::var("AUTONOMOUS_BROWSER_CONTAINER_NAME").is_ok();
+    let cgroup_file_exists = std::path::Path::new("/proc/1/cgroup").exists();
+    
+    // If any Docker detection method succeeds, use the chromedriver service name
+    let is_container = container_name_exists || autonomous_browser_exists || cgroup_file_exists;
+    
+    let webdriver_url = if is_container {
+        println!("[INFO] Docker environment detected. Using chromedriver service.");
+        println!("[INFO] Container name exists: {}", container_name_exists);
+        println!("[INFO] Autonomous browser exists: {}", autonomous_browser_exists);
+        println!("[INFO] Cgroup file exists: {}", cgroup_file_exists);
         "http://chromedriver:9515"
     } else {
+        println!("[INFO] Running in local development. Using localhost.");
         "http://localhost:9515"
     };
     
-    let driver = WebDriver::new(webdriver_url, caps)
-        .await
-        .context("Failed to create WebDriver")?;
+    println!("[INFO] Connecting to WebDriver at: {}", webdriver_url);
+    
+    // Try to connect with a retry mechanism
+    let mut retry_count = 0;
+    let max_retries = 3;
+    let mut last_error = None;
+    
+    let driver = loop {
+        match WebDriver::new(webdriver_url, caps.clone()).await {
+            Ok(d) => {
+                println!("[INFO] Successfully connected to WebDriver");
+                break d;
+            },
+            Err(e) => {
+                retry_count += 1;
+                println!("[ERROR] Failed to connect to WebDriver (attempt {}/{}): {}", 
+                         retry_count, max_retries, e);
+                last_error = Some(e);
+                
+                if retry_count >= max_retries {
+                    println!("[ERROR] Max retries reached. Giving up on WebDriver connection.");
+                    return Err(anyhow::anyhow!("Failed to create WebDriver after {} attempts: {}", 
+                                              max_retries, last_error.unwrap()));
+                }
+                
+                // Wait before retrying
+                println!("[INFO] Waiting 2 seconds before retry...");
+                sleep(Duration::from_secs(2)).await;
+            }
+        }
+    };
 
+    // Continue with the rest of the function
     // INFO: Navigate to the URL and wait for load
-    driver
-        .goto(url)
-        .await
-        .context("Failed to navigate to URL")?;
+    println!("[INFO] Navigating to URL: {}", url);
+    match driver.goto(url).await {
+        Ok(_) => println!("[INFO] Successfully navigated to URL"),
+        Err(e) => println!("[ERROR] Failed to navigate to URL: {}", e)
+    };
 
     // INFO: Ensure body is loaded before proceeding
-    driver
-        .find(By::Css("body"))
-        .await
-        .context("Failed to find body element")?;
+    println!("[INFO] Looking for body element");
+    match driver.find(By::Css("body")).await {
+        Ok(_) => println!("[INFO] Found body element successfully"),
+        Err(e) => println!("[ERROR] Failed to find body element: {}", e)
+    };
 
     // INFO: Scroll to bottom to trigger any lazy-loaded content
+    println!("[INFO] Scrolling to bottom of page");
     let js = "window.scrollTo(0, document.body.scrollHeight)";
     let args = vec![];
-    driver
-        .execute(js, args)
-        .await
-        .context("Failed to execute script")?;
+    match driver.execute(js, args).await {
+        Ok(_) => println!("[INFO] Successfully executed scroll script"),
+        Err(e) => println!("[ERROR] Failed to execute scroll script: {}", e)
+    };
 
     // INFO: Wait for dynamic content to load
+    println!("[INFO] Waiting for dynamic content to load");
     sleep(Duration::from_millis(1500)).await;
 
     // INFO: Capture the final page source
-    let page_source = driver.source().await.context("Failed to get page source")?;
+    println!("[INFO] Capturing page source");
+    let page_source = match driver.source().await {
+        Ok(source) => {
+            println!("[INFO] Successfully captured page source");
+            source
+        },
+        Err(e) => {
+            println!("[ERROR] Failed to capture page source: {}", e);
+            return Err(anyhow::anyhow!("Failed to get page source: {}", e));
+        }
+    };
 
     // INFO: Clean up WebDriver instance
-    driver.quit().await.context("Failed to quit WebDriver")?;
+    println!("[INFO] Quitting WebDriver");
+    if let Err(e) = driver.quit().await {
+        println!("[ERROR] Failed to quit WebDriver: {}", e);
+    } else {
+        println!("[INFO] Successfully quit WebDriver");
+    }
 
     Ok(page_source)
 }

@@ -39,7 +39,10 @@ async fn main() -> Result<()> {
         // Extract the allowed origin from settings
         let allowed_origin = env_settings.if_ui_base_url.clone();
         println!("Primary allowed CORS origin: {}", allowed_origin);
-        
+
+        let neura_api_url_origin = env_settings.neura_api_url.clone();
+        println!("Secondary allowed CORS origin: {}", neura_api_url_origin);
+
         HttpServer::new(move || {
             // Clone the allowed_origin for use in the closure
             let allowed_origin = env_settings.if_ui_base_url.clone();
