@@ -4,15 +4,10 @@ FROM ubuntu:jammy
 # Install dependencies
 RUN apt-get update && apt-get install -y \
     chromium-driver \
-    wget \
     && rm -rf /var/lib/apt/lists*
 
 # Expose the port
 EXPOSE 9515
 
-# Create a startup script
-RUN echo '#!/bin/bash\necho "Starting chromedriver..."\nexec chromedriver --port=9515 --whitelisted-ips="" --url-base="/" --verbose' > /start.sh \
-    && chmod +x /start.sh
-
-# Run chromedriver on startup with proper configuration
-CMD ["/start.sh"]
+# Run chromedriver on startup
+CMD ["chromedriver", "--port=9515", "--headless", "--disable-gpu"]
