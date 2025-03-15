@@ -100,8 +100,8 @@ For each scraped URL or processed PDF, the system generates:
 
 ### Data Persistence
 - Docker volumes for persistent storage:
-  - `./src/data/scraped_content:/usr/src/app/src/data/scraped_content`
-  - `./src/data/faq:/usr/src/app/src/data/faq`
+  - `./server/data/scraped_content:/usr/server/app/server/data/scraped_content`
+  - `./server/data/faq:/usr/server/app/server/data/faq`
 
 ### Error Handling
 - Comprehensive error handling with detailed messages
