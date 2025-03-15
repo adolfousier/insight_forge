@@ -1,3 +1,5 @@
+//api/scrape/urls/route.rs
+
 use crate::handlers::chat_groq;
 use crate::handlers::faq_writer;
 use crate::handlers::file_utils;
@@ -9,6 +11,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 use anyhow::Result;
+use std::io;
 
 use crate::api::observability::langfuse::trace::route::track_interaction;
 
@@ -28,6 +31,7 @@ pub struct ScrapeResponse {
     skipped_count: usize,
     scraping_time: String,
     result_paths: ScrapeResultPaths,
+    scraped_content: Vec<ScrapedContent>,
     faq_generated: bool,
 }
 
@@ -38,6 +42,16 @@ pub struct ScrapeResultPaths {
     cleaned_dir: String,
     full_dir: String,
     faq_dir: Option<String>,
+}
+
+#[derive(Serialize, Debug)]
+pub struct ScrapedContent {
+    url: String,
+    filename: String,
+    markdown_content: String,
+    cleaned_content: String,
+    full_content: String,
+    faq_content: Option<String>,
 }
 
 fn format_duration(duration: Duration) -> String {
@@ -369,6 +383,117 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         },
     };
     
+    // Collect the actual content of scraped files
+    let mut scraped_content = Vec::new();
+    
+    // Track content collection start
+    if let Err(e) = track_interaction(
+        "content_collection_started",
+        None,
+        None,
+        &format!("{:?}", urls_to_scrape),
+        "Starting to collect file contents",
+        None,
+        0,
+        true,
+        None,
+        None,
+        Some("scrape_url_content_collection_started"),
+    ).await {
+        println!("[ERROR] Failed to track content collection start: {}", e);
+    }
+    
+    for url in &urls_to_scrape {
+        let filename = file_utils::url_to_filename(url);
+        let full_path = full_dir.join(format!("{}_full.md", filename));
+        let cleaned_path = cleaned_dir.join(format!("{}_cleaned.md", filename));
+        let markdown_path = markdown_dir.join(format!("{}.md", filename));
+        let faq_path = faq_dir.join(format!("faq_{}.md", filename));
+        
+        // Only include files that exist
+        if full_path.exists() && cleaned_path.exists() && markdown_path.exists() {
+            // Read file contents with proper error handling
+            let markdown_content = match fs::read_to_string(&markdown_path) {
+                Ok(content) => content,
+                Err(e) => {
+                    println!("[ERROR] Failed to read markdown file {}: {}", markdown_path.display(), e);
+                    String::new()
+                }
+            };
+            
+            let cleaned_content = match fs::read_to_string(&cleaned_path) {
+                Ok(content) => content,
+                Err(e) => {
+                    println!("[ERROR] Failed to read cleaned file {}: {}", cleaned_path.display(), e);
+                    String::new()
+                }
+            };
+            
+            let full_content = match fs::read_to_string(&full_path) {
+                Ok(content) => content,
+                Err(e) => {
+                    println!("[ERROR] Failed to read full file {}: {}", full_path.display(), e);
+                    String::new()
+                }
+            };
+            
+            let faq_content = if faq_path.exists() {
+                match fs::read_to_string(&faq_path) {
+                    Ok(content) => Some(content),
+                    Err(e) => {
+                        println!("[ERROR] Failed to read FAQ file {}: {}", faq_path.display(), e);
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            
+            scraped_content.push(ScrapedContent {
+                url: url.clone(),
+                filename: filename.clone(),
+                markdown_content,
+                cleaned_content,
+                full_content,
+                faq_content,
+            });
+            
+            // Track successful content collection for this URL
+            if let Err(e) = track_interaction(
+                "content_collected",
+                None,
+                None,
+                &format!("URL: {}", url),
+                "Content collected successfully",
+                None,
+                0,
+                true,
+                None,
+                None,
+                Some("scrape_url_content_collected"),
+            ).await {
+                println!("[ERROR] Failed to track content collection: {}", e);
+            }
+        }
+    }
+    
+    // Track content collection completion
+    if let Err(e) = track_interaction(
+        "content_collection_completed",
+        None,
+        None,
+        &format!("Total files processed: {}", scraped_content.len()),
+        "Content collection completed",
+        None,
+        0,
+        true,
+        None,
+        None,
+        Some("scrape_url_content_collection_completed"),
+    ).await {
+        println!("[ERROR] Failed to track content collection completion: {}", e);
+    }
+    
     // Create and return the response.
     let response = ScrapeResponse {
         status: if scrape_errors.is_empty() { "success".to_string() } else { "partial_success".to_string() },
@@ -377,6 +502,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         skipped_count,
         scraping_time: formatted_scraping_duration,
         result_paths,
+        scraped_content,
         faq_generated,
     };
     
