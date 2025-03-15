@@ -15,6 +15,8 @@ use roxmltree::{Document, NodeType};
 use std::future::Future;
 use std::pin::Pin;
 
+use crate::utils::environment_settings::EnvironmentSettings;
+
 // Type alias for the boxed future
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -393,18 +395,21 @@ async fn fetch_html_content(url: &str) -> Result<String> {
     }))?;
 
     // INFO: Set up the WebDriver with the modified capabilities
+    // Use EnvironmentSettings instead of direct env vars
+    let env_settings = EnvironmentSettings::new();
+    
     // Try multiple detection methods for Docker environment
-    let container_name_exists = std::env::var("CONTAINER_NAME").is_ok();
-    let autonomous_browser_exists = std::env::var("AUTONOMOUS_BROWSER_CONTAINER_NAME").is_ok();
+    let container_name = env_settings.container_name.is_empty();
+    let autonomous_browser = env_settings.autonomous_browser_container_name.is_empty();
     let cgroup_file_exists = std::path::Path::new("/proc/1/cgroup").exists();
     
     // If any Docker detection method succeeds, use the chromedriver service name
-    let is_container = container_name_exists || autonomous_browser_exists || cgroup_file_exists;
+    let is_container = !container_name || !autonomous_browser || cgroup_file_exists;
     
     let webdriver_url = if is_container {
         println!("[INFO] Docker environment detected. Using chromedriver service.");
-        println!("[INFO] Container name exists: {}", container_name_exists);
-        println!("[INFO] Autonomous browser exists: {}", autonomous_browser_exists);
+        println!("[INFO] Container name exists: {}", !container_name);
+        println!("[INFO] Autonomous browser exists: {}", !autonomous_browser);
         println!("[INFO] Cgroup file exists: {}", cgroup_file_exists);
         "http://chromedriver:9515"
     } else {
