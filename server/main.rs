@@ -13,12 +13,14 @@ use crate::handlers::user_input::get_user_input;
 use crate::utils::format_duration::format_duration;
 use crate::api::init_routes;
 
+use log::{error, info, warn};
 use actix_web::{App, HttpServer};
 use actix_web::web::Data;
 use actix_cors::Cors;
 use anyhow::{Context, Result};
 use actix_web::http::header::HeaderName;
 use std::fs;
+use std::path::Path;
 
 use std::path::Path;
 use std::time::Instant;
@@ -27,6 +29,11 @@ use std::time::Instant;
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
 
+    let log_dir = Path::new("src/data/logs");
+    std::fs::create_dir_all(log_dir)?;
+    log4rs::init_file("server/log4rs.yaml", Default::default())
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+
     // Initialize our centralized environment settings.
     let env_settings = EnvironmentSettings::new();
     
@@ -34,14 +41,14 @@ async fn main() -> Result<()> {
     if env_settings.mode == "api" {
         // Start the Actix‑web API server.
         let bind_address = format!("0.0.0.0:{}", env_settings.app_port);
-        println!("Starting API server at http://{}", bind_address);
+        info!("Starting API server at http://{}", bind_address);
         
         // Extract the allowed origin from settings
         let allowed_origin = env_settings.if_ui_base_url.clone();
-        println!("Primary allowed CORS origin: {}", allowed_origin);
+        info!("Primary allowed CORS origin: {}", allowed_origin);
 
         let neura_api_url_origin = env_settings.neura_api_url.clone();
-        println!("Secondary allowed CORS origin: {}", neura_api_url_origin);
+        info!("Secondary allowed CORS origin: {}", neura_api_url_origin);
 
         HttpServer::new(move || {
             // Clone the allowed_origin for use in the closure
@@ -58,7 +65,7 @@ async fn main() -> Result<()> {
                     
                     // Log the incoming origin for debugging
                     if let Ok(origin_text) = std::str::from_utf8(origin_str) {
-                        println!("Received request from origin: {}", origin_text);
+                        info!("Received request from origin: {}", origin_text);
                     }
                     
                     // Check if the origin matches any of our allowed origins
@@ -67,9 +74,9 @@ async fn main() -> Result<()> {
                                     origin_str == localhost_bytes;
                     
                     if is_allowed {
-                        println!("CORS: Allowing origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+                        info!("CORS: Allowing origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
                     } else {
-                        println!("CORS: Blocking origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+                        info!("CORS: Blocking origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
                     }
                     
                     is_allowed
@@ -94,7 +101,7 @@ async fn main() -> Result<()> {
                 .supports_credentials()
                 .max_age(3600);
             
-            println!("CORS configuration initialized");
+            info!("CORS configuration initialized");
             
             App::new()
                 .app_data(Data::new(env_settings.clone()))
@@ -142,15 +149,15 @@ async fn main() -> Result<()> {
         for url in raw_urls {
             if url.trim().starts_with("sitemap:") {
                 let sitemap_url = url.trim()[8..].to_string(); // Remove the "sitemap:" prefix
-                println!("Processing sitemap URL: {}", sitemap_url);
+                info!("Processing sitemap URL: {}", sitemap_url);
                 
                 match scraper::extract_urls_from_sitemap(&sitemap_url).await {
                     Ok(sitemap_urls) => {
-                        println!("Extracted {} URLs from sitemap", sitemap_urls.len());
+                        info!("Extracted {} URLs from sitemap", sitemap_urls.len());
                         urls_to_scrape.extend(sitemap_urls);
                     }
                     Err(e) => {
-                        eprintln!("Error extracting URLs from sitemap {}: {}", sitemap_url, e);
+                        error!("Error extracting URLs from sitemap {}: {}", sitemap_url, e);
                     }
                 }
             } else {
@@ -160,7 +167,7 @@ async fn main() -> Result<()> {
     
         // Start timing the scraping process.
         let scraping_start = Instant::now();
-        println!("Starting to scrape {} URLs...", urls_to_scrape.len());
+        info!("Starting to scrape {} URLs...", urls_to_scrape.len());
     
         // Scrape each URL.
         let mut scraped_count = 0;
@@ -173,7 +180,7 @@ async fn main() -> Result<()> {
             let markdown_path = markdown_dir.join(format!("{}.md", filename));
     
             if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
-                println!("Scraping URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
+                info!("Scraping URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
     
                 let (full_content, cleaned_content, markdown_content) =
                     scraper::scrape_url(url).await?;
@@ -192,7 +199,7 @@ async fn main() -> Result<()> {
                 
                 scraped_count += 1;
             } else {
-                println!("Files already exist for URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
+                info!("Files already exist for URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
                 skipped_count += 1;
             }
         }
@@ -201,16 +208,16 @@ async fn main() -> Result<()> {
         let scraping_duration = scraping_start.elapsed();
         let formatted_duration = format_duration(scraping_duration);
         
-        println!("\n----- Scraping Summary -----");
-        println!("Total URLs: {}", urls_to_scrape.len());
-        println!("Scraped: {}", scraped_count);
-        println!("Skipped (already existed): {}", skipped_count);
-        println!("Total scraping time: {}", formatted_duration);
-        println!("---------------------------\n");
+        info!("\n----- Scraping Summary -----");
+        info!("Total URLs: {}", urls_to_scrape.len());
+        info!("Scraped: {}", scraped_count);
+        info!("Skipped (already existed): {}", skipped_count);
+        info!("Total scraping time: {}", formatted_duration);
+        info!("---------------------------\n");
     
         // Generate FAQs only if enabled.
         if env_settings.faq_enabled {
-            println!("Starting FAQ generation process...");
+            info!("Starting FAQ generation process...");
             let mut groq_client = chat_groq::GroqClient::new(env_settings.groq_api_key.clone(), faq_count);
     
             let entries: Vec<_> = fs::read_dir(&markdown_dir)?
@@ -225,25 +232,25 @@ async fn main() -> Result<()> {
                 let faq_path = faq_dir.join(&faq_filename);
     
                 if !faq_path.exists() {
-                    println!("Generating FAQ for {:?}", path);
+                    info!("Generating FAQ for {:?}", path);
                     let content = fs::read_to_string(&path)?;
                     let url = file_utils::filename_to_url(filename_without_ext);
     
                     match groq_client.generate_faq_groq(&content, &url).await {
                         Ok(faq) => {
                             faq_writer::save_faq_to_file(&faq, &faq_path)?;
-                            println!("Saved FAQ for {} to {:?}", filename_without_ext, faq_path);
+                            info!("Saved FAQ for {} to {:?}", filename_without_ext, faq_path);
                         }
                         Err(e) => {
-                            eprintln!("Error generating FAQ for {:?}: {}", path, e);
+                            error!("Error generating FAQ for {:?}: {}", path, e);
                         }
                     }
                 } else {
-                    println!("FAQ already exists for {:?}", path);
+                    warn!("FAQ already exists for {:?}", path);
                 }
             }
         } else {
-            println!("FAQ generation is disabled. Skipping FAQ creation.");
+            warn!("FAQ generation is disabled. Skipping FAQ creation.");
         }
     
         Ok(())
