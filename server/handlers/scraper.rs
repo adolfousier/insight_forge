@@ -15,6 +15,7 @@ use roxmltree::{Document, NodeType};
 use std::future::Future;
 use std::pin::Pin;
 use std::ffi::OsStr;
+use log::{error, info};
 
 // Type alias for the boxed future
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -74,7 +75,7 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
 
 // INFO: Extract URLs from a sitemap XML file or sitemap index
 pub async fn extract_urls_from_sitemap(sitemap_url: &str) -> Result<Vec<String>> {
-    println!("[INFO] Extracting URLs from sitemap: {}", sitemap_url);
+    info!(" Extracting URLs from sitemap: {}", sitemap_url);
     extract_urls_from_sitemap_boxed(sitemap_url).await
 }
 
@@ -123,10 +124,10 @@ async fn extract_urls_from_sitemap_index(content: &str, base_url: &str) -> Resul
                     sitemap_url.to_string()
                 };
                 
-                println!("Processing nested sitemap: {}", sitemap_url);
+                info!("Processing nested sitemap: {}", sitemap_url);
                 match extract_urls_from_sitemap_boxed(&sitemap_url).await {
                     Ok(urls) => {
-                        println!("  - Found {} URLs in nested sitemap", urls.len());
+                        info!("  - Found {} URLs in nested sitemap", urls.len());
                         all_urls.extend(urls);
                     },
                     Err(e) => {
@@ -379,7 +380,7 @@ fn extract_main_content(html: &str) -> Result<String> {
 
 // INFO: Fetches raw HTML content using headless_chrome
 async fn fetch_html_content(url: &str) -> Result<String> {
-    println!("[INFO] Setting up headless Chrome browser");
+    info!(" Setting up headless Chrome browser");
     
     // Set up browser launch options
     let options = LaunchOptionsBuilder::default()
@@ -403,60 +404,60 @@ async fn fetch_html_content(url: &str) -> Result<String> {
     let browser = loop {
         match Browser::new(options.clone()) {
             Ok(b) => {
-                println!("[INFO] Successfully launched Chrome browser");
+                info!(" Successfully launched Chrome browser");
                 break b;
             },
             Err(_) => {
                 retry_count += 1;
-                println!("[ERROR] Failed to launch Chrome browser (attempt {}/{}):", 
+                error!(" Failed to launch Chrome browser (attempt {}/{}):", 
                          retry_count, max_retries);
 
                 
                 if retry_count >= max_retries {
-                    println!("[ERROR] Max retries reached. Giving up on Chrome browser launch.");
+                    error!(" Max retries reached. Giving up on Chrome browser launch.");
                     return Err(anyhow::anyhow!("Failed to launch Chrome browser after {} attempts", 
                                               max_retries));
                 }
                 
                 // Wait before retrying
-                println!("[INFO] Waiting 2 seconds before retry...");
+                info!(" Waiting 2 seconds before retry...");
                 sleep(Duration::from_secs(2)).await;
             }
         }
     };
 
     // Create a new tab
-    println!("[INFO] Creating new tab");
+    info!(" Creating new tab");
     let tab = browser.new_tab()
         .map_err(|e| anyhow::anyhow!("Failed to create new tab: {}", e))?;
 
     // Navigate to the URL
-    println!("[INFO] Navigating to URL: {}", url);
+    info!(" Navigating to URL: {}", url);
     tab.navigate_to(url)
         .map_err(|e| anyhow::anyhow!("Failed to navigate to URL: {}", e))?;
 
     // Wait for page to load completely
-    println!("[INFO] Waiting for page to load");
+    info!(" Waiting for page to load");
     tab.wait_until_navigated()
         .map_err(|e| anyhow::anyhow!("Failed to wait for navigation: {}", e))?;
 
     // Scroll to bottom to trigger any lazy-loaded content
-    println!("[INFO] Scrolling to bottom of page");
+    info!(" Scrolling to bottom of page");
     tab.evaluate(
         "window.scrollTo(0, document.body.scrollHeight);", 
         true
     ).map_err(|e| anyhow::anyhow!("Failed to scroll page: {}", e))?;
 
     // Wait for dynamic content to load
-    println!("[INFO] Waiting for dynamic content to load");
+    info!(" Waiting for dynamic content to load");
     sleep(Duration::from_millis(1500)).await;
 
     // Capture the final page source
-    println!("[INFO] Capturing page source");
+    info!(" Capturing page source");
     let page_source = tab.get_content()
         .map_err(|e| anyhow::anyhow!("Failed to get page content: {}", e))?;
 
-    println!("[INFO] Successfully captured page source");
+    info!(" Successfully captured page source");
     Ok(page_source)
 }
 
