@@ -1,10 +1,7 @@
 services:
-  neura-if:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: insight-forge-server-prod
-    container_name: ${CONTAINER_NAME}
+  neura-insight-forge:
+    image: ${{ secrets.DOCKER_USERNAME }}/neura-insight-forge
+    container_name: neura-insight-forge
     environment:
       - GROQ_API_KEY=${GROQ_API_KEY}
       - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
@@ -14,29 +11,32 @@ services:
       - NEURA_API_URL=${NEURA_API_URL}
       - FAQ_ENABLED=${FAQ_ENABLED}
       - IF_UI_BASE_URL=${IF_UI_BASE_URL}
-    # Chromium needs these permissions to run in a container
     security_opt:
       - seccomp=unconfined
     ports:
-      - "${APP_PORT}:11111"
+      - "11111:11111"
     volumes:
-      - ./server/data/scraped_content:/usr/server/app/server/data/scraped_content
+      - ./server/data:/usr/server/app/server/data
     networks:
-      - if-network
+      - forge-network
     deploy:
       resources:
         limits:
           cpus: "0.8"
-          memory: 2G
+          memory: 3G
     logging:
-      driver: "json-file"
+      driver: json-file
       options:
         max-size: "100m"
         max-file: "7"
         compress: "true"
-    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:11111 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
 
 networks:
-  if-network:
+  forge-network:
     driver: bridge
-
