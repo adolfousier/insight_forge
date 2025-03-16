@@ -1,10 +1,7 @@
-# Use the official Rust stable image
-FROM rust:slim-bullseye
+# Use the official Rust image as a base
+FROM rustlang/rust:nightly
 
-# Update rustup
-RUN rustup self update && rustup update stable
-
-# Install all the necessary dependencies
+# Install system dependencies
 RUN apt-get update && apt-get install -y \
     build-essential \
     clang \
@@ -16,9 +13,8 @@ RUN apt-get update && apt-get install -y \
     libxi6 \
     libgconf-2-4 \
     libssl-dev \
-    pkg-config \
+
     chromium-driver \
-    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory
@@ -26,6 +22,9 @@ WORKDIR /usr/server/server/app
 
 # Copy the current directory contents into the container
 COPY . .
+
+# Set rustup default to nightly
+RUN rustup default nightly
 
 # Build the application in release mode
 RUN cargo build --release
