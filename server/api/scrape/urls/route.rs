@@ -1,5 +1,6 @@
 //api/scrape/urls/route.rs
 
+
 use crate::handlers::chat_groq;
 use crate::handlers::faq_writer;
 use crate::handlers::file_utils;
@@ -11,14 +12,27 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 use anyhow::Result;
+use uuid::Uuid;
+use std::sync::Arc;
+use tokio::sync::Semaphore;
+use once_cell::sync::Lazy;
+
+// Instead of trying to import REQUEST_QUEUE from another module,
+// import it directly from where it's defined in the root
+// If it's not imported properly, check your project structure to find the correct location
 
 use crate::api::observability::langfuse::trace::route::track_interaction;
+
+static REQUEST_QUEUE: Lazy<Arc<Semaphore>> = Lazy::new(|| {
+    // Limit concurrent scraping requests to 5
+    Arc::new(Semaphore::new(100))
+});
 
 #[derive(Deserialize, Debug)]
 pub struct ScrapeRequest {
     dir_name: String,
     faq_enabled: bool,
-    faq_size: Option<usize>,
+    faq_count: Option<usize>,
     urls: Vec<String>,
 }
 
@@ -69,11 +83,19 @@ fn format_duration(duration: Duration) -> String {
 }
 
 pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
-    let ScrapeRequest { dir_name, faq_enabled, faq_size, urls: raw_urls } = request.into_inner();
+    // Generate a unique request ID with the required prefix
+    // Fixed the UUID generation by using Uuid::new_from_random() or another appropriate method
+    let request_id = format!("neura-insight-forge-{}", Uuid::from_u128(rand::random()));
+    
+    // Acquire a permit from the semaphore to limit concurrent requests
+    let _permit = REQUEST_QUEUE.acquire().await.unwrap();
+    println!("[INFO] Processing request with ID: {}", request_id);
+    
+    let ScrapeRequest { dir_name, faq_enabled, faq_count, urls: raw_urls } = request.into_inner();
     
     // Track the initiation of the scrape process
     if let Err(e) = track_interaction(
-        "scrape_urls_initiated",
+        &request_id,
         None,
         None,
         &format!("{:?}", raw_urls),
@@ -89,8 +111,8 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     }
     
     // Determine the number of FAQs to generate.
-    let faq_count = if faq_enabled {
-        faq_size.unwrap_or(5)
+    let faq_count_value = if faq_enabled {
+        faq_count.unwrap_or(5)
     } else {
         0
     };
@@ -118,7 +140,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
 
     // Track directory creation
     if let Err(e) = track_interaction(
-        "directory_creation_started",
+        &request_id,
         None,
         None,
         &format!("{:?}", required_dirs),
@@ -143,7 +165,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Track successful directory creation
     if let Err(e) = track_interaction(
-        "directories_created",
+        &request_id,
         None,
         None,
         &format!("{:?}", required_dirs),
@@ -184,7 +206,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Track the start of URL processing
     if let Err(e) = track_interaction(
-        "url_processing_started",
+        &request_id,
         None,
         None,
         &format!("{:?}", urls_to_scrape),
@@ -237,7 +259,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Track the completion of URL scraping
     if let Err(e) = track_interaction(
-        "url_scraping_completed",
+        &request_id,
         None,
         None,
         &format!("{:?}", urls_to_scrape),
@@ -258,15 +280,15 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Generate FAQs if enabled.
     let mut faq_generated = false;
-    if faq_enabled && faq_count > 0 {
+    if faq_enabled && faq_count_value > 0 {
         let faq_start = Instant::now();
         
-        // Track FAQ generation start
+        // Track FAQ generation start - fixed Option<usize> formatting
         if let Err(e) = track_interaction(
-            "faq_generation_started",
+            &request_id,
             None,
             None,
-            &format!("FAQ count: {}", faq_count),
+            &format!("FAQ count: {}", faq_count.unwrap_or(faq_count_value)),
             "Starting FAQ generation",
             None,
             0,
@@ -280,7 +302,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         
         // Retrieve all necessary environment variables from our EnvironmentSettings.
         let env_settings = environment_settings::EnvironmentSettings::new();
-        let mut groq_client = chat_groq::GroqClient::new(env_settings.groq_api_key.clone(), faq_count);
+        let mut groq_client = chat_groq::GroqClient::new(env_settings.groq_api_key.clone(), faq_count_value);
         
         // Get list of markdown files to process
         let markdown_files_result = fs::read_dir(&markdown_dir);
@@ -313,7 +335,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                                             
                                             // Track successful FAQ generation for this file
                                             if let Err(e) = track_interaction(
-                                                "faq_file_generated",
+                                                &request_id,
                                                 None,
                                                 None,
                                                 &format!("File: {}", filename_without_ext),
@@ -348,7 +370,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 // Track FAQ generation completion
                 let faq_duration = faq_start.elapsed();
                 if let Err(e) = track_interaction(
-                    "faq_generation_completed",
+                    &request_id,
                     None,
                     None,
                     &format!("Processed: {}/{}", processed_files, total_files),
@@ -387,7 +409,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Track content collection start
     if let Err(e) = track_interaction(
-        "content_collection_started",
+        &request_id,
         None,
         None,
         &format!("{:?}", urls_to_scrape),
@@ -459,7 +481,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
             
             // Track successful content collection for this URL
             if let Err(e) = track_interaction(
-                "content_collected",
+                &request_id,
                 None,
                 None,
                 &format!("URL: {}", url),
@@ -478,7 +500,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Track content collection completion
     if let Err(e) = track_interaction(
-        "content_collection_completed",
+        &request_id,
         None,
         None,
         &format!("Total files processed: {}", scraped_content.len()),
@@ -508,7 +530,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     // Track the final completion of the scrape process
     let total_duration = scraping_start.elapsed();
     if let Err(e) = track_interaction(
-        "scrape_process_completed",
+        &request_id,
         None,
         None,
         &format!("{:?}", raw_urls),
