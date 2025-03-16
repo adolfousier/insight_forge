@@ -16,8 +16,6 @@ RUN apt-get update && apt-get install -y \
     libxi6 \
     libgconf-2-4 \
     libssl-dev \
-    pkg-config \
-    openssl \
     chromium-driver \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
