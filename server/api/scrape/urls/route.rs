@@ -7,6 +7,7 @@ use crate::handlers::file_utils;
 use crate::handlers::scraper;
 use crate::utils::environment_settings;
 use actix_web::{web, HttpResponse, Responder};
+use log::{error, info};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
