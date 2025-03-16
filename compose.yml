@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: insight-forge-server
+    image: insight-forge-server-prod
     container_name: ${CONTAINER_NAME}
     environment:
       - GROQ_API_KEY=${GROQ_API_KEY}

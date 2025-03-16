@@ -13,6 +13,8 @@ RUN apt-get update && apt-get install -y \
     libxi6 \
     libgconf-2-4 \
     libssl-dev \
+
+    chromium-driver \
     && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory
