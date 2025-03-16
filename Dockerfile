@@ -7,7 +7,14 @@ RUN rustup self update && rustup update stable
 # Install only the necessary dependencies for Chromium
 RUN apt-get update && apt-get install -y \
     build-essential \
-    pkg-config \
+    clang \
+    libclang-dev \
+    tesseract-ocr \
+    libtesseract-dev \
+    libleptonica-dev \
+    poppler-utils \
+    libxi6 \
+    libgconf-2-4 \
     libssl-dev \
     chromium \
     ca-certificates \
