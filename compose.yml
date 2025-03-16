@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: insight-forge-server
+    image: adolfousier/insight_forge_server:latest
     container_name: ${CONTAINER_NAME}
     environment:
       - GROQ_API_KEY=${GROQ_API_KEY}
@@ -14,7 +14,7 @@ services:
       - NEURA_API_URL=${NEURA_API_URL}
       - FAQ_ENABLED=${FAQ_ENABLED}
       - IF_UI_BASE_URL=${IF_UI_BASE_URL}
-    # Chromium needs these permissions to run in a container
+
     security_opt:
       - seccomp=unconfined
     ports:
@@ -34,13 +34,7 @@ services:
         max-size: "100m"
         max-file: "7"
         compress: "true"
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://11111 || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
     restart: always
-
 networks:
   if-network:
     driver: bridge
