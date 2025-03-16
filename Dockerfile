@@ -4,7 +4,7 @@ FROM rust:slim-bullseye
 # Update rustup
 RUN rustup self update && rustup update stable
 
-# Install only the necessary dependencies for Chromium
+# Install all the necessary dependencies
 RUN apt-get update && apt-get install -y \
     build-essential \
     clang \
@@ -16,7 +16,9 @@ RUN apt-get update && apt-get install -y \
     libxi6 \
     libgconf-2-4 \
     libssl-dev \
-    chromium \
+    pkg-config \
+    openssl \
+    chromium-driver \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
