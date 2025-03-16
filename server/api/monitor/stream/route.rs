@@ -120,11 +120,11 @@ pub struct StreamQuery {
 // Function to replace println! calls with our logging function
 // This can be used to modify existing code to use our logging system
 pub fn log_info(message: &str, request_id: Option<&str>) {
-    println!("{}", message); // Still print to console
+    info!("{}", message); // Still print to console
     tokio::spawn(add_log_entry("INFO", message, request_id));
 }
 
 pub fn log_error(message: &str, request_id: Option<&str>) {
-    println!("{}", message); // Still print to console
+    info!("{}", message); // Still print to console
     tokio::spawn(add_log_entry("ERROR", message, request_id));
 }
