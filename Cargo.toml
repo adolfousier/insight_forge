@@ -1,5 +1,5 @@
 [package]
-name = "neura-insight-forge"
+name = "insight_forge_server"
 version = "0.3.0"
 edition = "2024"
 authors = ["adolfo@meetneura.ai"]
