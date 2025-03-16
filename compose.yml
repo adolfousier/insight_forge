@@ -23,6 +23,10 @@ services:
       - ./server/data/faq:/usr/server/app/server/data/faq
     networks:
       - if-network
+    security_opt:
+      - seccomp=unconfined
+    cap_add:
+      - SYS_ADMIN
     deploy:
       resources:
         limits:
