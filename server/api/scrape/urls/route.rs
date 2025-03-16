@@ -90,7 +90,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Acquire a permit from the semaphore to limit concurrent requests
     let _permit = REQUEST_QUEUE.acquire().await.unwrap();
-    println!("[INFO] Processing request with ID: {}", request_id);
+    info!(" Processing request with ID: {}", request_id);
     
     let ScrapeRequest { dir_name, faq_enabled, faq_count, urls: raw_urls } = request.into_inner();
     
@@ -108,7 +108,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         None,
         Some("scrape_url_starting_scrape_process"),
     ).await {
-        println!("[ERROR] Failed to track initiation: {}", e);
+        error!(" Failed to track initiation: {}", e);
     }
     
     // Determine the number of FAQs to generate.
@@ -153,7 +153,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         None,
         Some("scrape_url_directory_creation_started"),
     ).await {
-        println!("[ERROR] Failed to track directory creation: {}", e);
+        error!(" Failed to track directory creation: {}", e);
     }
 
     // Create required directories
@@ -178,7 +178,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         None,
         Some("scrape_url_successful_directory_creation"),
     ).await {
-        println!("[ERROR] Failed to track successful directory creation: {}", e);
+        error!(" Failed to track successful directory creation: {}", e);
     }
     
     // Process URLs, extracting from a sitemap if necessary.
@@ -219,7 +219,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         None,
         Some("scrape_url_starting_url_processing"),
     ).await {
-        println!("[ERROR] Failed to track URL processing start: {}", e);
+        error!(" Failed to track URL processing start: {}", e);
     }
     
     // Scrape each URL.
@@ -272,7 +272,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         None,
         Some("scrape_url_completion_of_urls_scraping"),
     ).await {
-        println!("[ERROR] Failed to track URL scraping completion: {}", e);
+        error!(" Failed to track URL scraping completion: {}", e);
     }
     
     // Calculate the scraping time.
@@ -298,7 +298,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
             None,
             Some("scrape_url_starting_faq_generation"),
         ).await {
-            println!("[ERROR] Failed to track FAQ generation start: {}", e);
+            error!(" Failed to track FAQ generation start: {}", e);
         }
         
         // Retrieve all necessary environment variables from our EnvironmentSettings.
@@ -348,19 +348,19 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                                                 None,
                                                 Some("scrape_url_faq_file_generated"),
                                             ).await {
-                                                println!("[ERROR] Failed to track FAQ file generation: {}", e);
+                                                error!(" Failed to track FAQ file generation: {}", e);
                                             }
                                         } else {
-                                            println!("[ERROR] Failed to save FAQ for {}", url);
+                                            error!(" Failed to save FAQ for {}", url);
                                         }
                                     }
                                     Err(e) => {
-                                        println!("[ERROR] Failed to generate FAQ for {}: {}", url, e);
+                                        error!(" Failed to generate FAQ for {}: {}", url, e);
                                     }
                                 }
                             }
                             Err(e) => {
-                                println!("[ERROR] Failed to read markdown file {}: {}", path.display(), e);
+                                error!(" Failed to read markdown file {}: {}", path.display(), e);
                             }
                         }
                     } else {
@@ -383,11 +383,11 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                     None,
                     Some("scrape_url_faq_generation_completed"),
                 ).await {
-                    println!("[ERROR] Failed to track FAQ generation completion: {}", e);
+                    error!(" Failed to track FAQ generation completion: {}", e);
                 }
             }
             Err(e) => {
-                println!("[ERROR] Failed to read markdown directory: {}", e);
+                error!(" Failed to read markdown directory: {}", e);
             }
         }
     }
@@ -422,7 +422,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         None,
         Some("scrape_url_content_collection_started"),
     ).await {
-        println!("[ERROR] Failed to track content collection start: {}", e);
+        error!(" Failed to track content collection start: {}", e);
     }
     
     for url in &urls_to_scrape {
@@ -438,7 +438,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
             let markdown_content = match fs::read_to_string(&markdown_path) {
                 Ok(content) => content,
                 Err(e) => {
-                    println!("[ERROR] Failed to read markdown file {}: {}", markdown_path.display(), e);
+                    error!(" Failed to read markdown file {}: {}", markdown_path.display(), e);
                     String::new()
                 }
             };
@@ -446,7 +446,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
             let cleaned_content = match fs::read_to_string(&cleaned_path) {
                 Ok(content) => content,
                 Err(e) => {
-                    println!("[ERROR] Failed to read cleaned file {}: {}", cleaned_path.display(), e);
+                    error!(" Failed to read cleaned file {}: {}", cleaned_path.display(), e);
                     String::new()
                 }
             };
@@ -454,7 +454,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
             let full_content = match fs::read_to_string(&full_path) {
                 Ok(content) => content,
                 Err(e) => {
-                    println!("[ERROR] Failed to read full file {}: {}", full_path.display(), e);
+                    error!(" Failed to read full file {}: {}", full_path.display(), e);
                     String::new()
                 }
             };
@@ -463,7 +463,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 match fs::read_to_string(&faq_path) {
                     Ok(content) => Some(content),
                     Err(e) => {
-                        println!("[ERROR] Failed to read FAQ file {}: {}", faq_path.display(), e);
+                        error!(" Failed to read FAQ file {}: {}", faq_path.display(), e);
                         None
                     }
                 }
@@ -494,7 +494,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 None,
                 Some("scrape_url_content_collected"),
             ).await {
-                println!("[ERROR] Failed to track content collection: {}", e);
+                error!(" Failed to track content collection: {}", e);
             }
         }
     }
@@ -513,7 +513,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         None,
         Some("scrape_url_content_collection_completed"),
     ).await {
-        println!("[ERROR] Failed to track content collection completion: {}", e);
+        error!(" Failed to track content collection completion: {}", e);
     }
     
     // Create and return the response.
@@ -543,7 +543,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         None,
         Some("scrape_url_process_completed"),
     ).await {
-        println!("[ERROR] Failed to track final completion: {}", e);
+        error!(" Failed to track final completion: {}", e);
     }
     
     HttpResponse::Ok().json(response)
