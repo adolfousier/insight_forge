@@ -90,7 +90,7 @@ impl GroqClient {
         let _permit = self.rate_limiter.acquire_many(total_tokens as u32).await.unwrap();
         println!("[DEBUG] Tokens acquired successfully");
 
-        println!("[INFO] Sending request to Groq API for URL: {}", url);
+        println!("[INFO] Sending FAQ request to Neura API for URL: {}", url);
         if self.groq_api_key.is_empty() {
             println!("[ERROR] Groq API key is empty");
             anyhow::bail!("Groq API key is empty or not properly set");
