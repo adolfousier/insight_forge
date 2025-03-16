@@ -11,22 +11,18 @@ services:
       - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
       - LANGFUSE_BASE_URL=${LANGFUSE_BASE_URL}
       - API_KEY=${API_KEY}
-      # - NEURA_API_KEY=${NEURA_API_KEY}
-      # - NEURA_CHAT_COMPLETIONS_API_URL=${NEURA_CHAT_COMPLETIONS_API_URL}
       - NEURA_API_URL=${NEURA_API_URL}
       - FAQ_ENABLED=${FAQ_ENABLED}
       - IF_UI_BASE_URL=${IF_UI_BASE_URL}
+    # Chromium needs these permissions to run in a container
+    security_opt:
+      - seccomp=unconfined
     ports:
       - "${APP_PORT}:11111"
     volumes:
       - ./server/data/scraped_content:/usr/server/app/server/data/scraped_content
-      - ./server/data/faq:/usr/server/app/server/data/faq
     networks:
       - if-network
-    security_opt:
-      - seccomp=unconfined
-    cap_add:
-      - SYS_ADMIN
     deploy:
       resources:
         limits:
@@ -40,7 +36,7 @@ services:
         compress: "true"
     restart: always
 
-# Define a custom network
 networks:
   if-network:
     driver: bridge
+
