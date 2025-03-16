@@ -22,7 +22,7 @@ pub struct GroqClient {
 
 impl GroqClient {
     pub fn new(groq_api_key: String, faq_count: usize) -> Self {
-        println!("[INFO] Creating new GroqClient with FAQ count: {}", faq_count);
+        println!("[INFO] Creating new NeuraClient with FAQ count: {}", faq_count);
         Self {
             client: Client::new(),
             groq_api_key,
@@ -93,7 +93,7 @@ impl GroqClient {
         println!("[INFO] Sending FAQ request to Neura API for URL: {}", url);
         if self.groq_api_key.is_empty() {
             println!("[ERROR] Groq API key is empty");
-            anyhow::bail!("Groq API key is empty or not properly set");
+            anyhow::bail!("Neura API key is empty or not properly set");
         }
 
         let response = self.client
@@ -103,18 +103,18 @@ impl GroqClient {
             .json(&payload)
             .send()
             .await
-            .context("Failed to send request to Groq API")?;
+            .context("Failed to send request to Neura API")?;
 
         self.last_request_time = Instant::now();
 
         let status = response.status();
-        println!("[INFO] Groq API response status: {}", status);
+        println!("[INFO] Neura API response status: {}", status);
         
         let body = response.text().await.context("Failed to get response body")?;
 
         if !status.is_success() {
-            println!("[ERROR] Groq API error: Status {}, Response: {}", status, body);
-            anyhow::bail!("Groq API returned non-success status code: {}. Response: {}", status, body);
+            println!("[ERROR] Neura API error: Status {}, Response: {}", status, body);
+            anyhow::bail!("Neura API returned non-success status code: {}. Response: {}", status, body);
         }
 
         let json: serde_json::Value = serde_json::from_str(&body).context("Failed to parse JSON response")?;
