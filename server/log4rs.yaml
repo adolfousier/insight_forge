@@ -20,6 +20,11 @@ appenders:
         pattern: "server/data/logs/app.{}.log"
         base: 1
         count: 5
+loggers:
+  html5ever:
+    level: off
+  markup5ever:
+    level: off
 root:
   level: info
   appenders:
