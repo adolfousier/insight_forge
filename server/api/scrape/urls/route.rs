@@ -25,7 +25,7 @@ use once_cell::sync::Lazy;
 use crate::api::observability::langfuse::trace::route::track_interaction;
 
 static REQUEST_QUEUE: Lazy<Arc<Semaphore>> = Lazy::new(|| {
-    // Limit concurrent scraping requests to 5
+    // Limit concurrent scraping requests to 100
     Arc::new(Semaphore::new(100))
 });
 
@@ -52,20 +52,20 @@ pub struct ScrapeResponse {
 #[derive(Serialize, Debug)]
 pub struct ScrapeResultPaths {
     content_base_path: String,
-    markdown_dir: String,
-    cleaned_dir: String,
-    full_dir: String,
-    faq_dir: Option<String>,
+    markdown: String,
+    raw_text_cleaned: String,
+    raw_html: String,
+    faq_generated: Option<String>,
 }
 
 #[derive(Serialize, Debug)]
 pub struct ScrapedContent {
     url: String,
     filename: String,
-    markdown_content: String,
-    cleaned_content: String,
-    full_content: String,
-    faq_content: Option<String>,
+    markdown: String,
+    raw_text_cleaned: String,
+    raw_html: String,
+    faq_generated: Option<String>,
 }
 
 fn format_duration(duration: Duration) -> String {
@@ -119,10 +119,10 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     };
     
     // Create base directories.
-    let content_base_path = Path::new("./server/data/scraped_content").join(&dir_name);
+    let content_base_path = Path::new("./server/data/scrape_content").join(&dir_name);
     let markdown_dir = content_base_path.join("markdown");
-    let cleaned_dir = content_base_path.join("cleaned");
-    let full_dir = content_base_path.join("full");
+    let cleaned_dir = content_base_path.join("raw_text_cleaned");
+    let full_dir = content_base_path.join("raw_html");
     
     // Create FAQ directory if enabled
     let faq_dir = content_base_path.join("faq");
@@ -228,22 +228,22 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     let mut scrape_errors = Vec::new();
     for url in &urls_to_scrape {
         let filename = file_utils::url_to_filename(url);
-        let full_path = full_dir.join(format!("{}_full.md", filename));
-        let cleaned_path = cleaned_dir.join(format!("{}_cleaned.md", filename));
-        let markdown_path = markdown_dir.join(format!("{}.md", filename));
+        let full_path = full_dir.join(format!("{}_raw_html.md", filename));
+        let cleaned_path = cleaned_dir.join(format!("{}_raw_text_cleaned.md", filename));
+        let markdown_path = markdown_dir.join(format!("{}_structured_markdown.md", filename));
 
         if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
             match scraper::scrape_url(url).await {
-                Ok((full_content, cleaned_content, markdown_content)) => {
-                    if let Err(e) = fs::write(&full_path, &full_content) {
+                Ok((raw_html, raw_text_cleaned, markdown)) => {
+                    if let Err(e) = fs::write(&full_path, &raw_html) {
                         scrape_errors.push(format!("Failed to write full content for {}: {}", url, e));
                         continue;
                     }
-                    if let Err(e) = fs::write(&cleaned_path, &cleaned_content) {
+                    if let Err(e) = fs::write(&cleaned_path, &raw_text_cleaned) {
                         scrape_errors.push(format!("Failed to write cleaned content for {}: {}", url, e));
                         continue;
                     }
-                    if let Err(e) = fs::write(&markdown_path, &markdown_content) {
+                    if let Err(e) = fs::write(&markdown_path, &markdown) {
                         scrape_errors.push(format!("Failed to write markdown content for {}: {}", url, e));
                         continue;
                     }
@@ -320,14 +320,20 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 
                 for entry in markdown_files {
                     let path = entry.path();
-                    let filename_without_ext = path.file_stem().unwrap().to_str().unwrap();
-                    let faq_filename = format!("faq_{}.md", filename_without_ext);
+                
+                // In the FAQ generation section:
+                let filename_without_ext = path.file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .replace("_structured_markdown", ""); // Remove the suffix if present
+
+                let faq_filename = format!("faq_{}.md", filename_without_ext);
                     let faq_path = faq_dir.join(&faq_filename);
                     
                     if !faq_path.exists() {
                         match fs::read_to_string(&path) {
                             Ok(content) => {
-                                let url = file_utils::filename_to_url(filename_without_ext);
+                                let url = file_utils::filename_to_url(&filename_without_ext);
                                 match groq_client.generate_faq_groq(&content, &url).await {
                                     Ok(faq) => {
                                         if faq_writer::save_faq_to_file(&faq, &faq_path).is_ok() {
@@ -394,12 +400,12 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     // Prepare response paths.
     let result_paths = ScrapeResultPaths {
-        content_base_path: content_base_path.to_string_lossy().to_string(),
-        markdown_dir: markdown_dir.to_string_lossy().to_string(),
-        cleaned_dir: cleaned_dir.to_string_lossy().to_string(),
-        full_dir: full_dir.to_string_lossy().to_string(),
-        faq_dir: if faq_enabled {
-            Some(faq_dir.to_string_lossy().to_string())
+        content_base_path: file_utils::normalize_path(&content_base_path.to_string_lossy().to_string()),
+        markdown: file_utils::normalize_path(&markdown_dir.to_string_lossy().to_string()),
+        raw_text_cleaned: file_utils::normalize_path(&cleaned_dir.to_string_lossy().to_string()),
+        raw_html: file_utils::normalize_path(&full_dir.to_string_lossy().to_string()),
+        faq_generated: if faq_enabled {
+            Some(file_utils::normalize_path(&faq_dir.to_string_lossy().to_string()))
         } else {
             None
         },
@@ -427,15 +433,15 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     for url in &urls_to_scrape {
         let filename = file_utils::url_to_filename(url);
-        let full_path = full_dir.join(format!("{}_full.md", filename));
-        let cleaned_path = cleaned_dir.join(format!("{}_cleaned.md", filename));
-        let markdown_path = markdown_dir.join(format!("{}.md", filename));
+        let full_path = full_dir.join(format!("{}_raw_html.md", filename));
+        let cleaned_path = cleaned_dir.join(format!("{}_raw_text_cleaned.md", filename));
+        let markdown_path = markdown_dir.join(format!("{}_structured_markdown.md", filename));
         let faq_path = faq_dir.join(format!("faq_{}.md", filename));
         
         // Only include files that exist
         if full_path.exists() && cleaned_path.exists() && markdown_path.exists() {
             // Read file contents with proper error handling
-            let markdown_content = match fs::read_to_string(&markdown_path) {
+            let markdown = match fs::read_to_string(&markdown_path) {
                 Ok(content) => content,
                 Err(e) => {
                     error!(" Failed to read markdown file {}: {}", markdown_path.display(), e);
@@ -443,7 +449,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 }
             };
             
-            let cleaned_content = match fs::read_to_string(&cleaned_path) {
+            let raw_text_cleaned = match fs::read_to_string(&cleaned_path) {
                 Ok(content) => content,
                 Err(e) => {
                     error!(" Failed to read cleaned file {}: {}", cleaned_path.display(), e);
@@ -451,7 +457,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 }
             };
             
-            let full_content = match fs::read_to_string(&full_path) {
+            let raw_html = match fs::read_to_string(&full_path) {
                 Ok(content) => content,
                 Err(e) => {
                     error!(" Failed to read full file {}: {}", full_path.display(), e);
@@ -459,7 +465,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 }
             };
             
-            let faq_content = if faq_path.exists() {
+            let faq_generated = if faq_path.exists() {
                 match fs::read_to_string(&faq_path) {
                     Ok(content) => Some(content),
                     Err(e) => {
@@ -474,10 +480,10 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
             scraped_content.push(ScrapedContent {
                 url: url.clone(),
                 filename: filename.clone(),
-                markdown_content,
-                cleaned_content,
-                full_content,
-                faq_content,
+                markdown,
+                raw_text_cleaned,
+                raw_html,
+                faq_generated,
             });
             
             // Track successful content collection for this URL
@@ -535,7 +541,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         None,
         None,
         &format!("{:?}", raw_urls),
-        &format!("{:?}", response),
+        "Scrape process completed",
         None,
         total_duration.as_millis() as u128,
         scrape_errors.is_empty(),
