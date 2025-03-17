@@ -28,7 +28,7 @@ use std::time::Instant;
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
 
-    let log_dir = Path::new("src/data/logs");
+    let log_dir = Path::new("server/data/logs");
     std::fs::create_dir_all(log_dir)?;
     log4rs::init_file("server/log4rs.yaml", Default::default())
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
@@ -120,10 +120,10 @@ async fn main() -> Result<()> {
         let (dir_name, faq_count, raw_urls) = get_user_input()?;
     
         // Create base directories.
-        let content_base_path = Path::new("./src/data/scraped_content").join(&dir_name);
-        let markdown_dir = content_base_path.join("markdown");
-        let cleaned_dir = content_base_path.join("cleaned");
-        let full_dir = content_base_path.join("full");
+        let content_base_path = Path::new("./server/data/scrape_content").join(&dir_name);
+        let markdown_dir = content_base_path.join("structured_markdown");
+        let cleaned_dir = content_base_path.join("raw_text_cleaned");
+        let full_dir = content_base_path.join("raw_html");
         
         // Create required directories.
         let required_dirs = vec![
@@ -174,9 +174,9 @@ async fn main() -> Result<()> {
     
         for (index, url) in urls_to_scrape.iter().enumerate() {
             let filename = file_utils::url_to_filename(url);
-            let full_path = full_dir.join(format!("{}_full.md", filename));
-            let cleaned_path = cleaned_dir.join(format!("{}_cleaned.md", filename));
-            let markdown_path = markdown_dir.join(format!("{}.md", filename));
+            let full_path = full_dir.join(format!("{}_raw_html.md", filename));
+            let cleaned_path = cleaned_dir.join(format!("{}_raw_text_cleaned.md", filename));
+            let markdown_path = markdown_dir.join(format!("{}_structured_markdown.md", filename));
     
             if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
                 info!("Scraping URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);

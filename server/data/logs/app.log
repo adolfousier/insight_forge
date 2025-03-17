@@ -1,0 +1,498 @@
+2025-03-16T23:33:55.834811+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-16T23:33:55.834870+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: _URL=https://smart-data-scraper.meetneura.ai
+2025-03-16T23:33:55.834887+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: https://api.meetneura.ai
+2025-03-16T23:33:55.835019+00:00 - INFO - actix_server::builder - starting 12 workers
+2025-03-16T23:33:55.835052+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-16T23:33:55.835073+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 12, listening on: 0.0.0.0:11111
+2025-03-16T23:33:55.835286+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.835680+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.835904+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.836139+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.836361+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.836580+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.836806+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.837028+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.837233+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.837457+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.837674+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:33:55.837880+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:34:06.750019+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-16T23:34:06.750235+00:00 - DEBUG - actix_server::accept - paused accepting connections on 0.0.0.0:11111
+2025-03-16T23:34:06.750268+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-16T23:34:06.750297+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750346+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750383+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750423+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750501+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750552+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750584+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750615+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750653+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750691+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750738+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:34:06.750782+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:15.606026+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-16T23:38:15.606329+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: _URL=https://smart-data-scraper.meetneura.ai
+2025-03-16T23:38:15.606348+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: https://api.meetneura.ai
+2025-03-16T23:38:15.606486+00:00 - INFO - actix_server::builder - starting 12 workers
+2025-03-16T23:38:15.606522+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-16T23:38:15.606548+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 12, listening on: 0.0.0.0:11111
+2025-03-16T23:38:15.606750+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.607172+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.607392+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.607612+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.607829+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.608032+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.608243+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.608432+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.608639+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.608846+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.609053+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:15.609252+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:16.849442+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-16T23:38:16.849667+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.849723+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.849823+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.849863+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.849927+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.850083+00:00 - DEBUG - actix_server::accept - paused accepting connections on 0.0.0.0:11111
+2025-03-16T23:38:16.850117+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-16T23:38:16.850184+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.850260+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.850308+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.850349+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.850408+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.850494+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:16.850528+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:38:55.161847+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-16T23:38:55.161874+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: _URL=https://smart-data-scraper.meetneura.ai
+2025-03-16T23:38:55.161885+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: https://api.meetneura.ai
+2025-03-16T23:38:55.161993+00:00 - INFO - actix_server::builder - starting 12 workers
+2025-03-16T23:38:55.162019+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-16T23:38:55.162036+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 12, listening on: 0.0.0.0:11111
+2025-03-16T23:38:55.162272+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.162665+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.162896+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.163078+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.163335+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.163561+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.163822+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.164009+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.164222+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.164430+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.164671+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:38:55.164841+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:39:54.744816+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-16T23:39:54.744960+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745030+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745083+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745154+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745191+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745243+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745284+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745396+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-16T23:39:54.745423+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745473+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745534+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745577+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:39:54.745613+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:45:10.681571+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-16T23:45:10.681828+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: _URL=https://smart-data-scraper.meetneura.ai
+2025-03-16T23:45:10.681889+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: https://api.meetneura.ai
+2025-03-16T23:45:10.682078+00:00 - INFO - actix_server::builder - starting 12 workers
+2025-03-16T23:45:10.682117+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-16T23:45:10.682152+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 12, listening on: 0.0.0.0:11111
+2025-03-16T23:45:10.682425+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.682810+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.683036+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.683266+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.683480+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.683698+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.683953+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.684159+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.684365+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.684576+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.684808+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:10.685020+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:45:53.001780+00:00 - INFO - neura_insight_forge::api::scrape::urls::route -  Processing request with ID: neura-insight-forge-b47d3b55-c51e-65cd-4a59-6334f1730fa1
+2025-03-16T23:45:54.089700+00:00 - INFO - neura_insight_forge::handlers::scraper -  Setting up headless Chrome browser
+2025-03-16T23:45:54.104846+00:00 - INFO - headless_chrome::browser::process - Launching Chrome binary at "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+2025-03-16T23:45:54.105796+00:00 - INFO - headless_chrome::browser::process - Started Chrome. PID: 39881
+2025-03-16T23:45:55.115545+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully launched Chrome browser
+2025-03-16T23:45:55.115586+00:00 - INFO - neura_insight_forge::handlers::scraper -  Creating new tab
+2025-03-16T23:45:55.942057+00:00 - INFO - neura_insight_forge::handlers::scraper -  Navigating to URL: https://advimago.be/en/advimago-training-en/ 
+2025-03-16T23:46:04.388256+00:00 - INFO - headless_chrome::browser::tab - Navigating a tab to https://advimago.be/en/advimago-training-en/ 
+2025-03-16T23:46:04.388612+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for page to load
+2025-03-16T23:46:08.082445+00:00 - INFO - neura_insight_forge::handlers::scraper -  Scrolling to bottom of page
+2025-03-16T23:46:08.097491+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for dynamic content to load
+2025-03-16T23:46:09.599098+00:00 - INFO - neura_insight_forge::handlers::scraper -  Capturing page source
+2025-03-16T23:46:09.667902+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully captured page source
+2025-03-16T23:46:09.667948+00:00 - INFO - headless_chrome::browser - Dropping browser
+2025-03-16T23:46:09.732724+00:00 - INFO - headless_chrome::browser::process - Killing Chrome. PID: 39881
+2025-03-16T23:46:09.732931+00:00 - INFO - headless_chrome::browser::transport - Transport incoming message loop loop received shutdown message
+2025-03-16T23:46:09.733104+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - Sending shutdown message to message handling loop
+2025-03-16T23:46:09.733216+00:00 - INFO - headless_chrome::browser::transport - Shutting down message handling loop
+2025-03-16T23:46:09.733464+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-16T23:46:09.733564+00:00 - INFO - headless_chrome::browser - Finished browser's event handling loop
+2025-03-16T23:46:09.733851+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-16T23:46:09.734705+00:00 - INFO - headless_chrome::browser::transport - cleared listeners, I think
+2025-03-16T23:46:09.866421+00:00 - INFO - headless_chrome::browser::transport - dropping transport
+2025-03-16T23:46:09.866449+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - dropping websocket connection
+2025-03-16T23:49:25.452500+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-16T23:49:25.453732+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-16T23:49:25.453909+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.454250+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.454353+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.454461+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.454605+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.454895+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.455030+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.455155+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.455257+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.455686+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.455786+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:49:25.464758+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-16T23:50:18.368628+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-16T23:50:18.369055+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: _URL=https://smart-data-scraper.meetneura.ai
+2025-03-16T23:50:18.369123+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: https://api.meetneura.ai
+2025-03-16T23:50:18.369451+00:00 - INFO - actix_server::builder - starting 12 workers
+2025-03-16T23:50:18.369591+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-16T23:50:18.369707+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 12, listening on: 0.0.0.0:11111
+2025-03-16T23:50:18.370253+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.370979+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.371420+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.371949+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.372532+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.373238+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.374524+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.386469+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.387892+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.388543+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.390480+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:18.417532+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-16T23:50:20.867075+00:00 - INFO - neura_insight_forge::api::scrape::urls::route -  Processing request with ID: neura-insight-forge-1755e063-ba46-12b6-b814-d5cde443b669
+2025-03-16T23:50:22.327599+00:00 - INFO - neura_insight_forge::handlers::scraper -  Setting up headless Chrome browser
+2025-03-16T23:50:22.331756+00:00 - INFO - headless_chrome::browser::process - Launching Chrome binary at "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+2025-03-16T23:50:22.332474+00:00 - INFO - headless_chrome::browser::process - Started Chrome. PID: 46938
+2025-03-16T23:50:24.186690+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully launched Chrome browser
+2025-03-16T23:50:24.186776+00:00 - INFO - neura_insight_forge::handlers::scraper -  Creating new tab
+2025-03-16T23:50:24.877369+00:00 - INFO - neura_insight_forge::handlers::scraper -  Navigating to URL: https://advimago.be/en/advimago-training-en/ 
+2025-03-16T23:50:30.437843+00:00 - INFO - headless_chrome::browser::tab - Navigating a tab to https://advimago.be/en/advimago-training-en/ 
+2025-03-16T23:50:30.438370+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for page to load
+2025-03-16T23:50:37.798085+00:00 - INFO - neura_insight_forge::handlers::scraper -  Scrolling to bottom of page
+2025-03-16T23:50:37.895875+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for dynamic content to load
+2025-03-16T23:50:39.398221+00:00 - INFO - neura_insight_forge::handlers::scraper -  Capturing page source
+2025-03-16T23:50:39.473995+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully captured page source
+2025-03-16T23:50:39.474182+00:00 - INFO - headless_chrome::browser - Dropping browser
+2025-03-16T23:50:39.579383+00:00 - INFO - headless_chrome::browser - Browser event loop received shutdown message
+2025-03-16T23:50:39.579955+00:00 - INFO - headless_chrome::browser - Finished browser's event handling loop
+2025-03-16T23:50:39.582284+00:00 - INFO - headless_chrome::browser::process - Killing Chrome. PID: 46938
+2025-03-16T23:50:39.582749+00:00 - WARN - headless_chrome::browser::transport - Couldn't send browser an event: "TargetInfoChanged(TargetInfoChangedEvent { params: TargetInfoChangedEventParams { target_info: TargetInfo { target_id: \"E09D02FD14E93F9EC9D04076DD06FC9D\", Type: \"page\", title: \"Advimago Training – Homepage – Advimago\", url: \"https://www.advimago.be/en/advimago-training-en/\", attached: false, opener_id: None, can_access_opener: false, opener_frame_id: None, browser_context_id: Some(\"09FEDC6A3D67298"
+SendError { .. }
+2025-03-16T23:50:39.582833+00:00 - INFO - headless_chrome::browser::transport - Shutting down message handling loop
+2025-03-16T23:50:39.582919+00:00 - INFO - headless_chrome::browser::transport - cleared listeners, I think
+2025-03-16T23:50:39.583177+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - Sending shutdown message to message handling loop
+2025-03-16T23:50:39.583692+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-16T23:50:39.584165+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-16T23:50:39.584247+00:00 - WARN - headless_chrome::browser::transport::web_socket_connection - Couldn't send message to transport loop telling it to shut down
+2025-03-16T23:50:39.884833+00:00 - INFO - headless_chrome::browser::transport - dropping transport
+2025-03-16T23:50:39.884879+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - dropping websocket connection
+2025-03-17T00:02:00.744440+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-17T00:02:00.745142+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-17T00:02:00.745268+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.745510+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.745645+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.745768+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.746089+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.746133+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.746196+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.746287+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.746548+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.746626+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.746685+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:00.746900+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:02:17.781237+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-17T00:02:17.781277+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: _URL=https://smart-data-scraper.meetneura.ai
+2025-03-17T00:02:17.781304+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: https://api.meetneura.ai
+2025-03-17T00:02:17.781495+00:00 - INFO - actix_server::builder - starting 12 workers
+2025-03-17T00:02:17.781601+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-17T00:02:17.781640+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 12, listening on: 0.0.0.0:11111
+2025-03-17T00:02:17.781905+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.782401+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.782711+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.782997+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.783334+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.783666+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.783986+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.784288+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.784658+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.785006+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.785351+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:17.785664+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:02:21.724773+00:00 - INFO - neura_insight_forge::api::scrape::urls::route -  Processing request with ID: neura-insight-forge-7b47c2bf-3836-bc17-d1ff-ad353dc343a5
+2025-03-17T00:02:23.082477+00:00 - INFO - neura_insight_forge::handlers::scraper -  Setting up headless Chrome browser
+2025-03-17T00:02:23.085845+00:00 - INFO - headless_chrome::browser::process - Launching Chrome binary at "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+2025-03-17T00:02:23.086503+00:00 - INFO - headless_chrome::browser::process - Started Chrome. PID: 63042
+2025-03-17T00:02:24.065208+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully launched Chrome browser
+2025-03-17T00:02:24.065262+00:00 - INFO - neura_insight_forge::handlers::scraper -  Creating new tab
+2025-03-17T00:02:24.966604+00:00 - INFO - neura_insight_forge::handlers::scraper -  Navigating to URL: https://advimago.be/en/advimago-training-en/ 
+2025-03-17T00:02:30.454528+00:00 - INFO - headless_chrome::browser::tab - Navigating a tab to https://advimago.be/en/advimago-training-en/ 
+2025-03-17T00:02:30.462810+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for page to load
+2025-03-17T00:02:33.838503+00:00 - INFO - neura_insight_forge::handlers::scraper -  Scrolling to bottom of page
+2025-03-17T00:02:33.844725+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for dynamic content to load
+2025-03-17T00:02:35.346666+00:00 - INFO - neura_insight_forge::handlers::scraper -  Capturing page source
+2025-03-17T00:02:35.388296+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully captured page source
+2025-03-17T00:02:35.388336+00:00 - INFO - headless_chrome::browser - Dropping browser
+2025-03-17T00:02:35.498865+00:00 - INFO - headless_chrome::browser::process - Killing Chrome. PID: 63042
+2025-03-17T00:02:35.501492+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - Sending shutdown message to message handling loop
+2025-03-17T00:02:35.502079+00:00 - INFO - headless_chrome::browser::transport - Transport incoming message loop loop received shutdown message
+2025-03-17T00:02:35.502170+00:00 - INFO - headless_chrome::browser::transport - Shutting down message handling loop
+2025-03-17T00:02:35.502557+00:00 - INFO - headless_chrome::browser::transport - cleared listeners, I think
+2025-03-17T00:02:35.505192+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-17T00:02:35.505530+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-17T00:02:35.506127+00:00 - INFO - headless_chrome::browser - Finished browser's event handling loop
+2025-03-17T00:02:35.673485+00:00 - INFO - headless_chrome::browser::transport - dropping transport
+2025-03-17T00:02:35.673509+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - dropping websocket connection
+2025-03-17T00:03:55.082733+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-17T00:03:55.083709+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-17T00:03:55.083792+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.083827+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.083867+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.083929+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.083971+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.084017+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.084084+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.084154+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.084173+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.084210+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.084237+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:03:55.084273+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:04:10.428351+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-17T00:04:10.439497+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: _URL=https://smart-data-scraper.meetneura.ai
+2025-03-17T00:04:10.449455+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: https://api.meetneura.ai
+2025-03-17T00:04:10.450284+00:00 - INFO - actix_server::builder - starting 12 workers
+2025-03-17T00:04:10.472037+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-17T00:04:10.472144+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 12, listening on: 0.0.0.0:11111
+2025-03-17T00:04:10.472513+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.494893+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.516292+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.516608+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.516948+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.517176+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.517425+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.517692+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.517939+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.518221+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.518426+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:10.518630+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:04:12.098230+00:00 - INFO - neura_insight_forge::api::scrape::urls::route -  Processing request with ID: neura-insight-forge-4dc5a76a-958f-c5a2-d463-91979376ca34
+2025-03-17T00:04:12.979843+00:00 - INFO - neura_insight_forge::handlers::scraper -  Setting up headless Chrome browser
+2025-03-17T00:04:12.981897+00:00 - INFO - headless_chrome::browser::process - Launching Chrome binary at "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+2025-03-17T00:04:12.982721+00:00 - INFO - headless_chrome::browser::process - Started Chrome. PID: 65308
+2025-03-17T00:04:13.846024+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully launched Chrome browser
+2025-03-17T00:04:13.846074+00:00 - INFO - neura_insight_forge::handlers::scraper -  Creating new tab
+2025-03-17T00:04:14.646794+00:00 - INFO - neura_insight_forge::handlers::scraper -  Navigating to URL: https://advimago.be/en/advimago-training-en/ 
+2025-03-17T00:04:17.594395+00:00 - INFO - headless_chrome::browser::tab - Navigating a tab to https://advimago.be/en/advimago-training-en/ 
+2025-03-17T00:04:17.594485+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for page to load
+2025-03-17T00:04:20.461243+00:00 - INFO - neura_insight_forge::handlers::scraper -  Scrolling to bottom of page
+2025-03-17T00:04:20.555890+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for dynamic content to load
+2025-03-17T00:04:22.057407+00:00 - INFO - neura_insight_forge::handlers::scraper -  Capturing page source
+2025-03-17T00:04:22.088633+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully captured page source
+2025-03-17T00:04:22.088709+00:00 - INFO - headless_chrome::browser - Dropping browser
+2025-03-17T00:04:22.194892+00:00 - INFO - headless_chrome::browser - Browser event loop received shutdown message
+2025-03-17T00:04:22.195183+00:00 - INFO - headless_chrome::browser - Finished browser's event handling loop
+2025-03-17T00:04:22.199600+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - Sending shutdown message to message handling loop
+2025-03-17T00:04:22.199667+00:00 - INFO - headless_chrome::browser::process - Killing Chrome. PID: 65308
+2025-03-17T00:04:22.200967+00:00 - INFO - headless_chrome::browser::transport - Transport incoming message loop loop received shutdown message
+2025-03-17T00:04:22.201852+00:00 - INFO - headless_chrome::browser::transport - Shutting down message handling loop
+2025-03-17T00:04:22.202171+00:00 - INFO - headless_chrome::browser::transport - cleared listeners, I think
+2025-03-17T00:04:22.204328+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-17T00:04:22.212932+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-17T00:04:22.314431+00:00 - INFO - headless_chrome::browser::transport - dropping transport
+2025-03-17T00:04:22.314460+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - dropping websocket connection
+2025-03-17T00:09:11.336774+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-17T00:09:11.337133+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337194+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337302+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-17T00:09:11.337337+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337374+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337465+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337508+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337538+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337573+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337609+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337633+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337663+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:11.337693+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:09:27.256219+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-17T00:09:27.256525+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: _URL=https://smart-data-scraper.meetneura.ai
+2025-03-17T00:09:27.256547+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: https://api.meetneura.ai
+2025-03-17T00:09:27.256688+00:00 - INFO - actix_server::builder - starting 12 workers
+2025-03-17T00:09:27.256721+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-17T00:09:27.256743+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 12, listening on: 0.0.0.0:11111
+2025-03-17T00:09:27.256963+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.257368+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.257581+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.257809+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.258043+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.258281+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.258509+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.258725+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.258938+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.259134+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.259358+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:27.259556+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:09:28.423854+00:00 - INFO - neura_insight_forge::api::scrape::urls::route -  Processing request with ID: neura-insight-forge-b5013121-1d16-79f2-6443-467930237483
+2025-03-17T00:09:29.737219+00:00 - INFO - neura_insight_forge::handlers::scraper -  Setting up headless Chrome browser
+2025-03-17T00:09:29.740884+00:00 - INFO - headless_chrome::browser::process - Launching Chrome binary at "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+2025-03-17T00:09:29.741515+00:00 - INFO - headless_chrome::browser::process - Started Chrome. PID: 71458
+2025-03-17T00:09:30.594889+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully launched Chrome browser
+2025-03-17T00:09:30.594946+00:00 - INFO - neura_insight_forge::handlers::scraper -  Creating new tab
+2025-03-17T00:09:31.413150+00:00 - INFO - neura_insight_forge::handlers::scraper -  Navigating to URL: https://advimago.be/en/advimago-training-en/ 
+2025-03-17T00:09:34.084565+00:00 - INFO - headless_chrome::browser::tab - Navigating a tab to https://advimago.be/en/advimago-training-en/ 
+2025-03-17T00:09:34.084618+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for page to load
+2025-03-17T00:09:37.239633+00:00 - INFO - neura_insight_forge::handlers::scraper -  Scrolling to bottom of page
+2025-03-17T00:09:37.587415+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for dynamic content to load
+2025-03-17T00:09:39.090097+00:00 - INFO - neura_insight_forge::handlers::scraper -  Capturing page source
+2025-03-17T00:09:39.117347+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully captured page source
+2025-03-17T00:09:39.117429+00:00 - INFO - headless_chrome::browser - Dropping browser
+2025-03-17T00:09:39.220140+00:00 - INFO - headless_chrome::browser - Browser event loop received shutdown message
+2025-03-17T00:09:39.220252+00:00 - INFO - headless_chrome::browser - Finished browser's event handling loop
+2025-03-17T00:09:39.221496+00:00 - WARN - headless_chrome::browser::transport - Couldn't send browser an event: "TargetInfoChanged(TargetInfoChangedEvent { params: TargetInfoChangedEventParams { target_info: TargetInfo { target_id: \"00D4DEA0612ADA038EAAF9FE479BC633\", Type: \"page\", title: \"Advimago Training – Homepage – Advimago\", url: \"https://www.advimago.be/en/advimago-training-en/\", attached: false, opener_id: None, can_access_opener: false, opener_frame_id: None, browser_context_id: Some(\"7771A80F578CF60"
+SendError { .. }
+2025-03-17T00:09:39.221567+00:00 - INFO - headless_chrome::browser::transport - Shutting down message handling loop
+2025-03-17T00:09:39.266389+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - Sending shutdown message to message handling loop
+2025-03-17T00:09:39.275311+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-17T00:09:39.278269+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-17T00:09:39.304300+00:00 - INFO - headless_chrome::browser::process - Killing Chrome. PID: 71458
+2025-03-17T00:09:39.331595+00:00 - INFO - headless_chrome::browser::transport - cleared listeners, I think
+2025-03-17T00:09:39.439254+00:00 - INFO - headless_chrome::browser::transport - dropping transport
+2025-03-17T00:09:39.439300+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - dropping websocket connection
+2025-03-17T00:13:13.016198+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-17T00:13:13.016356+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016412+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016437+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016554+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-17T00:13:13.016596+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016634+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016673+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016708+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016763+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016838+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016876+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016909+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:13.016958+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:13:28.403623+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-17T00:13:28.403859+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: _URL=https://smart-data-scraper.meetneura.ai
+2025-03-17T00:13:28.403880+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: https://api.meetneura.ai
+2025-03-17T00:13:28.404001+00:00 - INFO - actix_server::builder - starting 12 workers
+2025-03-17T00:13:28.404029+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-17T00:13:28.404047+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 12, listening on: 0.0.0.0:11111
+2025-03-17T00:13:28.404228+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.404560+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.404759+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.404930+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.405104+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.405272+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.405453+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.405626+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.405799+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.405999+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.406173+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:28.406327+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:13:31.177899+00:00 - INFO - neura_insight_forge::api::scrape::urls::route -  Processing request with ID: neura-insight-forge-778a4c8d-d4e9-124e-bc51-7d71746923c1
+2025-03-17T00:13:32.656700+00:00 - INFO - neura_insight_forge::handlers::scraper -  Setting up headless Chrome browser
+2025-03-17T00:13:32.658192+00:00 - INFO - headless_chrome::browser::process - Launching Chrome binary at "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+2025-03-17T00:13:32.658605+00:00 - INFO - headless_chrome::browser::process - Started Chrome. PID: 76358
+2025-03-17T00:13:33.511793+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully launched Chrome browser
+2025-03-17T00:13:33.511864+00:00 - INFO - neura_insight_forge::handlers::scraper -  Creating new tab
+2025-03-17T00:13:34.068172+00:00 - INFO - neura_insight_forge::handlers::scraper -  Navigating to URL: https://advimago.be/en/advimago-training-en/ 
+2025-03-17T00:13:42.886456+00:00 - INFO - headless_chrome::browser::tab - Navigating a tab to https://advimago.be/en/advimago-training-en/ 
+2025-03-17T00:13:42.886842+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for page to load
+2025-03-17T00:13:46.593476+00:00 - INFO - neura_insight_forge::handlers::scraper -  Scrolling to bottom of page
+2025-03-17T00:13:46.655768+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for dynamic content to load
+2025-03-17T00:13:48.156921+00:00 - INFO - neura_insight_forge::handlers::scraper -  Capturing page source
+2025-03-17T00:13:48.231298+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully captured page source
+2025-03-17T00:13:48.231366+00:00 - INFO - headless_chrome::browser - Dropping browser
+2025-03-17T00:13:48.336639+00:00 - INFO - headless_chrome::browser::process - Killing Chrome. PID: 76358
+2025-03-17T00:13:48.336834+00:00 - INFO - headless_chrome::browser::transport - Transport incoming message loop loop received shutdown message
+2025-03-17T00:13:48.336973+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - Sending shutdown message to message handling loop
+2025-03-17T00:13:48.348484+00:00 - INFO - headless_chrome::browser::transport - Shutting down message handling loop
+2025-03-17T00:13:48.350229+00:00 - INFO - headless_chrome::browser::transport - cleared listeners, I think
+2025-03-17T00:13:48.350513+00:00 - INFO - headless_chrome::browser - Finished browser's event handling loop
+2025-03-17T00:13:48.350705+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-17T00:13:48.351249+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-17T00:13:48.489624+00:00 - INFO - headless_chrome::browser::transport - dropping transport
+2025-03-17T00:13:48.489652+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - dropping websocket connection
+2025-03-17T00:28:06.314585+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-17T00:28:06.315503+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-17T00:28:06.315596+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.315670+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.315726+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.315784+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.315890+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.315963+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.316077+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.316144+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.316229+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.316300+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.316366+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:06.316414+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:21.119480+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-17T00:28:21.119512+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: _URL=https://smart-data-scraper.meetneura.ai
+2025-03-17T00:28:21.119526+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: https://api.meetneura.ai
+2025-03-17T00:28:21.119665+00:00 - INFO - actix_server::builder - starting 12 workers
+2025-03-17T00:28:21.119696+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-17T00:28:21.119727+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 12, listening on: 0.0.0.0:11111
+2025-03-17T00:28:21.119998+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.120417+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.120643+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.120864+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.121171+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.121368+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.121562+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.121779+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.121991+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.122203+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.122428+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:21.122662+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T00:28:23.612661+00:00 - INFO - neura_insight_forge::api::scrape::urls::route -  Processing request with ID: neura-insight-forge-a14837c6-fdda-839e-3c16-7c5c0388a058
+2025-03-17T00:28:24.850224+00:00 - INFO - neura_insight_forge::handlers::scraper -  Setting up headless Chrome browser
+2025-03-17T00:28:24.853445+00:00 - INFO - headless_chrome::browser::process - Launching Chrome binary at "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+2025-03-17T00:28:24.855187+00:00 - INFO - headless_chrome::browser::process - Started Chrome. PID: 92595
+2025-03-17T00:28:25.778054+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully launched Chrome browser
+2025-03-17T00:28:25.778135+00:00 - INFO - neura_insight_forge::handlers::scraper -  Creating new tab
+2025-03-17T00:28:26.507428+00:00 - INFO - neura_insight_forge::handlers::scraper -  Navigating to URL: https://advimago.be/en/advimago-training-en/ 
+2025-03-17T00:28:31.295686+00:00 - INFO - headless_chrome::browser::tab - Navigating a tab to https://advimago.be/en/advimago-training-en/ 
+2025-03-17T00:28:31.295741+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for page to load
+2025-03-17T00:28:34.733490+00:00 - INFO - neura_insight_forge::handlers::scraper -  Scrolling to bottom of page
+2025-03-17T00:28:34.739220+00:00 - INFO - neura_insight_forge::handlers::scraper -  Waiting for dynamic content to load
+2025-03-17T00:28:36.240253+00:00 - INFO - neura_insight_forge::handlers::scraper -  Capturing page source
+2025-03-17T00:28:36.523458+00:00 - INFO - neura_insight_forge::handlers::scraper -  Successfully captured page source
+2025-03-17T00:28:36.523562+00:00 - INFO - headless_chrome::browser - Dropping browser
+2025-03-17T00:28:36.630470+00:00 - INFO - headless_chrome::browser - Browser event loop received shutdown message
+2025-03-17T00:28:36.630578+00:00 - INFO - headless_chrome::browser - Finished browser's event handling loop
+2025-03-17T00:28:36.637369+00:00 - WARN - headless_chrome::browser::transport - Couldn't send browser an event: "TargetDestroyed(TargetDestroyedEvent { params: TargetDestroyedEventParams { target_id: \"1C6568C102CB43F4875EAAA0B2AA75E7\" } })"
+SendError { .. }
+2025-03-17T00:28:36.637627+00:00 - INFO - headless_chrome::browser::transport - Shutting down message handling loop
+2025-03-17T00:28:36.672996+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - Sending shutdown message to message handling loop
+2025-03-17T00:28:36.673653+00:00 - INFO - headless_chrome::browser::transport - cleared listeners, I think
+2025-03-17T00:28:36.674010+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-17T00:28:36.675193+00:00 - INFO - headless_chrome::browser::tab - finished tab's event handling loop
+2025-03-17T00:28:36.683124+00:00 - INFO - headless_chrome::browser::process - Killing Chrome. PID: 92595
+2025-03-17T00:28:36.815045+00:00 - INFO - headless_chrome::browser::transport - dropping transport
+2025-03-17T00:28:36.815074+00:00 - INFO - headless_chrome::browser::transport::web_socket_connection - dropping websocket connection
+2025-03-17T00:28:53.493800+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-17T00:28:53.494044+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-17T00:28:53.494117+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494166+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494221+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494299+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494356+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494400+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494454+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494556+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494609+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494656+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494712+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T00:28:53.494758+00:00 - INFO - actix_server::worker - shutting down idle worker

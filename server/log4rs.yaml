@@ -21,7 +21,7 @@ appenders:
         base: 1
         count: 5
 root:
-  level: debug
+  level: info
   appenders:
     - console
     - file
