@@ -184,8 +184,11 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     // Process URLs, extracting from a sitemap if necessary.
     let mut urls_to_scrape = Vec::new();
     for url in &raw_urls {
-        if url.trim().starts_with("sitemap:") {
-            let sitemap_url = url.trim()[8..].to_string(); // Remove the "sitemap:" prefix
+        let trimmed_url = url.trim();
+        
+        // Check if it's explicitly marked as a sitemap with the prefix
+        if trimmed_url.starts_with("sitemap:") {
+            let sitemap_url = trimmed_url[8..].to_string(); // Remove the "sitemap:" prefix
             match scraper::extract_urls_from_sitemap(&sitemap_url).await {
                 Ok(sitemap_urls) => {
                     urls_to_scrape.extend(sitemap_urls);
@@ -197,8 +200,22 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                     ));
                 }
             }
+        } 
+        // Check if the URL ends with sitemap.xml
+        else if trimmed_url.ends_with("sitemap.xml") || trimmed_url.contains("sitemap") {
+            match scraper::extract_urls_from_sitemap(trimmed_url).await {
+                Ok(sitemap_urls) => {
+                    urls_to_scrape.extend(sitemap_urls);
+                }
+                Err(e) => {
+                    return HttpResponse::BadRequest().json(format!(
+                        "Error extracting URLs from potential sitemap {}: {}",
+                        trimmed_url, e
+                    ));
+                }
+            }
         } else {
-            urls_to_scrape.push(url.to_string());
+            urls_to_scrape.push(trimmed_url.to_string());
         }
     }
     
