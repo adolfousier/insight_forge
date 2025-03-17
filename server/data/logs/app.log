@@ -496,3 +496,19 @@ SendError { .. }
 2025-03-17T00:28:53.494656+00:00 - INFO - actix_server::worker - shutting down idle worker
 2025-03-17T00:28:53.494712+00:00 - INFO - actix_server::worker - shutting down idle worker
 2025-03-17T00:28:53.494758+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T13:12:44.128810134+00:00 - INFO - neura_insight_forge - Starting API server at http://0.0.0.0:11111
+2025-03-17T13:12:44.128846866+00:00 - INFO - neura_insight_forge - Primary allowed CORS origin: https://smart-data-scraper.meetneura.ai
+2025-03-17T13:12:44.128862883+00:00 - INFO - neura_insight_forge - Secondary allowed CORS origin: http://bo.meetneura.ai/api/chat/completions
+2025-03-17T13:12:44.129148450+00:00 - INFO - actix_server::builder - starting 4 workers
+2025-03-17T13:12:44.129180550+00:00 - INFO - actix_server::server - Tokio runtime found; starting in existing Tokio runtime
+2025-03-17T13:12:44.129212988+00:00 - INFO - actix_server::server - starting service: "actix-web-service-0.0.0.0:11111", workers: 4, listening on: 0.0.0.0:11111
+2025-03-17T13:12:44.129460465+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T13:12:44.129911205+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T13:12:44.130235637+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T13:12:44.130661971+00:00 - INFO - neura_insight_forge - CORS configuration initialized
+2025-03-17T13:12:45.970972764+00:00 - INFO - actix_server::server - SIGINT received; starting forced shutdown
+2025-03-17T13:12:45.971178696+00:00 - INFO - actix_server::accept - accept thread stopped
+2025-03-17T13:12:45.971263608+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T13:12:45.971348754+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T13:12:45.971524035+00:00 - INFO - actix_server::worker - shutting down idle worker
+2025-03-17T13:12:45.971603163+00:00 - INFO - actix_server::worker - shutting down idle worker
