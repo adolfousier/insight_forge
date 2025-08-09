@@ -1,10 +1,30 @@
 use url::Url;
 use log::error;
+use urlencoding;
 
 pub fn url_to_filename(url: &str) -> String {
-    // Clean up any double slashes in the URL path
+    // Handle local file URLs
+    if url.starts_with("file://") {
+        let file_path = url.strip_prefix("file://").unwrap();
+        let decoded_path = urlencoding::decode(file_path).unwrap_or_else(|_| file_path.into());
+        
+        // Extract just the filename from the path
+        if let Some(filename) = std::path::Path::new(&*decoded_path).file_name() {
+            if let Some(filename_str) = filename.to_str() {
+                // Remove file extension for cleaner names
+                return filename_str.trim_end_matches(".pdf")
+                    .trim_end_matches(".html")
+                    .trim_end_matches(".htm")
+                    .to_string();
+            }
+        }
+        
+        // Fallback if we can't extract filename
+        return "local_file".to_string();
+    }
+    
+    // Handle HTTP/HTTPS URLs
     let cleaned_url = url.replace("//", "/");
-    // Ensure we don't break the protocol part (http:// or https://)
     let cleaned_url = cleaned_url.replace(":/", "://");
     
     match Url::parse(&cleaned_url) {
@@ -24,7 +44,6 @@ pub fn url_to_filename(url: &str) -> String {
         },
         Err(e) => {
             error!("Failed to parse URL '{}': {}", url, e);
-            // Fallback: sanitize the URL directly
             url.replace('/', "_")
                 .replace(':', "_")
                 .replace('.', "_")

@@ -39,8 +39,8 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
         };
         let cleaned_content = clean_content(&extracted_text, &clean_config);
 
-        // INFO: For PDF, markdown will be the same as cleaned content
-        let markdown_content = cleaned_content.clone();
+        // INFO: For PDF, create proper markdown formatting
+        let markdown_content = format_pdf_as_markdown(&cleaned_content);
 
         Ok((extracted_text, cleaned_content, markdown_content))
     } else {
@@ -461,14 +461,92 @@ async fn fetch_html_content(url: &str) -> Result<String> {
     Ok(page_source)
 }
 
+// INFO: Format PDF text content as proper markdown
+fn format_pdf_as_markdown(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut result = Vec::new();
+    
+    for line in lines.iter() {
+        let trimmed = line.trim();
+        
+        if trimmed.is_empty() {
+            result.push("".to_string());
+            continue;
+        }
+        
+        // Main document title (all caps, long)
+        if trimmed.len() > 20 && trimmed.chars().all(|c| c.is_uppercase() || c.is_whitespace() || c.is_numeric() || "&:,.-".contains(c)) {
+            result.push(format!("\n# {}\n", trimmed));
+            continue;
+        }
+        
+        // Section headers (starts with number and colon)
+        if let Some(caps) = Regex::new(r"^(\d+[.:])\s+(.+)$").unwrap().captures(trimmed) {
+            result.push(format!("\n## {} {}\n", caps[1].trim(), caps[2].trim()));
+            continue;
+        }
+        
+        // Appendix headers
+        if trimmed.starts_with("APPENDIX") {
+            result.push(format!("\n## {}\n", trimmed));
+            continue;
+        }
+        
+        // Table headers
+        if trimmed.starts_with("Table ") {
+            result.push(format!("\n### {}\n", trimmed));
+            continue;
+        }
+        
+        // Regulation headers
+        if trimmed.starts_with("Regulation ") {
+            result.push(format!("\n### {}\n", trimmed));
+            continue;
+        }
+        
+        // Requirements (B1, B2, etc.)
+        if Regex::new(r"^Requirement B\d+:").unwrap().is_match(trimmed) {
+            result.push(format!("\n## {}\n", trimmed));
+            continue;
+        }
+        
+        // Convert bullet points
+        if trimmed.starts_with("•") {
+            result.push(format!("- {}", trimmed.trim_start_matches('•').trim()));
+            continue;
+        }
+        
+        // Regular paragraph
+        result.push(trimmed.to_string());
+    }
+    
+    // Join and clean up
+    let mut final_text = result.join("\n");
+    
+    // Clean up excessive newlines
+    final_text = Regex::new(r"\n{3,}").unwrap().replace_all(&final_text, "\n\n").to_string();
+    
+    final_text.trim().to_string()
+}
+
 // INFO: Handles PDF content extraction and cleaning
 async fn scrape_pdf(url: &str) -> Result<String> {
-    // INFO: Fetch and extract PDF content
-    let response = reqwest::get(url).await.context("Failed to fetch PDF")?;
-    let pdf_content = response
-        .bytes()
-        .await
-        .context("Failed to read PDF content")?;
+    let pdf_content = if url.starts_with("file://") {
+        // Handle local file URLs
+        let file_path = url.strip_prefix("file://").unwrap();
+        let decoded_path = urlencoding::decode(file_path)
+            .context("Failed to decode file path")?;
+        std::fs::read(&*decoded_path)
+            .context("Failed to read local PDF file")?
+    } else {
+        // Handle remote URLs
+        let response = reqwest::get(url).await.context("Failed to fetch PDF")?;
+        response
+            .bytes()
+            .await
+            .context("Failed to read PDF content")?
+            .to_vec()
+    };
 
     pdf::extract_text_from_pdf(&pdf_content)
 }
