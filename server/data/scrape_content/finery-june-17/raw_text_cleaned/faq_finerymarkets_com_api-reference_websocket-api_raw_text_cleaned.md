@@ -1,0 +1,12 @@
+API Reference     Websocket API   *+*]:mt-5 whitespace-pre-wrap"> To establish websocket connection use the endpoint wss://trade.finerymarkets.com/ws (or wss://test.finerymarkets.com/ws for test environment)         div]:mt-0 [&:is(h3)>div]:mt-0 [&:is(h4)>div]:mt-0 mx-0">WS allows binding to incremental data feed          div]:mt-0 [&:is(h3)>div]:mt-0 [&:is(h4)>div]:mt-0 mx-0">WS allows to execute any REST method with a  request  message          div]:mt-0 [&:is(h3)>div]:mt-0 [&:is(h4)>div]:mt-0 mx-0">Connection idle timeout is 80 sec.          div]:mt-0 [&:is(h3)>div]:mt-0 [&:is(h4)>div]:mt-0 mx-0">Maximum 100 connections per IP are allowed.            Connect Websocket   Generate API keys to authenticate websocket connections. To connect a websocket additional headers are required:   EFX-Key : your public key   EFX-Sign : content signature. Sign the payload string with your private key using HMAC SHA384.   EFX-Content : JSON string that contains nonce and timestamp.  Generate a signa
+const key = "RlZ4sKsHSr5zmYKIzbtf772J9y9gx8nekd8COrawI5V"
+const secret = "cZpZ1vwzOaXuiONfIQVg8h6za97FoHhrwwgoSCNwDAR"
+let content = JSON.stringify()
+let signature = CryptoJS.HmacSHA384(content, secret).toString(CryptoJS.enc.Base64)
+this.client = new WebSocketClient(this.host, null, null,)      If handshake error occurs when connecting a websocket, check what has been sent in response body. It could be authentication error. See the following pages to handle most common authentication errors:    Error 6        Error 7       Connection status   After connection you will receive either...     Copy     ['X', 0, 'Z', 0] - which means that WS backend's connection to Finery Markets is established      Or...     Copy     ['X', 0, 'Z',  ] - which means that WS backend's connection to Finery Markets is not established      While connected you may receive...     Copy     ['X', 0, 'Z', 0] - after WS backend connects to Finery Markets
+const payload = JSON.stringify(data)
+ws_client.send(payload)      Unsubscribe feed example:     Copy     data =
+ws_client.send(payload)             Requests   It is possible to send the same requests as with the REST API. Use  "event": "request" , add  "method"  and  "content"  filed as in the example below:     Copy      data   =
+const     payload     =     JSON  .stringify  (data)
+ws_client  .send  (payload)             Use empty JSON if the are no parameters in the request.
+Example:  content :         Previous  qs/delTakerFromStream        Next  Feed 'A' - Assets        Last updated  1 year ago

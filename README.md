@@ -175,6 +175,16 @@ The application is configured to restart automatically (`restart: always`) and i
 - Monitor and log access patterns
 - Implement rate limiting for production deployments
 
+## Changelogs
+
+### v0.3.1 (2025-08-09)
+
+feat: enhanced PDF processing with improved markdown formatting, better error handling for corrupt PDFs, and fixed filename generation for local files
+
+### v0.3.0 (2025-05-07)
+
+feat: improved overall scrapping and added support to local files
+
 ## Tech Stack and Dependencies
 
 1. **Rust**: The core programming language used for building the application.
