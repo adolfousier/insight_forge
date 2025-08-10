@@ -1,3 +1,0 @@
-API Reference      REST API      Trading      RFQ     getUserSettings (authorized)  Get info about sub-account RFQ settings for user   *+*]:mt-5 whitespace-pre-wrap">  POST /api/rfq/authorized/getUserSettings      Payload          200 OK          400 Bad request               Copy      Headers:
-Body:
-Copy                  Copy                  Previous  getSettings (authorized)        Next  setUserSettings (authorized)        Last updated  3 months ago

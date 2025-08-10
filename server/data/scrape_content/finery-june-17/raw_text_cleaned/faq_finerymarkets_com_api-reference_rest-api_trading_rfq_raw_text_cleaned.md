@@ -1,1 +1,0 @@
-API Reference      REST API      Trading     RFQ   *+*]:mt-5 whitespace-pre-wrap"> The list of methods to retrieve settings, list of available providers, and  request trade history please utilize the following methods is available in this page tree      Previous  qs/getAvailableQsProviders        Next  getSettings        Last updated  9 months ago

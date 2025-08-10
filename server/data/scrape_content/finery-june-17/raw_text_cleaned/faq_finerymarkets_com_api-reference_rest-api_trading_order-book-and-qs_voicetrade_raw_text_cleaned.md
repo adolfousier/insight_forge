@@ -1,1 +1,0 @@
-API Reference      REST API      Trading      Order Book & QS     voiceTrade  Creates voice (manual) trade. Available only for makers.   *+*]:mt-5 whitespace-pre-wrap">  POST api/voiceTrade      Payload          200 OK          400 Bad request               Copy                    Copy

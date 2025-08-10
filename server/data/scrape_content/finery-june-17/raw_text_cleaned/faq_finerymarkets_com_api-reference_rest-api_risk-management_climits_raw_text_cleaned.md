@@ -1,7 +1,0 @@
-API Reference      REST API      Risk Management     climits  Returns Counterparty limits snapshot   *+*]:mt-5 whitespace-pre-wrap">  POST api/climits      Payload          200 OK          400 Bad request               Copy                  Copy     [
-"mutualLimit":
-]             Copy               Response description       Field name  Type  Description    *+*]:border-t" role="rowgroup">          Array of CLimits      Array of counterparty limits         CLimit       Dict              counterpartyId      Efx::ClientId      Counteraparty Id         ownLimit      LimitData       Optional.  Own limit data, present only if the own gross limit exists.        mutualLimit      LimitData       Optional.  Mutual limit data, present only if the counterparty set the gross limit.         LimitData       Dict              grossLimit      Efx::Size      Gross limit value.        asset      string      Gross limit currency name.        limitUtilization      Efx::Size      Maintenance margin.
-In % multiplied by 1e4.        equity      Efx::Size      Equity.        markup      int32      Markup. Always 0 for taker.        tradingDisabled      bool      True if trading disabled by client.        maintenanceMargin      int32       Optional.  Maintenance margin.
-In % multiplied by 1e4.        restrictedTrading      int32       Optional.  Restricted trading level.
-In % multiplied by 1e4.        initialMargin      int32       Optional.  Initial margin.
-In % multiplied by 1e4.            Previous  Risk Management        Next  setCLimit        Last updated  1 month ago

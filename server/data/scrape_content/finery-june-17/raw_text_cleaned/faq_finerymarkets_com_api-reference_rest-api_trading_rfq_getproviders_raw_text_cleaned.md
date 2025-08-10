@@ -1,2 +1,0 @@
-API Reference      REST API      Trading      RFQ     getProviders   *+*]:mt-5 whitespace-pre-wrap">  POST /api/rfq/getProviders  - get info about available RFQ providers     Payload          200 OK          400 Bad request               Copy      Headers:
-Body:

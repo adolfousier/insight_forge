@@ -1,1 +1,0 @@
-API Reference      FIX API     QS for Takers      Market Data          Previous  Trading        Next  Market Data

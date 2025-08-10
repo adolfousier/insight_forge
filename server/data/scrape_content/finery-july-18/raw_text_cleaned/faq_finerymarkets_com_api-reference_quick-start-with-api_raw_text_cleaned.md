@@ -1,1 +1,0 @@
-Copy           API Reference     Quick Start with API    *+*]:mt-5 whitespace-pre-wrap">             See our examples for REST and Websocket APIs in  GitLab           For Market Makers        For Takers           Previous  Referral program        Next  For Market Makers        Last updated  1 year ago

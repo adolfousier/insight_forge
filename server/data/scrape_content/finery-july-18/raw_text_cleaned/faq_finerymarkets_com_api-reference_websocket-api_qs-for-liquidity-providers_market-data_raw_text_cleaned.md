@@ -1,1 +1,0 @@
-Copy           API Reference      Websocket API      QS for Liquidity Providers     Market Data    *+*]:mt-5 whitespace-pre-wrap">        Market Data Update   Updates indicative book or quotes.     Event Schema          Event Example               Copy         // book snapshot

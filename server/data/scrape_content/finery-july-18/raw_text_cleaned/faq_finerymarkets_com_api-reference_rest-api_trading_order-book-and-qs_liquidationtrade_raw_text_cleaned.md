@@ -1,1 +1,0 @@
-Copy           API Reference      REST API      Trading      Order Book & QS     liquidationTrade  Creates trade to liquidate counterparty positions. Available only for makers.    *+*]:mt-5 whitespace-pre-wrap">  POST api/liquidationTrade      Payload          200 OK          400 Bad request               Copy                    Copy

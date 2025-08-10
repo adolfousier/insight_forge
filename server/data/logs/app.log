@@ -7823,3 +7823,43 @@ Requirements under Part B of the Building Regulations and the guidance in this A
 2025-08-10T04:39:46.837996201+01:00 - INFO - neura_insight_forge::utils::vision_stats - ✅ Page 10 completed in 25.81s (4553 chars)
 2025-08-10T04:39:47.349242703+01:00 - INFO - neura_insight_forge::handlers::pdf_vision - Page 11: Generated image of 805909 bytes
 2025-08-10T04:39:47.349307461+01:00 - INFO - neura_insight_forge::handlers::vision_client - 🔄 Sending page 11 to vision API
+2025-08-10T04:41:29.077297761+01:00 - INFO - neura_insight_forge::handlers::vision_client - Stream response received for page 11
+2025-08-10T04:41:29.077527388+01:00 - ERROR - neura_insight_forge::handlers::vision_client - No content extracted from streaming response for page 11
+2025-08-10T04:41:29.077688634+01:00 - INFO - neura_insight_forge::utils::vision_stats - ✅ Page 11 completed in 101.73s (49 chars)
+2025-08-10T04:41:29.077762485+01:00 - ERROR - neura_insight_forge::handlers::scraper - Failed to process page 11: No content found in streaming response
+2025-08-10T04:41:29.596395157+01:00 - INFO - neura_insight_forge::handlers::pdf_vision - Page 12: Generated image of 811233 bytes
+2025-08-10T04:41:29.596498049+01:00 - INFO - neura_insight_forge::handlers::vision_client - 🔄 Sending page 12 to vision API
+2025-08-10T04:41:53.923371307+01:00 - INFO - neura_insight_forge::handlers::vision_client - Stream response received for page 12
+2025-08-10T04:41:54.003983108+01:00 - INFO - neura_insight_forge::utils::thinking_tag_remover - Found 1 thinking tag(s) to remove
+2025-08-10T04:41:54.004322955+01:00 - INFO - neura_insight_forge::utils::thinking_tag_remover - Content cleaned: 7950 -> 6193 characters (1757 removed)
+2025-08-10T04:41:54.004414563+01:00 - INFO - neura_insight_forge::handlers::vision_client - Page 12 streaming content after cleaning: # GENERAL INTRODUCTION: FIRE SAFETY
+
+throughout the building. However, where the sprinklers are being installed as a compensatory feature to address a specific risk or hazard it may be acceptable to p
+2025-08-10T04:41:54.004451901+01:00 - INFO - neura_insight_forge::handlers::vision_client - Successfully processed streaming page 12 (7950 characters, 6193 after cleaning)
+2025-08-10T04:41:54.005366477+01:00 - INFO - neura_insight_forge::utils::vision_stats - ✅ Page 12 completed in 24.41s (6193 chars)
+2025-08-10T04:41:54.511558827+01:00 - INFO - neura_insight_forge::handlers::pdf_vision - Page 13: Generated image of 463223 bytes
+2025-08-10T04:41:54.511640384+01:00 - INFO - neura_insight_forge::handlers::vision_client - 🔄 Sending page 13 to vision API
+2025-08-10T04:42:18.955079421+01:00 - INFO - neura_insight_forge::handlers::vision_client - Stream response received for page 13
+2025-08-10T04:42:19.011982623+01:00 - INFO - neura_insight_forge::utils::thinking_tag_remover - Found 1 thinking tag(s) to remove
+2025-08-10T04:42:19.012450780+01:00 - INFO - neura_insight_forge::utils::thinking_tag_remover - Content cleaned: 4894 -> 2385 characters (2509 removed)
+2025-08-10T04:42:19.012575703+01:00 - INFO - neura_insight_forge::handlers::vision_client - Page 13 streaming content after cleaning: # GENERAL INTRODUCTION: FIRE SAFETY
+
+buildings. Fire safety engineering may also be suitable for solving a problem with an aspect of the building design which otherwise follows the provisions in this 
+2025-08-10T04:42:19.012620949+01:00 - INFO - neura_insight_forge::handlers::vision_client - Successfully processed streaming page 13 (4894 characters, 2385 after cleaning)
+2025-08-10T04:42:19.013065660+01:00 - INFO - neura_insight_forge::utils::vision_stats - ✅ Page 13 completed in 24.50s (2385 chars)
+2025-08-10T04:42:19.517026225+01:00 - INFO - neura_insight_forge::handlers::pdf_vision - Page 14: Generated image of 202159 bytes
+2025-08-10T04:42:19.517096379+01:00 - INFO - neura_insight_forge::handlers::vision_client - 🔄 Sending page 14 to vision API
+2025-08-10T04:42:32.112998414+01:00 - INFO - neura_insight_forge::handlers::vision_client - Stream response received for page 14
+2025-08-10T04:42:32.151837227+01:00 - INFO - neura_insight_forge::utils::thinking_tag_remover - Found 1 thinking tag(s) to remove
+2025-08-10T04:42:32.152301742+01:00 - INFO - neura_insight_forge::utils::thinking_tag_remover - Content cleaned: 2704 -> 989 characters (1715 removed)
+2025-08-10T04:42:32.152441078+01:00 - INFO - neura_insight_forge::handlers::vision_client - Page 14 streaming content after cleaning: # B1 MEANS OF WARNING AND ESCAPE
+
+## The Requirement
+
+This Approved Document deals with the following Requirement from Part B of Schedule 1 to the Building Regulations 2010.
+
+| Requirement            
+2025-08-10T04:42:32.152496964+01:00 - INFO - neura_insight_forge::handlers::vision_client - Successfully processed streaming page 14 (2704 characters, 989 after cleaning)
+2025-08-10T04:42:32.152825657+01:00 - INFO - neura_insight_forge::utils::vision_stats - ✅ Page 14 completed in 12.64s (989 chars)
+2025-08-10T04:42:32.667470707+01:00 - INFO - neura_insight_forge::handlers::pdf_vision - Page 15: Generated image of 735159 bytes
+2025-08-10T04:42:32.667571542+01:00 - INFO - neura_insight_forge::handlers::vision_client - 🔄 Sending page 15 to vision API
