@@ -180,6 +180,31 @@ The updates to the neura Intelligent FAQ Generator enhance its efficiency, relia
 - Complex HTML structures or specific code formatting might require additional fine-tuning of the conversion process.
 - Always respect websites' terms of service and robots.txt files when scraping content.
 - Consider implementing delays between requests to avoid overwhelming target servers.
+
+## Changelog
+
+### v0.3.2 (August 10th, 2025)
+
+**Major PDF Processing Enhancement**
+- **Fixed Critical PDF Vision Processing Bug**: Resolved "unable to extract encryption status" error that was preventing PDF-to-image conversion for non-encrypted PDFs
+- **Implemented Robust PDF Processing Fallback System**: 
+  - Primary: `pdf2image` crate for fast PDF-to-image conversion
+  - Fallback: Command-line tools (`pdftoppm` from poppler-utils or ImageMagick `convert`) for when pdf2image fails
+- **Enhanced Error Handling**: Added comprehensive error messages and validation using `lopdf` for PDF structure verification
+- **High-Resolution Image Conversion**: Configured fallback tools to generate 200 DPI images for superior vision processing quality
+- **Automatic Tool Detection**: System automatically detects and uses available PDF processing tools
+- **Preserved Vision Processing Pipeline**: Maintains full image-to-text conversion for thousands of images per document
+- **Added Dependencies**: 
+  - `tempfile = "3.13.0"` for secure temporary file handling during fallback processing
+
+**Technical Improvements**:
+- Enhanced `PdfVisionProcessor::convert_pdf_with_fallback()` with command-line PDF conversion
+- Updated error propagation in `process_pdf_with_vision()` to properly handle both primary and fallback failures
+- Added `collect_generated_images()` helper for processing command-line generated image files
+- Maintained existing caching and storage mechanisms for processed images
+
+**Impact**: This update ensures reliable PDF processing for vision extraction, preventing failures on standard PDF documents and enabling processing of thousands of images per document for comprehensive content analysis.
+
 ```
 
 This updated documentation now covers all aspects of the neura Intelligent FAQ Generator, including the new HTML scraping and Markdown conversion features, while maintaining the information about token counting, rate limiting, and other important aspects of the system.
