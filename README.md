@@ -177,6 +177,27 @@ The application is configured to restart automatically (`restart: always`) and i
 
 ## Changelogs
 
+### **v0.3.3** (2025-01-15)
+
+**Vision Processing Enhancement with Model Fallback & Caching**
+- **Implemented Model Fallback System**: Added automatic fallback mechanism for vision processing - if primary model fails 3 times, system automatically switches to fallback model (`NEURA_ROUTER_API_MODEL_FALLBACK`)
+- **Vision Result Caching**: Implemented comprehensive caching system for vision processing results stored in `server/data/temp/vision_result/` with TTL support using existing `VISION_PDF_TO_IMG_TTL` setting
+- **Resume Processing Capability**: Application can now resume vision processing from where it left off after restart by utilizing cached results
+- **Enhanced Retry Logic**: Primary model attempts up to 3 retries with 1-second delays before falling back to secondary model
+- **Improved Error Handling**: Better error reporting showing both primary and fallback model failures with detailed logging
+- **Cache Management**: Automatic cleanup of expired vision cache files on startup with TTL-based expiration
+- **Modular Architecture**: Added new `utils/vision_cache.rs` module for clean separation of caching functionality
+
+**Technical Improvements**:
+- Enhanced `VisionClient` with document tracking and cache integration
+- Added `set_current_document()` method for proper cache key generation
+- Implemented `get_cached_vision_result()` and `store_vision_result()` functions
+- Added `cleanup_expired_vision_cache()` for automatic maintenance
+- Integrated cache checks before API calls and storage after successful processing
+- Maintained existing vision statistics and performance tracking
+
+**Impact**: This update significantly improves vision processing reliability and efficiency by providing model redundancy and intelligent caching, reducing processing time for repeated operations and ensuring continuity across application restarts.
+
 ### **v0.3.2** (2025-08-10)
 
 **Major PDF Processing Enhancement**

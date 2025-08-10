@@ -1,38 +1,107 @@
 // handlers/vision_client.rs
 
 use anyhow::{Context, Result};
-use log::{info, error};
+use log::{info, error, warn};
 use reqwest;
 use serde_json::{json, Value};
 use std::time::Instant;
 use crate::utils::environment_settings::EnvironmentSettings;
 use crate::utils::thinking_tag_remover::remove_thinking_tags;
 use crate::utils::vision_stats::VisionStats;
+use crate::utils::vision_cache::{get_cached_vision_result, store_vision_result, cleanup_expired_vision_cache};
 
 pub struct VisionClient {
     client: reqwest::Client,
     settings: EnvironmentSettings,
     pub stats: VisionStats,
+    current_document: Option<String>,
 }
 
 impl VisionClient {
     pub fn new(settings: EnvironmentSettings) -> Self {
         let client = reqwest::Client::new();
+        // Cleanup expired cache on startup
+        if let Err(e) = cleanup_expired_vision_cache(settings.vision_pdf_to_img_ttl) {
+            error!("Failed to cleanup expired vision cache: {}", e);
+        }
         Self { 
             client, 
             settings,
             stats: VisionStats::new(),
+            current_document: None,
         }
+    }
+    
+    pub fn set_current_document(&mut self, document_name: String) {
+        self.current_document = Some(document_name);
     }
     
     pub async fn send_image_to_vision_api(&mut self, image_base64: String, page_num: usize) -> Result<String> {
         let page_start = Instant::now();
         info!("🔄 Sending page {} to vision API", page_num);
         
+        // Check cache first if we have a current document
+        if let Some(ref document_name) = self.current_document {
+            if let Some(cached_result) = get_cached_vision_result(document_name, page_num, self.settings.vision_pdf_to_img_ttl) {
+                let page_duration = page_start.elapsed();
+                self.stats.record_page_result(page_num, page_duration, &cached_result);
+                return Ok(cached_result);
+            }
+        }
+        
+        // Try primary model with retries
+        let mut last_error = None;
+        for attempt in 1..=3 {
+            match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.neura_router_api_model, attempt).await {
+                Ok(result) => {
+                    // Store result in cache
+                    if let Some(ref document_name) = self.current_document {
+                        if let Err(e) = store_vision_result(document_name, page_num, &result) {
+                            error!("Failed to cache vision result: {}", e);
+                        }
+                    }
+                    let page_duration = page_start.elapsed();
+                    self.stats.record_page_result(page_num, page_duration, &result);
+                    return Ok(result);
+                }
+                Err(e) => {
+                    warn!("Primary model attempt {}/3 failed for page {}: {}", attempt, page_num, e);
+                    last_error = Some(e);
+                    if attempt < 3 {
+                        tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
+                    }
+                }
+            }
+        }
+        
+        // If primary model failed 3 times, try fallback model
+        info!("🔄 Primary model failed 3 times for page {}, trying fallback model: {}", page_num, self.settings.neura_router_api_model_fallback);
+        match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.neura_router_api_model_fallback, 1).await {
+            Ok(result) => {
+                // Store fallback result in cache
+                if let Some(ref document_name) = self.current_document {
+                    if let Err(e) = store_vision_result(document_name, page_num, &result) {
+                        error!("Failed to cache fallback vision result: {}", e);
+                    }
+                }
+                let page_duration = page_start.elapsed();
+                self.stats.record_page_result(page_num, page_duration, &result);
+                Ok(result)
+            }
+            Err(fallback_error) => {
+                let page_duration = page_start.elapsed();
+                let error_msg = format!("Both primary and fallback models failed. Primary: {:?}, Fallback: {}", last_error, fallback_error);
+                self.stats.record_page_result(page_num, page_duration, &error_msg);
+                Err(anyhow::anyhow!(error_msg))
+            }
+        }
+    }
+    
+    async fn try_vision_api_with_model(&self, image_base64: &str, page_num: usize, model: &str, attempt: u32) -> Result<String> {
         let prompt = self.settings.vision_prompt.clone();
         
         let mut payload = json!({
-            "model": self.settings.neura_router_api_model,
+            "model": model,
             "messages": [
                 {
                     "role": "user",
@@ -70,34 +139,20 @@ impl VisionClient {
         if !response.status().is_success() {
             let status = response.status();
             let error_text = response.text().await.unwrap_or_else(|_| "Unknown error".to_string());
-            error!("Vision API request failed with status {}: {}", status, error_text);
+            error!("Vision API request failed with status {} for model {} (attempt {}): {}", status, model, attempt, error_text);
             return Err(anyhow::anyhow!("Vision API request failed: {} - {}", status, error_text));
         }
         
         let response_text = response.text().await
             .context("Failed to read response from vision API")?;
         
-        info!("Stream response received for page {}", page_num);
+        info!("Response received for page {} using model {} (attempt {})", page_num, model, attempt);
         
-        let result = if self.settings.neura_router_stream_enabled {
+        if self.settings.neura_router_stream_enabled {
             self.process_streaming_response(response_text, page_num)
         } else {
             self.process_vision_response(response_text, page_num)
-        };
-        
-        let page_duration = page_start.elapsed();
-        
-        match &result {
-            Ok(content) => {
-                self.stats.record_page_result(page_num, page_duration, content);
-            }
-            Err(e) => {
-                let error_msg = format!("API Error: {}", e);
-                self.stats.record_page_result(page_num, page_duration, &error_msg);
-            }
         }
-        
-        result
     }
     
     fn process_vision_response(&self, response: String, page_num: usize) -> Result<String> {
@@ -172,13 +227,5 @@ impl VisionClient {
         }
         
         combined
-    }
-    
-    pub fn get_stats(&self) -> &VisionStats {
-        &self.stats
-    }
-    
-    pub fn get_stats_mut(&mut self) -> &mut VisionStats {
-        &mut self.stats
     }
 }

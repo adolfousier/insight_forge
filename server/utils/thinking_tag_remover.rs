@@ -1,7 +1,7 @@
 // utils/thinking_tag_remover.rs
 
 use regex::Regex;
-use log::{debug, info};
+use log::info;
 
 pub fn remove_thinking_tags(content: &str) -> String {
     let original_len = content.len();

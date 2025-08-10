@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-pub fn get_cached_page_image(doc_prefix: &str, page_num: usize, storage_path: &str, ttl_seconds: u64) -> Option<Vec<u8>> {
+pub fn get_cached_page_image(page_num: usize, storage_path: &str, ttl_seconds: u64) -> Option<Vec<u8>> {
     let current_time = match SystemTime::now().duration_since(UNIX_EPOCH) {
         Ok(duration) => duration.as_secs(),
         Err(_) => return None,

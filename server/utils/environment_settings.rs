@@ -20,6 +20,7 @@ pub struct EnvironmentSettings {
     pub vision_extraction_enabled: bool,
     pub neura_router_api_url: String,
     pub neura_router_api_model: String,
+    pub neura_router_api_model_fallback: String,
     pub vision_prompt: String,
     pub neura_router_stream_enabled: bool,
     pub vision_pdf_to_img_ttl: u64,
@@ -43,7 +44,8 @@ impl EnvironmentSettings {
         let langfuse_base_url = env::var("LANGFUSE_BASE_URL").expect("LANGFUSE_BASE_URL must be set in the environment");           
         let vision_extraction_enabled = env::var("VISION_EXTRACTION_ENABLED").unwrap_or_else(|_| "false".to_string()).to_lowercase() == "true";
         let neura_router_api_url = env::var("NEURA_ROUTER_API_URL").unwrap_or_else(|_| "https://api-bsr.truelens.tech/v1/router/parallel/chat/completions".to_string());
-        let neura_router_api_model = env::var("NEURA_ROUTER_API_MODEL").unwrap_or_else(|_| "openrouter/moonshotai/kimi-vl-a3b-thinking".to_string());
+        let neura_router_api_model = env::var("NEURA_ROUTER_API_MODEL").unwrap_or_else(|_| "openrouter/moonshotai/kimi-vl-a3b-thinking:free".to_string());
+        let neura_router_api_model_fallback = env::var("NEURA_ROUTER_API_MODEL_FALLBACK").unwrap_or_else(|_| "openrouter/moonshotai/kimi-vl-a3b-thinking".to_string());
         let vision_prompt = env::var("VISION_PROMPT").unwrap_or_else(|_| "Extract ALL content from this page in well-structured markdown format:- Include ALL text, tables, diagrams, and visual elements- Do not add any final remarks or 'here is the analysis' or any additional text that are not verbatim- Preserve document structure with proper headings, lists, and formatting- For tables, use proper markdown table syntax with aligned columns- For diagrams and figures, describe them in detail with their labels and annotations- Maintain ALL page numbers, references, and citations exactly as shown- Keep all regulatory codes, standards (BS EN, REI, FD, etc.) exactly as written- Preserve all measurements, dimensions, and technical specifications- Include any footnotes, notes, or annotations- DO NOT add any introductory text, explanations, or closing remarks- DO NOT include phrases like 'Let me know' or 'Hope this helps'- Output ONLY the extracted content in markdown format".to_string());
         let neura_router_stream_enabled = env::var("NEURA_ROUTER_STREAM_ENABLED").unwrap_or_else(|_| "true".to_string()).to_lowercase() == "true";
         let vision_pdf_to_img_ttl = env::var("VISION_PDF_TO_IMG_TTL").unwrap_or_else(|_| "3600".to_string()).parse().unwrap_or(3600);
@@ -66,6 +68,7 @@ impl EnvironmentSettings {
             vision_extraction_enabled,
             neura_router_api_url,
             neura_router_api_model,
+            neura_router_api_model_fallback,
             vision_prompt,
             neura_router_stream_enabled,
             vision_pdf_to_img_ttl,

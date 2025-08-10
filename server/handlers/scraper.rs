@@ -525,6 +525,7 @@ async fn process_pdf_with_vision(pdf_content: &[u8], document_name: &str, settin
     
     // Create vision client and start document tracking
     let mut vision_client = VisionClient::new(settings.clone());
+    vision_client.set_current_document(document_name.to_string());
     vision_client.stats.start_document(document_name.to_string(), images.len());
     
     let mut page_results = Vec::new();
