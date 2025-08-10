@@ -4,5 +4,8 @@ pub mod faq_writer;
 pub mod file_utils;
 // pub mod html_cleaner;
 pub mod pdf;
+pub mod pdf_vision;
+pub mod vision_client;
+//pub mod pdf_markdown_generator;
 pub mod scraper;
 pub mod user_input;
