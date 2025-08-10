@@ -5,3 +5,5 @@
 *.DS_Store
 *.env*
 Cargo.lock
+/server/data/temp
+/server/data/scrape_content
