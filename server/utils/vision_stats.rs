@@ -9,7 +9,6 @@ pub struct PageResult {
     pub duration: Duration,
     pub success: bool,
     pub failure_reason: Option<String>,
-    pub character_count: usize,
 }
 
 #[derive(Debug)]
@@ -53,7 +52,6 @@ impl VisionStats {
                 duration,
                 success,
                 failure_reason: failure_reason.clone(),
-                character_count: content.len(),
             };
 
             if success {

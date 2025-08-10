@@ -73,7 +73,7 @@ impl PdfVisionProcessor {
         
         for page_num in 1..=page_count {
             // Check if this page is already cached
-            if let Some(cached_image) = get_cached_page_image(&doc_prefix, page_num, &storage_path, settings.vision_pdf_to_img_ttl) {
+            if let Some(cached_image) = get_cached_page_image(page_num, &storage_path, settings.vision_pdf_to_img_ttl) {
                 info!("Using cached image for page {} ({} bytes)", page_num, cached_image.len());
                 images.push(cached_image);
                 continue;
