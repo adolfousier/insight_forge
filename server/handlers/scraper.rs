@@ -529,17 +529,18 @@ async fn process_pdf_with_vision(pdf_content: &[u8], document_name: &str, settin
     vision_client.stats.start_document(document_name.to_string(), images.len());
     
     let mut page_results = Vec::new();
-    
+    let total_pages = images.len();
+
     // Process each page
     for (i, image_data) in images.iter().enumerate() {
         let page_num = i + 1;
-        
+
         // Encode image to base64
         let image_base64 = PdfVisionProcessor::encode_image_to_base64(image_data);
         PdfVisionProcessor::log_pdf_page_info(page_num, image_data.len());
-        
-        // Send to vision API
-        match vision_client.send_image_to_vision_api(image_base64, page_num).await {
+
+        // Send to vision API with total page count for context
+        match vision_client.send_image_to_vision_api(image_base64, page_num, total_pages).await {
             Ok(result) => {
                 page_results.push(result);
             }

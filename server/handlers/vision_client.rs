@@ -36,10 +36,10 @@ impl VisionClient {
         self.current_document = Some(document_name);
     }
     
-    pub async fn send_image_to_vision_api(&mut self, image_base64: String, page_num: usize) -> Result<String> {
+    pub async fn send_image_to_vision_api(&mut self, image_base64: String, page_num: usize, total_pages: usize) -> Result<String> {
         let page_start = Instant::now();
-        info!("🔄 Sending page {} to vision API", page_num);
-        
+        info!("🔄 Sending page {}/{} to Neura Router API for vision", page_num, total_pages);
+
         // Check cache first if we have a current document
         if let Some(ref document_name) = self.current_document {
             if let Some(cached_result) = get_cached_vision_result(document_name, page_num, self.settings.vision_pdf_to_img_ttl) {
@@ -48,24 +48,30 @@ impl VisionClient {
                 return Ok(cached_result);
             }
         }
-        
+
+        // Get document name for page marker (trim trailing dots)
+        let document_name = self.current_document.as_deref().unwrap_or("Document").trim_end_matches('.');
+
         // Try primary model with retries
         let mut last_error = None;
         for attempt in 1..=3 {
             match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.neura_router_api_model, attempt).await {
                 Ok(result) => {
+                    // Append page marker to result
+                    let result_with_marker = format!("{}\n\n--PAGE {}/{} - {}--", result, page_num, total_pages, document_name.to_uppercase());
+
                     // Store result in cache
-                    if let Some(ref document_name) = self.current_document {
-                        if let Err(e) = store_vision_result(document_name, page_num, &result) {
+                    if let Some(ref doc_name) = self.current_document {
+                        if let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker) {
                             error!("Failed to cache vision result: {}", e);
                         }
                     }
                     let page_duration = page_start.elapsed();
-                    self.stats.record_page_result(page_num, page_duration, &result);
-                    return Ok(result);
+                    self.stats.record_page_result(page_num, page_duration, &result_with_marker);
+                    return Ok(result_with_marker);
                 }
                 Err(e) => {
-                    warn!("Primary model attempt {}/3 failed for page {}: {}", attempt, page_num, e);
+                    warn!("Primary Neura router model attempt {}/3 failed for page {}: {}", attempt, page_num, e);
                     last_error = Some(e);
                     if attempt < 3 {
                         tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
@@ -75,18 +81,21 @@ impl VisionClient {
         }
         
         // If primary model failed 3 times, try fallback model
-        info!("🔄 Primary model failed 3 times for page {}, trying fallback model: {}", page_num, self.settings.neura_router_api_model_fallback);
+        info!("🔄 Primary Neura router model failed 3 times for page {}/{}, trying fallback model: {}", page_num, total_pages, self.settings.neura_router_api_model_fallback);
         match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.neura_router_api_model_fallback, 1).await {
             Ok(result) => {
+                // Append page marker to result
+                let result_with_marker = format!("{}\n\n--PAGE {}/{} - {}--", result, page_num, total_pages, document_name.to_uppercase());
+
                 // Store fallback result in cache
-                if let Some(ref document_name) = self.current_document {
-                    if let Err(e) = store_vision_result(document_name, page_num, &result) {
+                if let Some(ref doc_name) = self.current_document {
+                    if let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker) {
                         error!("Failed to cache fallback vision result: {}", e);
                     }
                 }
                 let page_duration = page_start.elapsed();
-                self.stats.record_page_result(page_num, page_duration, &result);
-                Ok(result)
+                self.stats.record_page_result(page_num, page_duration, &result_with_marker);
+                Ok(result_with_marker)
             }
             Err(fallback_error) => {
                 let page_duration = page_start.elapsed();

@@ -34,7 +34,7 @@ impl VisionStats {
     }
 
     pub fn start_document(&mut self, document_name: String, total_pages: usize) {
-        info!("📄 Starting vision processing for document: {} ({} pages)", document_name, total_pages);
+        info!("📄 Starting Neura router vision processing for document: {} ({} pages)", document_name, total_pages);
         self.documents.push(DocumentStats {
             document_name,
             start_time: Instant::now(),

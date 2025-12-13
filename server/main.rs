@@ -26,7 +26,7 @@ use std::time::Instant;
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    dotenv::dotenv().ok();
+    dotenvy::dotenv().ok();
 
     let log_dir = Path::new("server/data/logs");
     std::fs::create_dir_all(log_dir)?;
@@ -35,7 +35,7 @@ async fn main() -> Result<()> {
 
     // Initialize our centralized environment settings.
     let env_settings = EnvironmentSettings::new();
-    
+
     // CLI OR API HANDLING
     if env_settings.mode == "api" {
         // Start the Actix‑web API server.

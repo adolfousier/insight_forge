@@ -1,9 +1,7 @@
 Lets add postgres to our docker configuration Dockerfile compose.yml so we can store store our page to image conversion at src/data/temp with VISION_PDF_TO_IMG_TTL with value of"7200" meaning 2 hours, from our .env file updating first environment_settings.rs then integrating it with our pdf pages to img conversion so we can back check but also if failes go back to where it was. Slowly but shortly we integrate other ops, lets go step by step 
 
 
-now lets also integrate postgres 16.9  we already have 'DATABASE_URL="postgresql://insightforgedbmaster:insightforgeapixktos897897JJKHKJH09889024hkkjhkjh@localhost:11112/insight-forge"' setup db environment with user pas and port we will neeed to update our docker configuration 
-compose.yml  
-Dockerfile  then not only store but also other files we are storing locally would be stored in the postgres db
+now lets also integrate postgres 18.2-bookworm  we already have 'DATABASE_URL="postgresql://insightforgedbmaster:insightforgeapixktos897897JJKHKJH09889024hkkjhkjh@localhost:11112/insight-forge"' setup db in the .env environment with user pas and port, Add it also to @environment_settings.rs we will neeed to update our docker configuration @compose.yml  @Dockerfile  then all storing and caching will be done through our postgres meaning what we are storing and caching locally would be stored in the postgres db that is the only difference
 
 chromedriver --port=9515
 
