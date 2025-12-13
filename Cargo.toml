@@ -1,6 +1,6 @@
 [package]
 name = "insight_forge_server"
-version = "0.3.3"
+version = "0.3.4"
 edition = "2024"
 authors = ["adolfo@meetneura.ai"]
 description = "Neura Insight Forge is a server application built with Actix-web for various data processing tasks."
@@ -15,7 +15,7 @@ actix-web = "4.9.0"
 anyhow = "1.0.86"
 base64 = "0.22.1"
 chrono = { version = "0.4.38", features = ["serde"] }
-dotenv = "0.15"
+dotenvy = "0.15.7"
 futures = "0.3.30"
 headless_chrome = "1.0.17"
 html2md = "0.2.14"
