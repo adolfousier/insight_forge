@@ -24,6 +24,7 @@ pub struct EnvironmentSettings {
     pub vision_prompt: String,
     pub neura_router_stream_enabled: bool,
     pub vision_pdf_to_img_ttl: u64,
+    pub database_url: String,
 }
 
 impl EnvironmentSettings {
@@ -49,6 +50,7 @@ impl EnvironmentSettings {
         let vision_prompt = env::var("VISION_PROMPT").unwrap_or_else(|_| "Extract ALL content from this page in well-structured markdown format:- Include ALL text, tables, diagrams, and visual elements- Do not add any final remarks or 'here is the analysis' or any additional text that are not verbatim- Preserve document structure with proper headings, lists, and formatting- For tables, use proper markdown table syntax with aligned columns- For diagrams and figures, describe them in detail with their labels and annotations- Maintain ALL page numbers, references, and citations exactly as shown- Keep all regulatory codes, standards (BS EN, REI, FD, etc.) exactly as written- Preserve all measurements, dimensions, and technical specifications- Include any footnotes, notes, or annotations- DO NOT add any introductory text, explanations, or closing remarks- DO NOT include phrases like 'Let me know' or 'Hope this helps'- Output ONLY the extracted content in markdown format".to_string());
         let neura_router_stream_enabled = env::var("NEURA_ROUTER_STREAM_ENABLED").unwrap_or_else(|_| "true".to_string()).to_lowercase() == "true";
         let vision_pdf_to_img_ttl = env::var("VISION_PDF_TO_IMG_TTL").unwrap_or_else(|_| "3600".to_string()).parse().unwrap_or(3600);
+        let database_url = env::var("DATABASE_URL").expect("DATABASE_URL must be set in the environment");
         
         Self {
             mode,
@@ -72,6 +74,7 @@ impl EnvironmentSettings {
             vision_prompt,
             neura_router_stream_enabled,
             vision_pdf_to_img_ttl,
+            database_url,
         }
     }
 }

@@ -14,6 +14,8 @@ RUN apt-get update && apt-get install -y \
     libgconf-2-4 \
     libssl-dev \
     chromium-driver \
+    libpq-dev \
+    postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory

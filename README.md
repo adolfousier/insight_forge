@@ -177,6 +177,10 @@ The application is configured to restart automatically (`restart: always`) and i
 
 ## Changelogs
 
+### v0.3.4 (2025-12-13)
+**Vision Processing Enhancement with Additional Metadata**
+- **Improved Vision Prompt and Added Page Count and Document Name**: Now each vision result has appened to the end page count, total and document name.
+
 ### **v0.3.3** (2025-01-15)
 
 **Vision Processing Enhancement with Model Fallback & Caching**
