@@ -23,7 +23,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: adolfousier/insight-forge-server:v0.3.4
+    image: adolfousier/insight-forge-server:v0.3.41
     container_name: ${CONTAINER_NAME}
     environment:
       - GROQ_API_KEY=${GROQ_API_KEY}

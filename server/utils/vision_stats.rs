@@ -130,37 +130,50 @@ impl VisionStats {
 
     fn analyze_content(content: &str) -> (bool, Option<String>) {
         let content_lower = content.to_lowercase();
-        
+
+        // Check for our own error messages first
+        if content_lower.contains("all 6 attempts failed") {
+            return (false, Some("All API attempts exhausted".to_string()));
+        }
+
+        if content_lower.contains("both primary and fallback") {
+            return (false, Some("All API models failed".to_string()));
+        }
+
+        if content_lower.contains("openrouter") || content_lower.contains("groq failed") {
+            return (false, Some("API provider error".to_string()));
+        }
+
         // Check for failure indicators
         if content_lower.contains("i'm sorry") {
             return (false, Some("API apologetic response".to_string()));
         }
-        
+
         if content_lower.contains("cannot extract content") {
             return (false, Some("Content extraction failed".to_string()));
         }
-        
+
         if content_lower.contains("don't have access") {
             return (false, Some("Access denied response".to_string()));
         }
-        
+
         if content_lower.contains("my capabilities are limited") {
             return (false, Some("Capability limitation response".to_string()));
         }
-        
+
         if content_lower.contains("without the image") || content_lower.contains("image were visible") {
             return (false, Some("Image not received by API".to_string()));
         }
-        
+
         if content_lower.contains("image placeholder") {
             return (false, Some("Image placeholder response".to_string()));
         }
-        
+
         // Check for very short responses (likely errors)
         if content.trim().len() < 30 {
             return (false, Some("Response too short".to_string()));
         }
-        
+
         (true, None)
     }
 }

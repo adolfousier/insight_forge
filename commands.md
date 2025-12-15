@@ -18,3 +18,11 @@ add a timer to the vision processing per page and total, per document and ovewra
 
 
 its like # Page 1 content goes here # Page 2 etc etc etc, we must ensure it have line breaks before and after separation line for easy detection
+
+# COMMIT
+
+cool now git status, git diff, then take all the context here from this changes above and update, @README.md and AND ALSO AND SUPER IMPORTANT @CHANGELOG.md with the next version, concisely,
+with the the context implementation and fixed above, also change the versions to 0.3.41 dated to (2025-12-15), to main,
+new tag and push to main, new tag and new release with 'gh'. 
+
+Do not use regular quotations such as "this" or with backticks `like this` or `this´ if you ever use quotatons use the single 'like this'. 

@@ -175,63 +175,6 @@ The application is configured to restart automatically (`restart: always`) and i
 - Monitor and log access patterns
 - Implement rate limiting for production deployments
 
-## Changelogs
-
-### v0.3.4 (2025-12-13)
-**Vision Processing Enhancement with Additional Metadata**
-- **Improved Vision Prompt and Added Page Count and Document Name**: Now each vision result has appened to the end page count, total and document name.
-
-### **v0.3.3** (2025-01-15)
-
-**Vision Processing Enhancement with Model Fallback & Caching**
-- **Implemented Model Fallback System**: Added automatic fallback mechanism for vision processing - if primary model fails 3 times, system automatically switches to fallback model (`NEURA_ROUTER_API_MODEL_FALLBACK`)
-- **Vision Result Caching**: Implemented comprehensive caching system for vision processing results stored in `server/data/temp/vision_result/` with TTL support using existing `VISION_PDF_TO_IMG_TTL` setting
-- **Resume Processing Capability**: Application can now resume vision processing from where it left off after restart by utilizing cached results
-- **Enhanced Retry Logic**: Primary model attempts up to 3 retries with 1-second delays before falling back to secondary model
-- **Improved Error Handling**: Better error reporting showing both primary and fallback model failures with detailed logging
-- **Cache Management**: Automatic cleanup of expired vision cache files on startup with TTL-based expiration
-- **Modular Architecture**: Added new `utils/vision_cache.rs` module for clean separation of caching functionality
-
-**Technical Improvements**:
-- Enhanced `VisionClient` with document tracking and cache integration
-- Added `set_current_document()` method for proper cache key generation
-- Implemented `get_cached_vision_result()` and `store_vision_result()` functions
-- Added `cleanup_expired_vision_cache()` for automatic maintenance
-- Integrated cache checks before API calls and storage after successful processing
-- Maintained existing vision statistics and performance tracking
-
-**Impact**: This update significantly improves vision processing reliability and efficiency by providing model redundancy and intelligent caching, reducing processing time for repeated operations and ensuring continuity across application restarts.
-
-### **v0.3.2** (2025-08-10)
-
-**Major PDF Processing Enhancement**
-- **Fixed Critical PDF Vision Processing Bug**: Resolved "unable to extract encryption status" error that was preventing PDF-to-image conversion for non-encrypted PDFs
-- **Implemented Robust PDF Processing Fallback System**: 
-  - Primary: `pdf2image` crate for fast PDF-to-image conversion
-  - Fallback: Command-line tools (`pdftoppm` from poppler-utils or ImageMagick `convert`) for when pdf2image fails
-- **Enhanced Error Handling**: Added comprehensive error messages and validation using `lopdf` for PDF structure verification
-- **High-Resolution Image Conversion**: Configured fallback tools to generate 200 DPI images for superior vision processing quality
-- **Automatic Tool Detection**: System automatically detects and uses available PDF processing tools
-- **Preserved Vision Processing Pipeline**: Maintains full image-to-text conversion for thousands of images per document
-- **Added Dependencies**: 
-  - `tempfile = "3.13.0"` for secure temporary file handling during fallback processing
-
-**Technical Improvements**:
-- Enhanced `PdfVisionProcessor::convert_pdf_with_fallback()` with command-line PDF conversion
-- Updated error propagation in `process_pdf_with_vision()` to properly handle both primary and fallback failures
-- Added `collect_generated_images()` helper for processing command-line generated image files
-- Maintained existing caching and storage mechanisms for processed images
-
-**Impact**: This update ensures reliable PDF processing for vision extraction, preventing failures on standard PDF documents and enabling processing of thousands of images per document for comprehensive content analysis.
-
-### v0.3.1 (2025-08-09)
-
-feat: enhanced PDF processing with Computer Vision with improved markdown formatting, better error handling, and fixed filename generation for local files
-
-### v0.3.0 (2025-05-07)
-
-feat: improved overall scrapping and added support to local files
-
 ## Tech Stack and Dependencies
 
 1. **Rust**: The core programming language used for building the application.
@@ -264,7 +207,7 @@ feat: improved overall scrapping and added support to local files
 10. **log**: A logging facade for Rust.
     - Provides a flexible logging system for the application.
 
-11. **dotenv**: A Rust library for loading environment variables from a file.
+11. **dotenvy**: A Rust library for loading environment variables from a file with multiline support.
     - Manages configuration and sensitive data.
 
 12. **Docker**: Used for containerization and deployment.
