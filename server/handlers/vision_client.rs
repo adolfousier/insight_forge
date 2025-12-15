@@ -80,30 +80,42 @@ impl VisionClient {
             }
         }
         
-        // If primary model failed 3 times, try fallback model
+        // If primary model failed 3 times, try fallback model with 3 retries
         info!("🔄 Primary Neura router model failed 3 times for page {}/{}, trying fallback model: {}", page_num, total_pages, self.settings.neura_router_api_model_fallback);
-        match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.neura_router_api_model_fallback, 1).await {
-            Ok(result) => {
-                // Append page marker to result
-                let result_with_marker = format!("{}\n\n--PAGE {}/{} - {}--", result, page_num, total_pages, document_name.to_uppercase());
 
-                // Store fallback result in cache
-                if let Some(ref doc_name) = self.current_document {
-                    if let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker) {
-                        error!("Failed to cache fallback vision result: {}", e);
+        let mut fallback_last_error = None;
+        for fallback_attempt in 1..=3 {
+            match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.neura_router_api_model_fallback, fallback_attempt).await {
+                Ok(result) => {
+                    // Append page marker to result
+                    let result_with_marker = format!("{}\n\n--PAGE {}/{} - {}--", result, page_num, total_pages, document_name.to_uppercase());
+
+                    // Store fallback result in cache
+                    if let Some(ref doc_name) = self.current_document {
+                        if let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker) {
+                            error!("Failed to cache fallback vision result: {}", e);
+                        }
+                    }
+                    let page_duration = page_start.elapsed();
+                    self.stats.record_page_result(page_num, page_duration, &result_with_marker);
+                    return Ok(result_with_marker);
+                }
+                Err(e) => {
+                    warn!("Fallback model attempt {}/3 failed for page {}: {}", fallback_attempt, page_num, e);
+                    fallback_last_error = Some(e);
+                    if fallback_attempt < 3 {
+                        tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
                     }
                 }
-                let page_duration = page_start.elapsed();
-                self.stats.record_page_result(page_num, page_duration, &result_with_marker);
-                Ok(result_with_marker)
-            }
-            Err(fallback_error) => {
-                let page_duration = page_start.elapsed();
-                let error_msg = format!("Both primary and fallback models failed. Primary: {:?}, Fallback: {}", last_error, fallback_error);
-                self.stats.record_page_result(page_num, page_duration, &error_msg);
-                Err(anyhow::anyhow!(error_msg))
             }
         }
+
+        // All attempts failed
+        let page_duration = page_start.elapsed();
+        let error_msg = format!("All 6 attempts failed. Primary (3x): {:?}, Fallback (3x): {:?}", last_error, fallback_last_error);
+        error!("❌ Page {} failed after all retries: {}", page_num, error_msg);
+        self.stats.record_page_result(page_num, page_duration, &error_msg);
+        Err(anyhow::anyhow!(error_msg))
     }
     
     async fn try_vision_api_with_model(&self, image_base64: &str, page_num: usize, model: &str, attempt: u32) -> Result<String> {
@@ -211,7 +223,18 @@ impl VisionClient {
             error!("No content extracted from streaming response for page {}", page_num);
             return Err(anyhow::anyhow!("No content found in streaming response"));
         }
-        
+
+        // Check if content is actually an error message from the API
+        let content_lower = content.to_lowercase();
+        if (content_lower.contains("error") && content_lower.contains("failed"))
+            || content_lower.contains("openrouter")
+            || content_lower.contains("groq failed")
+            || content_lower.contains("failed to process request")
+        {
+            error!("API returned error in streaming response for page {}: {}", page_num, &content[..std::cmp::min(200, content.len())]);
+            return Err(anyhow::anyhow!("API error in response: {}", content));
+        }
+
         let cleaned_content = remove_thinking_tags(&content);
         let preview = cleaned_content.chars().take(200).collect::<String>();
         info!("Page {} streaming content after cleaning: {}", page_num, preview);
