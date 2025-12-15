@@ -4,11 +4,13 @@ use anyhow::{Context, Result};
 use log::{info, error, warn};
 use reqwest;
 use serde_json::{json, Value};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use crate::utils::environment_settings::EnvironmentSettings;
 use crate::utils::thinking_tag_remover::remove_thinking_tags;
 use crate::utils::vision_stats::VisionStats;
 use crate::utils::vision_cache::{get_cached_vision_result, store_vision_result, cleanup_expired_vision_cache};
+
+const REQUEST_TIMEOUT_SECS: u64 = 90;
 
 pub struct VisionClient {
     client: reqwest::Client,
@@ -19,7 +21,10 @@ pub struct VisionClient {
 
 impl VisionClient {
     pub fn new(settings: EnvironmentSettings) -> Self {
-        let client = reqwest::Client::new();
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
         // Cleanup expired cache on startup
         if let Err(e) = cleanup_expired_vision_cache(settings.vision_pdf_to_img_ttl) {
             error!("Failed to cleanup expired vision cache: {}", e);
@@ -38,7 +43,7 @@ impl VisionClient {
     
     pub async fn send_image_to_vision_api(&mut self, image_base64: String, page_num: usize, total_pages: usize) -> Result<String> {
         let page_start = Instant::now();
-        info!("🔄 Sending page {}/{} to Neura Router API for vision", page_num, total_pages);
+        info!("Sending page {}/{} to Neura Router API for vision", page_num, total_pages);
 
         // Check cache first if we have a current document
         if let Some(ref document_name) = self.current_document {
@@ -74,6 +79,7 @@ impl VisionClient {
                     warn!("Primary Neura router model attempt {}/3 failed for page {}: {}", attempt, page_num, e);
                     last_error = Some(e);
                     if attempt < 3 {
+                        info!("Page {} - Waiting 5s before primary model retry {}/3...", page_num, attempt + 1);
                         tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
                     }
                 }
@@ -81,7 +87,7 @@ impl VisionClient {
         }
         
         // If primary model failed 3 times, try fallback model with 3 retries
-        info!("🔄 Primary Neura router model failed 3 times for page {}/{}, trying fallback model: {}", page_num, total_pages, self.settings.neura_router_api_model_fallback);
+        info!("Primary Neura router model failed 3 times for page {}/{}, trying fallback model: {}", page_num, total_pages, self.settings.neura_router_api_model_fallback);
 
         let mut fallback_last_error = None;
         for fallback_attempt in 1..=3 {
@@ -104,6 +110,7 @@ impl VisionClient {
                     warn!("Fallback model attempt {}/3 failed for page {}: {}", fallback_attempt, page_num, e);
                     fallback_last_error = Some(e);
                     if fallback_attempt < 3 {
+                        info!("Page {} - Waiting 5s before fallback model retry {}/3...", page_num, fallback_attempt + 1);
                         tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
                     }
                 }
@@ -113,14 +120,20 @@ impl VisionClient {
         // All attempts failed
         let page_duration = page_start.elapsed();
         let error_msg = format!("All 6 attempts failed. Primary (3x): {:?}, Fallback (3x): {:?}", last_error, fallback_last_error);
-        error!("❌ Page {} failed after all retries: {}", page_num, error_msg);
+        error!("Page {} failed after all retries: {}", page_num, error_msg);
         self.stats.record_page_result(page_num, page_duration, &error_msg);
         Err(anyhow::anyhow!(error_msg))
     }
     
     async fn try_vision_api_with_model(&self, image_base64: &str, page_num: usize, model: &str, attempt: u32) -> Result<String> {
+        let request_start = Instant::now();
+        let image_size_kb = image_base64.len() / 1024;
+
+        info!("[REQUEST] Page {} - Sending to {} (attempt {}/3, image: {}KB, timeout: {}s)",
+              page_num, model, attempt, image_size_kb, REQUEST_TIMEOUT_SECS);
+
         let prompt = self.settings.vision_prompt.clone();
-        
+
         let mut payload = json!({
             "model": model,
             "messages": [
@@ -143,31 +156,50 @@ impl VisionClient {
             "max_tokens": 4000,
             "temperature": 0.1
         });
-        
+
         if self.settings.neura_router_stream_enabled {
             payload["stream"] = json!(true);
         }
-        
-        let response = self.client
+
+        let response = match self.client
             .post(&self.settings.neura_router_api_url)
             .header("Content-Type", "application/json")
             .header("Authorization", format!("Bearer {}", self.settings.api_key))
             .json(&payload)
             .send()
             .await
-            .context("Failed to send request to vision API")?;
-        
-        if !response.status().is_success() {
-            let status = response.status();
+        {
+            Ok(resp) => resp,
+            Err(e) => {
+                let elapsed = request_start.elapsed().as_secs_f64();
+                if e.is_timeout() {
+                    error!("[TIMEOUT] Page {} - Request timed out after {:.1}s (attempt {}/3, model: {})",
+                           page_num, elapsed, attempt, model);
+                    return Err(anyhow::anyhow!("Request timeout after {}s", REQUEST_TIMEOUT_SECS));
+                }
+                error!("[FAILED] Page {} - Request failed after {:.1}s (attempt {}/3, model: {}): {}",
+                       page_num, elapsed, attempt, model, e);
+                return Err(anyhow::anyhow!("Failed to send request: {}", e));
+            }
+        };
+
+        let status = response.status();
+        let elapsed_send = request_start.elapsed().as_secs_f64();
+        info!("[RESPONSE] Page {} - Status {} after {:.1}s (attempt {}/3)", page_num, status, elapsed_send, attempt);
+
+        if !status.is_success() {
             let error_text = response.text().await.unwrap_or_else(|_| "Unknown error".to_string());
-            error!("Vision API request failed with status {} for model {} (attempt {}): {}", status, model, attempt, error_text);
-            return Err(anyhow::anyhow!("Vision API request failed: {} - {}", status, error_text));
+            error!("[API_ERROR] Page {} - Status {} (attempt {}/3, model: {}): {}",
+                   page_num, status, attempt, model, &error_text[..std::cmp::min(200, error_text.len())]);
+            return Err(anyhow::anyhow!("Vision API failed: {} - {}", status, error_text));
         }
-        
+
         let response_text = response.text().await
-            .context("Failed to read response from vision API")?;
-        
-        info!("Response received for page {} using model {} (attempt {})", page_num, model, attempt);
+            .context("Failed to read response body")?;
+
+        let elapsed_total = request_start.elapsed().as_secs_f64();
+        info!("[SUCCESS] Page {} - Response received in {:.1}s (attempt {}/3, {} chars)",
+              page_num, elapsed_total, attempt, response_text.len());
         
         if self.settings.neura_router_stream_enabled {
             self.process_streaming_response(response_text, page_num)
