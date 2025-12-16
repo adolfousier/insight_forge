@@ -16,6 +16,26 @@ pub fn remove_thinking_tags(content: &str) -> String {
         cleaned = thinking_regex.replace_all(&cleaned, "").to_string();
     }
 
+    // Remove <think>...</think> tags (standard XML format)
+    let think_xml_regex = Regex::new(r"(?s)<think>.*?</think>").unwrap();
+    let think_matches: Vec<_> = think_xml_regex.find_iter(&cleaned).collect();
+
+    if !think_matches.is_empty() {
+        info!("Found {} <think> tag(s) to remove", think_matches.len());
+        cleaned = think_xml_regex.replace_all(&cleaned, "").to_string();
+    }
+
+    // Remove <answer> and </answer> tags but keep the content inside
+    let answer_open_regex = Regex::new(r"<answer>").unwrap();
+    let answer_close_regex = Regex::new(r"</answer>").unwrap();
+
+    let had_answer_tags = answer_open_regex.is_match(&cleaned) || answer_close_regex.is_match(&cleaned);
+    if had_answer_tags {
+        info!("Removing <answer> tags (keeping content)");
+        cleaned = answer_open_regex.replace_all(&cleaned, "").to_string();
+        cleaned = answer_close_regex.replace_all(&cleaned, "").to_string();
+    }
+
     // Remove markdown code fence markers at the beginning and end
     // Pattern: ```markdown at start, ``` at end
     let mut final_result = cleaned.trim().to_string();
@@ -91,6 +111,34 @@ mod tests {
     fn test_remove_unwanted_phrases() {
         let input = "# Page 1\n\nContent here\n\nLet me know if you need further refinements!";
         let expected = "# Page 1\n\nContent here\n\nLet me know if you need further refinements!";
+        assert_eq!(remove_thinking_tags(input), expected);
+    }
+
+    #[test]
+    fn test_remove_answer_tags() {
+        let input = "<answer># Page 1\n\nActual content here</answer>";
+        let expected = "# Page 1\n\nActual content here";
+        assert_eq!(remove_thinking_tags(input), expected);
+    }
+
+    #[test]
+    fn test_remove_think_xml_tags() {
+        let input = "<think>This is thinking content</think># Page 1\n\nActual content here";
+        let expected = "# Page 1\n\nActual content here";
+        assert_eq!(remove_thinking_tags(input), expected);
+    }
+
+    #[test]
+    fn test_remove_think_and_answer_tags() {
+        let input = "<think>Thinking here...</think><answer># Page 1\n\nActual content here</answer>";
+        let expected = "# Page 1\n\nActual content here";
+        assert_eq!(remove_thinking_tags(input), expected);
+    }
+
+    #[test]
+    fn test_remove_answer_tags_with_markdown_fences() {
+        let input = "```markdown\n<answer># Page 1\n\nActual content here</answer>\n```";
+        let expected = "# Page 1\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 }
