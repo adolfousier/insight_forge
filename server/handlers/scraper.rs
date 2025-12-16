@@ -545,9 +545,11 @@ async fn process_pdf_with_vision(pdf_content: &[u8], document_name: &str, settin
                 page_results.push(result);
             }
             Err(e) => {
-                error!("Failed to process page {}: {}", page_num, e);
-                // Continue with other pages instead of failing completely
-                page_results.push(format!("[Error processing page {}]", page_num));
+                error!("Failed to process page {}/{}: {}", page_num, total_pages, e);
+                // Stop processing and return error so user can debug and retry
+                vision_client.stats.finish_document();
+                vision_client.stats.print_final_summary();
+                return Err(anyhow::anyhow!("Vision processing failed on page {}/{}: {}. Fix the issue and retry.", page_num, total_pages, e));
             }
         }
         
