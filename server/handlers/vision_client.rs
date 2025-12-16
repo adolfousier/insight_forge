@@ -10,7 +10,7 @@ use crate::utils::thinking_tag_remover::remove_thinking_tags;
 use crate::utils::vision_stats::VisionStats;
 use crate::utils::vision_cache::{get_cached_vision_result, store_vision_result, cleanup_expired_vision_cache};
 
-const REQUEST_TIMEOUT_SECS: u64 = 90;
+const REQUEST_TIMEOUT_SECS: u64 = 300;
 
 pub struct VisionClient {
     client: reqwest::Client,
