@@ -256,12 +256,13 @@ impl VisionClient {
             return Err(anyhow::anyhow!("No content found in streaming response"));
         }
 
-        // Check if content is actually an error message from the API
-        let content_lower = content.to_lowercase();
-        if (content_lower.contains("error") && content_lower.contains("failed"))
-            || content_lower.contains("openrouter")
-            || content_lower.contains("groq failed")
-            || content_lower.contains("failed to process request")
+        // Check if content is actually an error message from the API (not document content)
+        // Only check the first 100 chars to avoid false positives from document text
+        let content_start = content.chars().take(100).collect::<String>().to_lowercase();
+        if content_start.starts_with("error:")
+            || content_start.contains("failed to process request")
+            || (content_start.contains("openrouter") && content_start.contains("failed"))
+            || (content_start.contains("groq") && content_start.contains("failed"))
         {
             error!("API returned error in streaming response for page {}: {}", page_num, &content[..std::cmp::min(200, content.len())]);
             return Err(anyhow::anyhow!("API error in response: {}", content));
