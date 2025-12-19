@@ -24,15 +24,15 @@ use log::{error, info, warn};
 // Type alias for the boxed future
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-// INFO: Main entry point for scraping URLs, returns all three versions of content
-pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
+// INFO: Main entry point for scraping URLs, returns all three versions of content plus page count
+pub async fn scrape_url(url: &str) -> Result<(String, String, String, usize)> {
     let settings = EnvironmentSettings::new();
     let parsed_url = Url::parse(url).context("Failed to parse URL")?;
     let path = parsed_url.path();
 
     if path.ends_with(".pdf") {
         let document_name = file_utils::url_to_filename(url);
-        let extracted_text = scrape_pdf_with_name(url, &document_name, &settings).await?;
+        let (extracted_text, page_count) = scrape_pdf_with_name(url, &document_name, &settings).await?;
 
         // INFO: Clean for plain text version
         let clean_config = ContentCleanerConfig {
@@ -48,7 +48,7 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
         // INFO: For PDF with vision extraction, use the extracted text as markdown
         let markdown_content = extracted_text.clone();
 
-        Ok((extracted_text, cleaned_content, markdown_content))
+        Ok((extracted_text, cleaned_content, markdown_content, page_count))
     } else {
         // INFO: Get the raw HTML first
         let html_content = fetch_html_content(url).await?;
@@ -75,7 +75,8 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String)> {
         let cleaned_content = clean_content(&text_base, &clean_config);
         let markdown_content = html_to_md::convert_html_to_markdown(&markdown_base);
 
-        Ok((main_content, cleaned_content, markdown_content))
+        // HTML pages count as 1 page
+        Ok((main_content, cleaned_content, markdown_content, 1))
     }
 }
 
@@ -469,8 +470,8 @@ async fn fetch_html_content(url: &str) -> Result<String> {
 
 
 
-// INFO: Handles PDF content extraction and cleaning
-async fn scrape_pdf_with_name(url: &str, document_name: &str, settings: &EnvironmentSettings) -> Result<String> {
+// INFO: Handles PDF content extraction and cleaning, returns (content, page_count)
+async fn scrape_pdf_with_name(url: &str, document_name: &str, settings: &EnvironmentSettings) -> Result<(String, usize)> {
     let pdf_content = if url.starts_with("file://") {
         // Handle local file URLs
         let file_path = url.strip_prefix("file://").unwrap();
@@ -491,20 +492,23 @@ async fn scrape_pdf_with_name(url: &str, document_name: &str, settings: &Environ
     if settings.vision_extraction_enabled {
         process_pdf_with_vision(&pdf_content, document_name, settings).await
     } else {
-        pdf::extract_text_from_pdf(&pdf_content)
+        let text = pdf::extract_text_from_pdf(&pdf_content)?;
+        // For non-vision extraction, estimate page count from PDF
+        let page_count = pdf::get_pdf_page_count(&pdf_content).unwrap_or(1);
+        Ok((text, page_count))
     }
 }
 
-// INFO: Process PDF using vision extraction
-async fn process_pdf_with_vision(pdf_content: &[u8], document_name: &str, settings: &EnvironmentSettings) -> Result<String> {
+// INFO: Process PDF using vision extraction, returns (content, page_count)
+async fn process_pdf_with_vision(pdf_content: &[u8], document_name: &str, settings: &EnvironmentSettings) -> Result<(String, usize)> {
     info!("🔍 Processing PDF with vision extraction");
-    
+
     // Convert PDF pages to images with storage, with fallback handling
     let images = match PdfVisionProcessor::convert_pdf_pages_to_images_with_storage(pdf_content, document_name, settings) {
         Ok(images) => images,
         Err(e) => {
             warn!("Primary PDF processing failed: {}. Attempting fallback method.", e);
-            
+
             // Try command-line tools as fallback
             match PdfVisionProcessor::convert_pdf_with_fallback(pdf_content, document_name, settings) {
                 Ok(fallback_images) => {
@@ -518,16 +522,16 @@ async fn process_pdf_with_vision(pdf_content: &[u8], document_name: &str, settin
             }
         }
     };
-    
+
     if images.is_empty() {
         return Err(anyhow::anyhow!("No pages found in PDF"));
     }
-    
+
     // Create vision client and start document tracking
     let mut vision_client = VisionClient::new(settings.clone());
     vision_client.set_current_document(document_name.to_string());
     vision_client.stats.start_document(document_name.to_string(), images.len());
-    
+
     let mut page_results = Vec::new();
     let total_pages = images.len();
 
@@ -561,12 +565,12 @@ async fn process_pdf_with_vision(pdf_content: &[u8], document_name: &str, settin
     
     // Finish document tracking
     vision_client.stats.finish_document();
-    
+
     // Combine results
     let combined_result = vision_client.combine_vision_results(page_results);
-    
+
     // Print final summary
     vision_client.stats.print_final_summary();
-    
-    Ok(combined_result)
+
+    Ok((combined_result, total_pages))
 }

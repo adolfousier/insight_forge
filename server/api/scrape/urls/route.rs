@@ -251,7 +251,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
 
         if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
             match scraper::scrape_url(url).await {
-                Ok((raw_html, raw_text_cleaned, markdown)) => {
+                Ok((raw_html, raw_text_cleaned, markdown, _page_count)) => {
                     if let Err(e) = fs::write(&full_path, &raw_html) {
                         scrape_errors.push(format!("Failed to write full content for {}: {}", url, e));
                         continue;

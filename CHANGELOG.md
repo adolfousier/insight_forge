@@ -5,6 +5,13 @@ All notable changes to Neura Insight Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### v0.3.42 (2025-12-19)
+**Scraping Summary with Total Pages Processed**
+- **Added Total Pages to Scraping Summary**: Scraping summary now displays total pages processed across all PDFs, providing visibility into actual workload
+- **Enhanced `scrape_url` Return Type**: Now returns page count alongside content, enabling page tracking throughout the pipeline
+- **Added `get_pdf_page_count` Function**: New utility function for non-vision PDF page counting using lopdf
+- **Updated API Route**: `/api/scrape/urls` route updated to handle new return type
+
 ### v0.3.41 (2025-12-15)
 **Vision Processing Retry Logic and Error Detection**
 - **Enhanced Retry System**: Primary model now retries 3 times, then fallback model retries 3 times (6 total attempts) before failing
