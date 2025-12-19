@@ -52,3 +52,8 @@ fn extract_embedded_text(pdf_content: &[u8]) -> Result<String> {
 
     Ok(full_text)
 }
+
+pub fn get_pdf_page_count(pdf_content: &[u8]) -> Result<usize> {
+    let doc = Document::load_from(Cursor::new(pdf_content)).context("Failed to load PDF")?;
+    Ok(doc.get_pages().len())
+}

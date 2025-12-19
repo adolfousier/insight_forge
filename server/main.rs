@@ -171,7 +171,8 @@ async fn main() -> Result<()> {
         // Scrape each URL.
         let mut scraped_count = 0;
         let mut skipped_count = 0;
-    
+        let mut total_pages_processed: usize = 0;
+
         for (index, url) in urls_to_scrape.iter().enumerate() {
             let filename = file_utils::url_to_filename(url);
             let full_path = full_dir.join(format!("{}_raw_html.md", filename));
@@ -181,7 +182,7 @@ async fn main() -> Result<()> {
             if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
                 info!("Scraping URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
     
-                let (full_content, cleaned_content, markdown_content) =
+                let (full_content, cleaned_content, markdown_content, page_count) =
                     scraper::scrape_url(url).await?;
     
                 fs::write(&full_path, &full_content)?;
@@ -197,20 +198,22 @@ async fn main() -> Result<()> {
                 );
                 
                 scraped_count += 1;
+                total_pages_processed += page_count;
             } else {
                 info!("Files already exist for URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
                 skipped_count += 1;
             }
         }
-    
+
         // Calculate and display the scraping time.
         let scraping_duration = scraping_start.elapsed();
         let formatted_duration = format_duration(scraping_duration);
-        
+
         info!("\n----- Scraping Summary -----");
         info!("Total URLs: {}", urls_to_scrape.len());
         info!("Scraped: {}", scraped_count);
         info!("Skipped (already existed): {}", skipped_count);
+        info!("📄 Total pages processed: {}", total_pages_processed);
         info!("Total scraping time: {}", formatted_duration);
         info!("---------------------------\n");
     
