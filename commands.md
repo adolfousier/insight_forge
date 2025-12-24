@@ -23,7 +23,7 @@ git status && git diff --stat
 
 # Appending files to .txt file
 
-for f in /home/adolfoclient/Downloads/reg-libraries/part-q-security/*.pdf; do echo "file://$f"; done > /home/adolfoclient/Downloads/reg-libraries/part-q-security/part-q-security-pdf-list.txt
+for f in /home/adolfoclient/Downloads/reg-libraries/part-t-toilets/*.pdf; do echo "file://$f"; done > /home/adolfoclient/Downloads/reg-libraries/part-t-toilets/part-t-toilets-pdf-list.txt
 
 # COMMIT
 
