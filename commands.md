@@ -28,7 +28,7 @@ for f in /home/adolfoclient/Downloads/reg-libraries/part-t-toilets/*.pdf; do ech
 # COMMIT
 
 cool now git status, git diff, then take all the context here from this changes above and update, @README.md and AND ALSO AND SUPER IMPORTANT @CHANGELOG.md with the next version, concisely,
-with the the context implementation and fixed above, also change the versions to 0.3.43 dated to (2025-12-26), to main,
+with the the context implementation and fixed above, also change the versions to 0.3.44 dated to (2025-12-26), to main,
 new tag and push to main, new tag and new release with 'gh'. 
 
 Do not use regular quotations such as "this" or with backticks `like this` or `this´ if you ever use quotatons use the single 'like this'. 

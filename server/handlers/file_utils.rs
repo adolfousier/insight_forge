@@ -2,6 +2,26 @@ use url::Url;
 use log::error;
 use urlencoding;
 
+/// Sanitizes a filename by removing punctuation and replacing spaces with underscores
+pub fn sanitize_filename(filename: &str) -> String {
+    filename
+        .chars()
+        .map(|c| match c {
+            // Replace spaces with underscores
+            ' ' => '_',
+            // Keep alphanumeric characters and underscores/hyphens
+            c if c.is_alphanumeric() || c == '_' || c == '-' => c,
+            // Remove all other punctuation (commas, periods, etc.)
+            _ => '_',
+        })
+        .collect::<String>()
+        // Remove consecutive underscores
+        .split('_')
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<&str>>()
+        .join("_")
+}
+
 pub fn url_to_filename(url: &str) -> String {
     // Handle local file URLs
     if url.starts_with("file://") {
@@ -12,15 +32,15 @@ pub fn url_to_filename(url: &str) -> String {
         if let Some(filename) = std::path::Path::new(&*decoded_path).file_name() {
             if let Some(filename_str) = filename.to_str() {
                 // Remove file extension for cleaner names
-                return filename_str.trim_end_matches(".pdf")
+                let base_name = filename_str.trim_end_matches(".pdf")
                     .trim_end_matches(".html")
-                    .trim_end_matches(".htm")
-                    .to_string();
+                    .trim_end_matches(".htm");
+                return sanitize_filename(base_name);
             }
         }
-        
+
         // Fallback if we can't extract filename
-        return "local_file".to_string();
+        return sanitize_filename("local_file");
     }
     
     // Handle HTTP/HTTPS URLs
@@ -31,8 +51,8 @@ pub fn url_to_filename(url: &str) -> String {
         Ok(parsed_url) => {
             let domain = parsed_url.domain().unwrap_or("unknown_domain");
             let path = parsed_url.path().trim_start_matches('/').replace('/', "_");
-            
-            if path.is_empty() {
+
+            let filename = if path.is_empty() {
                 domain.replace('.', "_")
             } else {
                 format!(
@@ -40,31 +60,23 @@ pub fn url_to_filename(url: &str) -> String {
                     domain.replace('.', "_"),
                     path.trim_end_matches(".html")
                 )
-            }
+            };
+            sanitize_filename(&filename)
         },
         Err(e) => {
             error!("Failed to parse URL '{}': {}", url, e);
-            url.replace('/', "_")
+            let filename = url.replace('/', "_")
                 .replace(':', "_")
                 .replace('.', "_")
                 .replace('?', "_")
                 .replace('&', "_")
-                .replace('=', "_")
+                .replace('=', "_");
+            sanitize_filename(&filename)
         }
     }
 }
 
 pub fn filename_to_url(filename: &str) -> String {
-    if filename.ends_with("_raw_html") || 
-       filename.ends_with("_raw_text_cleaned") || 
-       filename.ends_with("_structured_markdown") {
-        // Extract the base filename without the suffix
-        let parts: Vec<&str> = filename.rsplitn(2, '_').collect();
-        if parts.len() == 2 {
-            return filename_to_url(parts[1]);
-        }
-    }
-    
     let parts: Vec<&str> = filename.split('_').collect();
     
     if parts.is_empty() {
