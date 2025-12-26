@@ -281,7 +281,7 @@ impl VisionClient {
         for (i, result) in results.iter().enumerate() {
             let page_num = i + 1;
             
-            combined.push_str(&format!("# Page {}\n\n", page_num));
+            combined.push_str(&format!("--- Page {} ---\n\n", page_num));
             combined.push_str(result.trim());
             combined.push_str("\n\n---\n\n");
         }

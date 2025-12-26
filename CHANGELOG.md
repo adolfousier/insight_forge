@@ -5,6 +5,12 @@ All notable changes to Neura Insight Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### v0.3.43 (2025-12-26)
+**Page Marker Format Update**
+- **Changed Page Marker Format**: Updated page markers from `# Page X` to `--- Page X ---` to avoid confusion with markdown headers
+- **Updated Vision Client**: Modified `combine_vision_results()` in `vision_client.rs` to use new delimiter format
+- **Updated Test Suite**: All test cases in `thinking_tag_remover.rs` updated to reflect new page marker format
+
 ### v0.3.42 (2025-12-19)
 **Scraping Summary with Total Pages Processed**
 - **Added Total Pages to Scraping Summary**: Scraping summary now displays total pages processed across all PDFs, providing visibility into actual workload
