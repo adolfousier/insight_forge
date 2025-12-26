@@ -74,71 +74,71 @@ mod tests {
 
     #[test]
     fn test_remove_thinking_tags() {
-        let input = "◁think▷This is thinking content◁/think▷# Page 1\n\nActual content here";
-        let expected = "# Page 1\n\nActual content here";
+        let input = "◁think▷This is thinking content◁/think▷--- Page 1 ---\n\nActual content here";
+        let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 
     #[test]
     fn test_remove_markdown_fences() {
-        let input = "```markdown\n# Page 1\n\nActual content here\n```";
-        let expected = "# Page 1\n\nActual content here";
+        let input = "```markdown\n--- Page 1 ---\n\nActual content here\n```";
+        let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 
     #[test]
     fn test_remove_markdown_fences_with_md() {
-        let input = "```md\n# Page 1\n\nActual content here\n```";
-        let expected = "# Page 1\n\nActual content here";
+        let input = "```md\n--- Page 1 ---\n\nActual content here\n```";
+        let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 
     #[test]
     fn test_remove_generic_code_fences() {
-        let input = "```\n# Page 1\n\nActual content here\n```";
-        let expected = "# Page 1\n\nActual content here";
+        let input = "```\n--- Page 1 ---\n\nActual content here\n```";
+        let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 
     #[test]
     fn test_remove_thinking_tags_and_markdown_fences() {
-        let input = "```markdown\n◁think▷This is thinking content◁/think▷# Page 1\n\nActual content here\n```";
-        let expected = "# Page 1\n\nActual content here";
+        let input = "```markdown\n◁think▷This is thinking content◁/think▷--- Page 1 ---\n\nActual content here\n```";
+        let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 
     #[test]
     fn test_remove_unwanted_phrases() {
-        let input = "# Page 1\n\nContent here\n\nLet me know if you need further refinements!";
-        let expected = "# Page 1\n\nContent here\n\nLet me know if you need further refinements!";
+        let input = "--- Page 1 ---\n\nContent here\n\nLet me know if you need further refinements!";
+        let expected = "--- Page 1 ---\n\nContent here\n\nLet me know if you need further refinements!";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 
     #[test]
     fn test_remove_answer_tags() {
-        let input = "<answer># Page 1\n\nActual content here</answer>";
-        let expected = "# Page 1\n\nActual content here";
+        let input = "<answer>--- Page 1 ---\n\nActual content here</answer>";
+        let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 
     #[test]
     fn test_remove_think_xml_tags() {
-        let input = "<think>This is thinking content</think># Page 1\n\nActual content here";
-        let expected = "# Page 1\n\nActual content here";
+        let input = "<think>This is thinking content</think>--- Page 1 ---\n\nActual content here";
+        let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 
     #[test]
     fn test_remove_think_and_answer_tags() {
-        let input = "<think>Thinking here...</think><answer># Page 1\n\nActual content here</answer>";
-        let expected = "# Page 1\n\nActual content here";
+        let input = "<think>Thinking here...</think><answer>--- Page 1 ---\n\nActual content here</answer>";
+        let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 
     #[test]
     fn test_remove_answer_tags_with_markdown_fences() {
-        let input = "```markdown\n<answer># Page 1\n\nActual content here</answer>\n```";
-        let expected = "# Page 1\n\nActual content here";
+        let input = "```markdown\n<answer>--- Page 1 ---\n\nActual content here</answer>\n```";
+        let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 }
