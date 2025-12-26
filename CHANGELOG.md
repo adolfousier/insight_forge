@@ -5,6 +5,19 @@ All notable changes to Neura Insight Forge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+### v0.3.44 (2025-12-26)
+**Filename Sanitization and Cleanup**
+- **Added Filename Sanitization**: Implemented `sanitize_filename()` function that removes punctuation and replaces spaces with underscores in all generated filenames
+- **Removed File Suffixes**: Eliminated redundant suffixes (`_structured_markdown`, `_raw_html`, `_raw_text_cleaned`) from filenames since files are already organized in separate directories
+- **Cleaner File Organization**: Files now stored with sanitized base names in their respective directories:
+  - `raw_html/{sanitized_filename}.md`
+  - `raw_text_cleaned/{sanitized_filename}.md`
+  - `structured_markdown/{sanitized_filename}.md`
+- **Enhanced `url_to_filename()`**: Now automatically sanitizes all generated filenames for both local file URLs and HTTP/HTTPS URLs
+- **Simplified `filename_to_url()`**: Removed suffix handling logic as files no longer use suffixes
+
+**Impact**: Filenames are now cleaner and more consistent, with special characters removed and spaces replaced by underscores, making them easier to work with across different systems and command-line tools.
+
 ### v0.3.43 (2025-12-26)
 **Page Marker Format Update**
 - **Changed Page Marker Format**: Updated page markers from `# Page X` to `--- Page X ---` to avoid confusion with markdown headers

@@ -245,9 +245,9 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     let mut scrape_errors = Vec::new();
     for url in &urls_to_scrape {
         let filename = file_utils::url_to_filename(url);
-        let full_path = full_dir.join(format!("{}_raw_html.md", filename));
-        let cleaned_path = cleaned_dir.join(format!("{}_raw_text_cleaned.md", filename));
-        let markdown_path = markdown_dir.join(format!("{}_structured_markdown.md", filename));
+        let full_path = full_dir.join(format!("{}.md", filename));
+        let cleaned_path = cleaned_dir.join(format!("{}.md", filename));
+        let markdown_path = markdown_dir.join(format!("{}.md", filename));
 
         if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
             match scraper::scrape_url(url).await {
@@ -341,8 +341,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                 // In the FAQ generation section:
                 let filename_without_ext = path.file_stem()
                     .unwrap_or_default()
-                    .to_string_lossy()
-                    .replace("_structured_markdown", ""); // Remove the suffix if present
+                    .to_string_lossy();
 
                 let faq_filename = format!("faq_{}.md", filename_without_ext);
                     let faq_path = faq_dir.join(&faq_filename);
@@ -450,9 +449,9 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     
     for url in &urls_to_scrape {
         let filename = file_utils::url_to_filename(url);
-        let full_path = full_dir.join(format!("{}_raw_html.md", filename));
-        let cleaned_path = cleaned_dir.join(format!("{}_raw_text_cleaned.md", filename));
-        let markdown_path = markdown_dir.join(format!("{}_structured_markdown.md", filename));
+        let full_path = full_dir.join(format!("{}.md", filename));
+        let cleaned_path = cleaned_dir.join(format!("{}.md", filename));
+        let markdown_path = markdown_dir.join(format!("{}.md", filename));
         let faq_path = faq_dir.join(format!("faq_{}.md", filename));
         
         // Only include files that exist

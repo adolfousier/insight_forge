@@ -74,11 +74,13 @@ When running the application, you'll be prompted to:
 3. Press Enter twice when done entering URLs/paths
 
 ### Output Files
-For each scraped URL or processed PDF, the system generates:
-- `{url_or_filename}_full.md`: Complete raw HTML content or PDF text
-- `{url_or_filename}_cleaned.md`: Cleaned HTML content or processed PDF text
-- `{url_or_filename}.md`: Converted Markdown content
-- `faq_{url_or_filename}.md`: Generated FAQs
+For each scraped URL or processed PDF, the system generates files with sanitized filenames (spaces replaced with underscores, punctuation removed) in separate directories:
+- `raw_html/{sanitized_filename}.md`: Complete raw HTML content or PDF text
+- `raw_text_cleaned/{sanitized_filename}.md`: Cleaned HTML content or processed PDF text
+- `structured_markdown/{sanitized_filename}.md`: Converted Markdown content
+- `faq/faq_{sanitized_filename}.md`: Generated FAQs
+
+**Note**: Filenames are automatically sanitized to remove special characters and replace spaces with underscores for cross-platform compatibility.
 
 ## Technical Details
 

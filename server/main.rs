@@ -175,9 +175,9 @@ async fn main() -> Result<()> {
 
         for (index, url) in urls_to_scrape.iter().enumerate() {
             let filename = file_utils::url_to_filename(url);
-            let full_path = full_dir.join(format!("{}_raw_html.md", filename));
-            let cleaned_path = cleaned_dir.join(format!("{}_raw_text_cleaned.md", filename));
-            let markdown_path = markdown_dir.join(format!("{}_structured_markdown.md", filename));
+            let full_path = full_dir.join(format!("{}.md", filename));
+            let cleaned_path = cleaned_dir.join(format!("{}.md", filename));
+            let markdown_path = markdown_dir.join(format!("{}.md", filename));
     
             if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
                 info!("Scraping URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
