@@ -4,22 +4,22 @@ services:
     container_name: insight-forge-postgres
     environment:
       - POSTGRES_DB=insight-forge
-      - POSTGRES_USER=insightforgedbmaster
-      - POSTGRES_PASSWORD=insightforgeapixktos897897JJKHKJH09889024hkkjhkjh
+      - POSTGRES_USER=${DB_USER:-insightforgedbmaster}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
     ports:
-      - "11112:5432"
+      - "127.0.0.1:11112:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - if-network
     restart: always
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U insightforgedbmaster -d insight-forge"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-insightforgedbmaster} -d insight-forge"]
       interval: 30s
       timeout: 10s
       retries: 5
 
-  neura-if:
+  insight-forge:
     build:
       context: .
       dockerfile: Dockerfile
@@ -31,18 +31,16 @@ services:
       - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
       - LANGFUSE_BASE_URL=${LANGFUSE_BASE_URL}
       - API_KEY=${API_KEY}
-      - NEURA_API_URL=${NEURA_API_URL}
+      - OPENAI_COMPATIBLE_API_URL=${OPENAI_COMPATIBLE_API_URL}
       - FAQ_ENABLED=${FAQ_ENABLED}
       - IF_UI_BASE_URL=${IF_UI_BASE_URL}
       - VISION_EXTRACTION_ENABLED=${VISION_EXTRACTION_ENABLED}
-      - NEURA_ROUTER_API_URL=${NEURA_ROUTER_API_URL}
-      - NEURA_ROUTER_API_MODEL=${NEURA_ROUTER_API_MODEL}
+      - OPENAI_COMPATIBLE_API_URL=${OPENAI_COMPATIBLE_API_URL}
+      - OPENAI_COMPATIBLE_API_MODEL=${OPENAI_COMPATIBLE_API_MODEL}
       - VISION_PROMPT=${VISION_PROMPT}
-      - NEURA_ROUTER_STREAM_ENABLED=${NEURA_ROUTER_STREAM_ENABLED}
+      - OPENAI_COMPATIBLE_STREAM_ENABLED=${OPENAI_COMPATIBLE_STREAM_ENABLED}
       - DATABASE_URL=${DATABASE_URL}
 
-    security_opt:
-      - seccomp=unconfined
     ports:
       - "${APP_PORT}:11111"
     volumes:

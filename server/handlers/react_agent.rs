@@ -44,7 +44,7 @@ impl ReActAgent {
 
     async fn get_groq_response(&self, prompt: &str) -> Result<String> {
         let request = json!({
-            "model": "openai/gpt-oss-20b
+            "model": "openai/gpt-oss-20b",
             "messages": [
                 {
                     "role": "system",

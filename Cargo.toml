@@ -2,11 +2,11 @@
 name = "insight_forge_server"
 version = "0.3.42"
 edition = "2024"
-authors = ["adolfo@meetneura.ai"]
-description = "Neura Insight Forge is a server application built with Actix-web for various data processing tasks."
+authors = ["Adolfo Usier <adolfo@meetneura.ai>"]
+description = "Insight Forge is a powerful web scraper and content processing server built with Actix-web."
 
 [[bin]]
-name = "neura_insight_forge"
+name = "insight_forge"
 path = "server/main.rs"
 
 [dependencies]

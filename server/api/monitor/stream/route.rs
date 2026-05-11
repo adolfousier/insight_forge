@@ -233,7 +233,7 @@ fn parse_log_line(line: &str) -> LogEntry {
         message = parts[3].trim().to_string();
         
         // Try to extract request_id from the message if it contains one
-        if let Some(id_start) = message.find("neura-insight-forge-") {
+        if let Some(id_start) = message.find("insight-forge-") {
             if let Some(id_end) = message[id_start..].find(" ") {
                 request_id = Some(message[id_start..(id_start + id_end)].to_string());
             } else {

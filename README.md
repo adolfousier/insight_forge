@@ -1,5 +1,5 @@
-# Neura Website Scraper & FAQ Generator
-A powerful tool for automatically scraping websites, processing PDFs, and generating FAQs using the GROQ API.
+# Insight Forge
+A powerful tool for automatically scraping websites, processing PDFs, and generating FAQs using AI.
 
 ## Table of Contents
 - [Overview](#overview)
@@ -28,7 +28,7 @@ A powerful tool for automatically scraping websites, processing PDFs, and genera
 - [Tech Stack and Dependencies](#tech-stack-and-dependencies)
 
 ## Overview
-Neura Website Scraper & FAQ Generator is a Rust-based application that automates the process of scraping web content, processing PDFs, and generating FAQs. It uses Selenium WebDriver for reliable web scraping, OCR capabilities for PDF text extraction, and the GROQ API for intelligent FAQ generation.
+Insight Forge is a Rust-based application that automates the process of scraping web content, processing PDFs, and generating FAQs. It uses headless Chrome for reliable web scraping, OCR capabilities for PDF text extraction, and AI APIs for intelligent FAQ generation.
 
 ## Features
 - 🌐 Automated website scraping with JavaScript rendering support
@@ -47,12 +47,36 @@ Neura Website Scraper & FAQ Generator is a Rust-based application that automates
 - poppler-utils (for PDF to image conversion)
 
 ## Configuration
-Create a `.env` file with the following variables:
-```env
-GROQ_API_KEY=your_groq_api_key
-CONTAINER_NAME=your_container_name
-PORT=desired_port_number
+Copy `.env.example` to `.env` and fill in your values:
+```bash
+cp .env.example .env
 ```
+
+### Required Variables
+| Variable | Description |
+|----------|-------------|
+| `API_KEY` | Secret key for authenticating API requests to Insight Forge |
+| `OPENAI_COMPATIBLE_API_URL` | Base URL for your OpenAI-compatible API endpoint (e.g. `https://api.openai.com/v1/chat/completions`) |
+| `OPENAI_COMPATIBLE_API_URL` | Router endpoint for parallel/batched LLM requests |
+| `GROQ_API_KEY` | Groq API key for FAQ generation |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `LANGFUSE_PUBLIC_KEY` | Langfuse public key for observability |
+| `LANGFUSE_SECRET_KEY` | Langfuse secret key for observability |
+| `LANGFUSE_BASE_URL` | Langfuse instance URL (default: `https://cloud.langfuse.com`) |
+
+### Optional Variables
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MODE` | `cli` | Run mode: `cli` or `api` |
+| `APP_PORT` | `11111` | Server port |
+| `IF_UI_BASE_URL` | `http://localhost:3000` | UI base URL for CORS |
+| `OPENAI_COMPATIBLE_MODEL` | `openrouter/qwen/qwen3.6-plus` | Primary model for AI tasks |
+| `OPENAI_COMPATIBLE_MODEL_FALLBACK` | `openrouter/qwen/qwen3.5-plus-02-15` | Fallback model |
+| `OPENAI_COMPATIBLE_STREAM_ENABLED` | `true` | Enable streaming responses |
+| `VISION_EXTRACTION_ENABLED` | `false` | Enable vision-based PDF extraction |
+| `VISION_PDF_TO_IMG_TTL` | `1440000` | Cache TTL for PDF-to-image conversion (ms) |
+| `FAQ_ENABLED` | `true` | Enable FAQ generation |
+| `CONTAINER_NAME` | `insight-forge-server:v0.3.4` | Docker container image name |
 
 ## System Requirements
 The Docker container is configured with the following resource limits:
@@ -129,7 +153,7 @@ cargo run
 
 ### Docker Build
 ```bash
-docker build -t neuradockeralert .
+docker build -t insight-forge .
 ```
 
 ## Best Practices

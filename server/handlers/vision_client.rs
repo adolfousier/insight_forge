@@ -43,7 +43,7 @@ impl VisionClient {
     
     pub async fn send_image_to_vision_api(&mut self, image_base64: String, page_num: usize, total_pages: usize) -> Result<String> {
         let page_start = Instant::now();
-        info!("Sending page {}/{} to Neura Router API for vision", page_num, total_pages);
+        info!("Sending page {}/{} to OpenAI-compatible API for vision", page_num, total_pages);
 
         // Check cache first if we have a current document
         if let Some(ref document_name) = self.current_document {
@@ -60,7 +60,7 @@ impl VisionClient {
         // Try primary model with retries
         let mut last_error = None;
         for attempt in 1..=3 {
-            match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.neura_router_api_model, attempt).await {
+            match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.openai_compatible_model, attempt).await {
                 Ok(result) => {
                     // Append page marker to result
                     let result_with_marker = format!("{}\n\n--PAGE {}/{} - {}--", result, page_num, total_pages, document_name.to_uppercase());
@@ -76,7 +76,7 @@ impl VisionClient {
                     return Ok(result_with_marker);
                 }
                 Err(e) => {
-                    warn!("Primary Neura router model attempt {}/3 failed for page {}: {}", attempt, page_num, e);
+                    warn!("Primary model attempt {}/3 failed for page {}: {}", attempt, page_num, e);
                     last_error = Some(e);
                     if attempt < 3 {
                         info!("Page {} - Waiting 5s before primary model retry {}/3...", page_num, attempt + 1);
@@ -87,11 +87,11 @@ impl VisionClient {
         }
         
         // If primary model failed 3 times, try fallback model with 3 retries
-        info!("Primary Neura router model failed 3 times for page {}/{}, trying fallback model: {}", page_num, total_pages, self.settings.neura_router_api_model_fallback);
+        info!("Primary model failed 3 times for page {}/{}, trying fallback model: {}", page_num, total_pages, self.settings.openai_compatible_model_fallback);
 
         let mut fallback_last_error = None;
         for fallback_attempt in 1..=3 {
-            match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.neura_router_api_model_fallback, fallback_attempt).await {
+            match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.openai_compatible_model_fallback, fallback_attempt).await {
                 Ok(result) => {
                     // Append page marker to result
                     let result_with_marker = format!("{}\n\n--PAGE {}/{} - {}--", result, page_num, total_pages, document_name.to_uppercase());
@@ -157,12 +157,12 @@ impl VisionClient {
             "temperature": 0.1
         });
 
-        if self.settings.neura_router_stream_enabled {
+        if self.settings.openai_compatible_stream_enabled {
             payload["stream"] = json!(true);
         }
 
         let response = match self.client
-            .post(&self.settings.neura_router_api_url)
+            .post(&self.settings.openai_compatible_api_url)
             .header("Content-Type", "application/json")
             .header("Authorization", format!("Bearer {}", self.settings.api_key))
             .json(&payload)
@@ -201,7 +201,7 @@ impl VisionClient {
         info!("[SUCCESS] Page {} - Response received in {:.1}s (attempt {}/3, {} chars)",
               page_num, elapsed_total, attempt, response_text.len());
         
-        if self.settings.neura_router_stream_enabled {
+        if self.settings.openai_compatible_stream_enabled {
             self.process_streaming_response(response_text, page_num)
         } else {
             self.process_vision_response(response_text, page_num)

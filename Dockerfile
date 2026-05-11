@@ -1,5 +1,5 @@
 # Use the official Rust image as a base
-FROM rustlang/rust:nightly
+FROM rustlang/rust:nightly AS builder
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
@@ -30,12 +30,36 @@ RUN rustup default nightly
 # Build the application in release mode
 RUN cargo build --release
 
-# Create necessary directories
-RUN mkdir -p ./server/data/logs ./server/data/botstate && \
-  chmod -R 777 ./server/data
+# Runtime stage
+FROM rustlang/rust:nightly
 
-# Make ports accessible
+RUN apt-get update && apt-get install -y \
+    tesseract-ocr \
+    libtesseract-dev \
+    libleptonica-dev \
+    poppler-utils \
+    chromium-driver \
+    libpq-dev \
+    postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /usr/server/server/app
+
+# Copy built binary and assets from builder
+COPY --from=builder /usr/server/server/app/target/release/insight_forge ./target/release/insight_forge
+COPY --from=builder /usr/server/server/app/server ./server
+COPY --from=builder /usr/server/server/app/server/log4rs.yaml ./server/log4rs.yaml
+COPY --from=builder /usr/server/server/app/Cargo.toml ./Cargo.toml
+
+# Create non-root user
+RUN useradd -m -s /bin/bash appuser && \
+    mkdir -p ./server/data/logs ./server/data/temp ./server/data/botstate && \
+    chown -R appuser:appuser ./server/data
+
+USER appuser
+
+# Make port accessible
 EXPOSE 11111
 
 # Run the application
-CMD ["cargo", "run", "--release"]
+CMD ["./target/release/insight_forge"]

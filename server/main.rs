@@ -1,4 +1,4 @@
-// Neura Insight Forge | main.rs
+// Insight Forge | main.rs
 mod api;
 mod handlers;
 mod utils;
@@ -13,7 +13,7 @@ use crate::handlers::user_input::get_user_input;
 use crate::utils::format_duration::format_duration;
 use crate::api::init_routes;
 
-use log::{error, info, warn};
+use log::{debug, error, info, warn};
 use actix_web::{App, HttpServer};
 use actix_web::web::Data;
 use actix_cors::Cors;
@@ -46,36 +46,36 @@ async fn main() -> Result<()> {
         let allowed_origin = env_settings.if_ui_base_url.clone();
         info!("Primary allowed CORS origin: {}", allowed_origin);
 
-        let neura_api_url_origin = env_settings.neura_api_url.clone();
-        info!("Secondary allowed CORS origin: {}", neura_api_url_origin);
+        let openai_compatible_api_url_origin = env_settings.openai_compatible_api_url.clone();
+        info!("Secondary allowed CORS origin: {}", openai_compatible_api_url_origin);
 
         HttpServer::new(move || {
             // Clone the allowed_origin for use in the closure
             let allowed_origin = env_settings.if_ui_base_url.clone();
-            let neura_api_url = env_settings.neura_api_url.clone();
+            let openai_compatible_api_url = env_settings.openai_compatible_api_url.clone();
             // Create a CORS middleware using the allowed_origin_fn approach
             // This is more flexible and reliable than the individual allowed_origin method
             let cors = Cors::default()
                 .allowed_origin_fn(move |origin, _req_head| {
                     let origin_str = origin.as_bytes();
                     let allowed_origin_bytes = allowed_origin.as_bytes();
-                    let neura_api_url_bytes = neura_api_url.as_bytes();
+                    let openai_compatible_api_url_bytes = openai_compatible_api_url.as_bytes();
                     let localhost_bytes = b"http://localhost:3000";
                     
                     // Log the incoming origin for debugging
                     if let Ok(origin_text) = std::str::from_utf8(origin_str) {
-                        info!("Received request from origin: {}", origin_text);
+                        debug!("Received request from origin: {}", origin_text);
                     }
                     
                     // Check if the origin matches any of our allowed origins
                     let is_allowed = origin_str == allowed_origin_bytes || 
-                                    origin_str == neura_api_url_bytes ||
+                                    origin_str == openai_compatible_api_url_bytes ||
                                     origin_str == localhost_bytes;
                     
                     if is_allowed {
-                        info!("CORS: Allowing origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+                        debug!("CORS: Allowing origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
                     } else {
-                        info!("CORS: Blocking origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+                        debug!("CORS: Blocking origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
                     }
                     
                     is_allowed

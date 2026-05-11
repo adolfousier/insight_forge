@@ -2,7 +2,7 @@ use crate::utils::environment_settings::EnvironmentSettings;
 use actix_web::{
     body::{BoxBody, EitherBody},
     dev::{Service, ServiceRequest, ServiceResponse, Transform},
-    http::{header, Method},
+    http::Method,
     Error, HttpResponse,
 };
 use futures::future::LocalBoxFuture;
@@ -31,6 +31,18 @@ pub struct ApiKeyMiddleware<S> {
     service: S,
 }
 
+/// Constant-time comparison to prevent timing attacks.
+fn constant_time_eq(a: &str, b: &str) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut result = 0u8;
+    for (x, y) in a.bytes().zip(b.bytes()) {
+        result |= x ^ y;
+    }
+    result == 0
+}
+
 impl
 <S, B> Service<ServiceRequest> for ApiKeyMiddleware<S>
 where
@@ -46,23 +58,15 @@ where
     }
 
     fn call(&self, req: ServiceRequest) -> Self::Future {
-        // Always allow OPTIONS requests to pass through
+        // Always allow OPTIONS requests (CORS preflight)
         if req.method() == Method::OPTIONS {
             let fut = self.service.call(req);
             return Box::pin(async move {
-                let mut res = fut.await?;
-                
-                // Ensure CORS headers are present
-                res.headers_mut().insert(
-                    header::ACCESS_CONTROL_ALLOW_ORIGIN,
-                    header::HeaderValue::from_static("*"),
-                );
-                
+                let res = fut.await?;
                 Ok(res.map_into_left_body())
             });
         }
 
-        // Existing authentication logic here
         let environment_settings = EnvironmentSettings::new();
         let api_key = environment_settings.api_key;
 
@@ -73,39 +77,22 @@ where
             .and_then(|header| header.strip_prefix("Bearer "))
             .map(String::from);
 
-        if let Some(token) = bearer_token {
-            if token == api_key {
+        match bearer_token {
+            Some(token) if constant_time_eq(&token, &api_key) => {
                 let fut = self.service.call(req);
                 Box::pin(async move {
-                    let mut res: ServiceResponse<B> = fut.await?;
-                    
-                    // Ensure CORS headers are present
-                    res.headers_mut().insert(
-                        header::ACCESS_CONTROL_ALLOW_ORIGIN,
-                        header::HeaderValue::from_static("*"),
-                    );
-                    
+                    let res: ServiceResponse<B> = fut.await?;
                     Ok(res.map_into_left_body())
                 })
-            } else {
+            }
+            _ => {
                 Box::pin(async move {
                     let (http_req, _payload) = req.into_parts();
                     let res = HttpResponse::Unauthorized()
-                        .insert_header((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
-                        .finish();
-                    
+                        .json(serde_json::json!({"error": "Unauthorized"}));
                     Ok(ServiceResponse::new(http_req, res).map_into_right_body())
                 })
             }
-        } else {
-            Box::pin(async move {
-                let (http_req, _payload) = req.into_parts();
-                let res = HttpResponse::Unauthorized()
-                    .insert_header((header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"))
-                    .finish();
-                
-                Ok(ServiceResponse::new(http_req, res).map_into_right_body())
-            })
         }
     }
 }

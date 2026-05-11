@@ -23,11 +23,15 @@ use once_cell::sync::Lazy;
 // If it's not imported properly, check your project structure to find the correct location
 
 use crate::api::observability::langfuse::trace::route::track_interaction;
+use crate::utils::url_validator;
 
 static REQUEST_QUEUE: Lazy<Arc<Semaphore>> = Lazy::new(|| {
     // Limit concurrent scraping requests to 100
     Arc::new(Semaphore::new(100))
 });
+
+/// Maximum number of URLs per request to prevent memory exhaustion
+const MAX_URLS_PER_REQUEST: usize = 500;
 
 #[derive(Deserialize, Debug)]
 pub struct ScrapeRequest {
@@ -86,13 +90,34 @@ fn format_duration(duration: Duration) -> String {
 pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     // Generate a unique request ID with the required prefix
     // Fixed the UUID generation by using Uuid::new_from_random() or another appropriate method
-    let request_id = format!("neura-insight-forge-{}", Uuid::from_u128(rand::random()));
+    let request_id = format!("insight-forge-{}", Uuid::from_u128(rand::random()));
     
     // Acquire a permit from the semaphore to limit concurrent requests
-    let _permit = REQUEST_QUEUE.acquire().await.unwrap();
+    let permit = REQUEST_QUEUE.acquire().await.unwrap();
     info!(" Processing request with ID: {}", request_id);
     
     let ScrapeRequest { dir_name, faq_enabled, faq_count, urls: raw_urls } = request.into_inner();
+
+    // Validate URL count to prevent memory exhaustion
+    if raw_urls.is_empty() {
+        return HttpResponse::BadRequest().json("No URLs provided");
+    }
+    if raw_urls.len() > MAX_URLS_PER_REQUEST {
+        return HttpResponse::BadRequest().json(format!(
+            "Too many URLs: {} (max {})", raw_urls.len(), MAX_URLS_PER_REQUEST
+        ));
+    }
+
+    // Validate each URL for SSRF protection
+    for url in &raw_urls {
+        let trimmed = url.trim();
+        // Skip sitemap-prefixed URLs, validate the rest
+        if !trimmed.starts_with("sitemap:") {
+            if let Err(e) = url_validator::validate_url(trimmed) {
+                return HttpResponse::BadRequest().json(format!("Unsafe URL rejected: {} - {}", trimmed, e));
+            }
+        }
+    }
     
     // Track the initiation of the scrape process
     if let Err(e) = track_interaction(
@@ -568,5 +593,8 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         error!(" Failed to track final completion: {}", e);
     }
     
+    // Release semaphore permit explicitly
+    drop(permit);
+
     HttpResponse::Ok().json(response)
 }

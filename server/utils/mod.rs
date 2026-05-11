@@ -6,3 +6,4 @@ pub mod thinking_tag_remover;
 pub mod vision_stats;
 pub mod image_cache;
 pub mod vision_cache;
+pub mod url_validator;

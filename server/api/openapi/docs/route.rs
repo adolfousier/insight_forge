@@ -4,29 +4,16 @@ use crate::api::scrape::urls::route::scrape_urls;
 #[derive(OpenApi)]
 #[openapi(
     paths(
-        crate::api::cv::upload::route::upload_cv,
-        crate::api::cv::upload::batch::route::upload_batch_cv,
-        crate::api::chat::completions::route::completions_route,
-        crate::api::chat::completions::multipart::route::completions_multimodal,
-        crate::api::research::web::route::research_web,
+        crate::api::scrape::urls::route::scrape_urls,
     ),
     components(schemas(
-        crate::api::cv::upload::route::UploadRequest,
-        crate::api::cv::upload::route::CVUploadSuccessResponse,
-        crate::api::cv::upload::route::CVUploadErrorResponse,
-        crate::api::cv::upload::batch::route::CVBatchUploadRequest,
-        crate::api::cv::upload::batch::route::CVBatchUploadSuccessResponse,
-        crate::api::cv::upload::batch::route::CVBatchUploadErrorResponse,
-        crate::api::chat::completions::route::CompletionsRequest,
-        crate::api::chat::completions::multipart::route::MultipartCompletionsRequest,
-        crate::api::research::web::route::ResearchRequest,
-        crate::api::research::web::route::ResearchResponse,
-        crate::api::research::web::route::SearchResult,
+        crate::api::scrape::urls::route::ScrapeRequest,
+        crate::api::scrape::urls::route::ScrapeResponse,
+        crate::api::scrape::urls::route::ScrapeResultPaths,
+        crate::api::scrape::urls::route::ScrapedContent,
     )),
     tags(
-        (name = "CV", description = "Endpoints for CV Upload"),
-        (name = "Chat", description = "Endpoints for Chat Completion"),
-        (name = "Web Research", description = "Endpoints for Web Research")
+        (name = "Scraping", description = "Endpoints for web scraping and content extraction")
     )
 )]
 pub struct ApiDoc;

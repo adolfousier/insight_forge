@@ -40,7 +40,7 @@ pub async fn track_interaction(
     let event_id = format!("{}-event", request_id);
     
     // Use the provided trace name or fall back to the default
-    let trace_name = trace_name.unwrap_or("neura_rda_user_interaction");
+    let trace_name = trace_name.unwrap_or("insight_forge_user_interaction");
 
     let metadata: serde_json::Value = json!({
         "processing_time_ms": processing_time_ms,
@@ -93,7 +93,6 @@ pub async fn track_interaction(
         environment_settings.langfuse_base_url.trim_end_matches('/')
     );
     debug!("Langfuse URL: {}", langfuse_url);
-    debug!("Sending trace payload: {}", serde_json::to_string_pretty(&batch_payload)?);
     
     let response = client
         .post(&langfuse_url)
