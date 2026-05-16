@@ -86,6 +86,67 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String, usize)> {
     }
 }
 
+// INFO: Auto-discover sitemap URL from a root domain
+// Tries /sitemap.xml, then parses /robots.txt for Sitemap: directives
+pub async fn discover_sitemap_url(root_url: &str) -> Option<String> {
+    let client = reqwest::Client::new();
+    let parsed = Url::parse(root_url).ok()?;
+    let base = format!("{}://{}", parsed.scheme(), parsed.host_str()?);
+
+    // Try 1: /sitemap.xml
+    let sitemap_xml = format!("{}/sitemap.xml", base);
+    info!(" Checking for sitemap at: {}", sitemap_xml);
+    if let Ok(resp) = client.get(&sitemap_xml).send().await {
+        if resp.status().is_success() {
+            let content = resp.text().await.unwrap_or_default();
+            if content.contains("<urlset") || content.contains("<sitemapindex") {
+                info!(" Found sitemap at: {}", sitemap_xml);
+                return Some(sitemap_xml);
+            }
+        }
+    }
+
+    // Try 2: /robots.txt -> parse Sitemap: directives
+    let robots_url = format!("{}/robots.txt", base);
+    info!(" Checking robots.txt at: {}", robots_url);
+    if let Ok(resp) = client.get(&robots_url).send().await {
+        if resp.status().is_success() {
+            let content = resp.text().await.unwrap_or_default();
+            for line in content.lines() {
+                let trimmed = line.trim();
+                if trimmed.to_lowercase().starts_with("sitemap:") {
+                    let sitemap_url = trimmed[8..].trim().to_string();
+                    info!(" Found sitemap in robots.txt: {}", sitemap_url);
+                    return Some(sitemap_url);
+                }
+            }
+        }
+    }
+
+    // Try 3: Common alternative sitemap names
+    let alternatives = [
+        "/sitemap_index.xml",
+        "/sitemap-index.xml",
+        "/wp-sitemap.xml",
+        "/sitemap/sitemap.xml",
+    ];
+    for alt in &alternatives {
+        let alt_url = format!("{}{}", base, alt);
+        if let Ok(resp) = client.get(&alt_url).send().await {
+            if resp.status().is_success() {
+                let content = resp.text().await.unwrap_or_default();
+                if content.contains("<urlset") || content.contains("<sitemapindex") {
+                    info!(" Found sitemap at: {}", alt_url);
+                    return Some(alt_url);
+                }
+            }
+        }
+    }
+
+    info!(" No sitemap found for {}", root_url);
+    None
+}
+
 // INFO: Extract URLs from a sitemap XML file or sitemap index
 pub async fn extract_urls_from_sitemap(sitemap_url: &str) -> Result<Vec<String>> {
     info!(" Extracting URLs from sitemap: {}", sitemap_url);

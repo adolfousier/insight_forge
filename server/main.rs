@@ -20,6 +20,7 @@ use actix_web::{App, HttpServer};
 use anyhow::{Context, Result};
 use log::{debug, error, info, warn};
 use std::fs;
+use std::io::{self, Write};
 
 use std::path::Path;
 use std::time::Instant;
@@ -140,24 +141,82 @@ async fn main() -> Result<()> {
             fs::create_dir_all(&faq_dir).context("Failed to create FAQ directory")?;
         }
 
-        // Process URLs—extract from sitemap if necessary.
+        // Process URLs—auto-discover sitemap if single URL provided
         let mut urls_to_scrape = Vec::new();
-        for url in raw_urls {
-            if url.trim().starts_with("sitemap:") {
-                let sitemap_url = url.trim()[8..].to_string(); // Remove the "sitemap:" prefix
-                info!("Processing sitemap URL: {}", sitemap_url);
 
+        if raw_urls.len() == 1 {
+            let url = raw_urls[0].trim().to_string();
+            if url.starts_with("sitemap:") {
+                let sitemap_url = url[8..].to_string();
+                info!("Processing sitemap URL: {}", sitemap_url);
                 match scraper::extract_urls_from_sitemap(&sitemap_url).await {
                     Ok(sitemap_urls) => {
                         info!("Extracted {} URLs from sitemap", sitemap_urls.len());
                         urls_to_scrape.extend(sitemap_urls);
                     }
-                    Err(e) => {
-                        error!("Error extracting URLs from sitemap {}: {}", sitemap_url, e);
-                    }
+                    Err(e) => error!("Error extracting URLs from sitemap {}: {}", sitemap_url, e),
                 }
             } else {
-                urls_to_scrape.push(url);
+                // Try to discover sitemap automatically
+                info!("Checking for sitemap at: {}", url);
+                if let Some(sitemap_url) = scraper::discover_sitemap_url(&url).await {
+                    match scraper::extract_urls_from_sitemap(&sitemap_url).await {
+                        Ok(sitemap_urls) => {
+                            println!("\n🗺️ Found sitemap at: {}", sitemap_url);
+                            println!("📊 Contains {} URLs.", sitemap_urls.len());
+                            println!("First 5 URLs:");
+                            for u in sitemap_urls.iter().take(5) {
+                                println!("  - {}", u);
+                            }
+                            if sitemap_urls.len() > 5 {
+                                println!("  ... and {} more", sitemap_urls.len() - 5);
+                            }
+                            print!(
+                                "\nScrape all {} URLs from sitemap? (y/N): ",
+                                sitemap_urls.len()
+                            );
+                            io::stdout().flush().unwrap();
+                            let mut confirm = String::new();
+                            io::stdin().read_line(&mut confirm).unwrap();
+
+                            if confirm.trim().to_lowercase() == "y" {
+                                info!(
+                                    "User confirmed. Scraping all {} URLs from sitemap.",
+                                    sitemap_urls.len()
+                                );
+                                urls_to_scrape.extend(sitemap_urls);
+                            } else {
+                                info!("User declined. Scraping only the single URL: {}", url);
+                                urls_to_scrape.push(url);
+                            }
+                        }
+                        Err(e) => {
+                            warn!("Failed to extract URLs from discovered sitemap: {}", e);
+                            urls_to_scrape.push(url);
+                        }
+                    }
+                } else {
+                    urls_to_scrape.push(url);
+                }
+            }
+        } else {
+            // Multiple URLs: process normally
+            for url in raw_urls {
+                if url.trim().starts_with("sitemap:") {
+                    let sitemap_url = url.trim()[8..].to_string();
+                    info!("Processing sitemap URL: {}", sitemap_url);
+                    match scraper::extract_urls_from_sitemap(&sitemap_url).await {
+                        Ok(sitemap_urls) => {
+                            info!("Extracted {} URLs from sitemap", sitemap_urls.len());
+                            urls_to_scrape.extend(sitemap_urls);
+                        }
+                        Err(e) => {
+                            error!("Error extracting URLs from sitemap {}: {}", sitemap_url, e)
+                        }
+                    }
+                } else {
+                    urls_to_scrape.push(url);
+                }
             }
         }
 
