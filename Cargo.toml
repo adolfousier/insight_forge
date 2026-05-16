@@ -2,7 +2,7 @@
 name = "insight_forge_server"
 version = "0.3.42"
 edition = "2024"
-authors = ["Adolfo Usier <adolfo@meetneura.ai>"]
+authors = ["Adolfo Usier <adolfousier@gmail.com>"]
 description = "Insight Forge is a powerful web scraper and content processing server built with Actix-web."
 
 [[bin]]

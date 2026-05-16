@@ -3,22 +3,22 @@ mod api;
 mod handlers;
 mod utils;
 
+use crate::api::init_routes;
 use crate::api::security::auth::route::ApiKey;
 use crate::handlers::chat_groq;
 use crate::handlers::faq_writer;
 use crate::handlers::file_utils;
 use crate::handlers::scraper;
+use crate::handlers::user_input::get_user_input;
 use crate::utils::environment_settings::EnvironmentSettings;
-use crate::handlers::user_input::get_user_input; 
 use crate::utils::format_duration::format_duration;
-use crate::api::init_routes;
 
-use log::{debug, error, info, warn};
-use actix_web::{App, HttpServer};
-use actix_web::web::Data;
 use actix_cors::Cors;
-use anyhow::{Context, Result};
 use actix_web::http::header::HeaderName;
+use actix_web::web::Data;
+use actix_web::{App, HttpServer};
+use anyhow::{Context, Result};
+use log::{debug, error, info, warn};
 use std::fs;
 
 use std::path::Path;
@@ -41,13 +41,16 @@ async fn main() -> Result<()> {
         // Start the Actix‑web API server.
         let bind_address = format!("0.0.0.0:{}", env_settings.app_port);
         info!("Starting API server at http://{}", bind_address);
-        
+
         // Extract the allowed origin from settings
         let allowed_origin = env_settings.if_ui_base_url.clone();
         info!("Primary allowed CORS origin: {}", allowed_origin);
 
         let openai_compatible_api_url_origin = env_settings.openai_compatible_api_url.clone();
-        info!("Secondary allowed CORS origin: {}", openai_compatible_api_url_origin);
+        info!(
+            "Secondary allowed CORS origin: {}",
+            openai_compatible_api_url_origin
+        );
 
         HttpServer::new(move || {
             // Clone the allowed_origin for use in the closure
@@ -61,32 +64,32 @@ async fn main() -> Result<()> {
                     let allowed_origin_bytes = allowed_origin.as_bytes();
                     let openai_compatible_api_url_bytes = openai_compatible_api_url.as_bytes();
                     let localhost_bytes = b"http://localhost:3000";
-                    
+
                     // Log the incoming origin for debugging
                     if let Ok(origin_text) = std::str::from_utf8(origin_str) {
                         debug!("Received request from origin: {}", origin_text);
                     }
-                    
+
                     // Check if the origin matches any of our allowed origins
-                    let is_allowed = origin_str == allowed_origin_bytes || 
-                                    origin_str == openai_compatible_api_url_bytes ||
-                                    origin_str == localhost_bytes;
-                    
+                    let is_allowed = origin_str == allowed_origin_bytes
+                        || origin_str == openai_compatible_api_url_bytes
+                        || origin_str == localhost_bytes;
+
                     if is_allowed {
-                        debug!("CORS: Allowing origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+                        debug!(
+                            "CORS: Allowing origin: {:?}",
+                            std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8")
+                        );
                     } else {
-                        debug!("CORS: Blocking origin: {:?}", std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8"));
+                        debug!(
+                            "CORS: Blocking origin: {:?}",
+                            std::str::from_utf8(origin_str).unwrap_or("invalid UTF-8")
+                        );
                     }
-                    
+
                     is_allowed
                 })
-                .allowed_methods(vec![
-                    "GET",
-                    "POST",
-                    "PUT",
-                    "DELETE",
-                    "OPTIONS",
-                ])
+                .allowed_methods(vec!["GET", "POST", "PUT", "DELETE", "OPTIONS"])
                 .allowed_headers(vec![
                     HeaderName::from_static("authorization"),
                     HeaderName::from_static("accept"),
@@ -99,57 +102,51 @@ async fn main() -> Result<()> {
                 ])
                 .supports_credentials()
                 .max_age(3600);
-            
+
             info!("CORS configuration initialized");
-            
+
             App::new()
                 .app_data(Data::new(env_settings.clone()))
                 .wrap(cors)
                 .wrap(ApiKey)
                 .configure(init_routes::init_routes)
-            
-            })
-            .bind(bind_address)?
-            .run()
+        })
+        .bind(bind_address)?
+        .run()
         .await?;
-        
+
         Ok(())
     } else {
         // CLI Mode: Continue with your scraping logic.
         // Get user input from the CLI.
         let (dir_name, faq_count, raw_urls) = get_user_input()?;
-    
+
         // Create base directories.
         let content_base_path = Path::new("./server/data/scrape_content").join(&dir_name);
         let markdown_dir = content_base_path.join("structured_markdown");
         let cleaned_dir = content_base_path.join("raw_text_cleaned");
         let full_dir = content_base_path.join("raw_html");
-        
+
         // Create required directories.
-        let required_dirs = vec![
-            &content_base_path,
-            &markdown_dir,
-            &cleaned_dir,
-            &full_dir,
-        ];
-        
+        let required_dirs = vec![&content_base_path, &markdown_dir, &cleaned_dir, &full_dir];
+
         for dir in &required_dirs {
             fs::create_dir_all(dir).context("Failed to create content subdirectory")?;
         }
-        
+
         // Create FAQ directory only if enabled.
         let faq_dir = content_base_path.join("faq");
         if env_settings.faq_enabled {
             fs::create_dir_all(&faq_dir).context("Failed to create FAQ directory")?;
         }
-    
+
         // Process URLs—extract from sitemap if necessary.
         let mut urls_to_scrape = Vec::new();
         for url in raw_urls {
             if url.trim().starts_with("sitemap:") {
                 let sitemap_url = url.trim()[8..].to_string(); // Remove the "sitemap:" prefix
                 info!("Processing sitemap URL: {}", sitemap_url);
-                
+
                 match scraper::extract_urls_from_sitemap(&sitemap_url).await {
                     Ok(sitemap_urls) => {
                         info!("Extracted {} URLs from sitemap", sitemap_urls.len());
@@ -163,11 +160,11 @@ async fn main() -> Result<()> {
                 urls_to_scrape.push(url);
             }
         }
-    
+
         // Start timing the scraping process.
         let scraping_start = Instant::now();
         info!("Starting to scrape {} URLs...", urls_to_scrape.len());
-    
+
         // Scrape each URL.
         let mut scraped_count = 0;
         let mut skipped_count = 0;
@@ -178,17 +175,22 @@ async fn main() -> Result<()> {
             let full_path = full_dir.join(format!("{}.md", filename));
             let cleaned_path = cleaned_dir.join(format!("{}.md", filename));
             let markdown_path = markdown_dir.join(format!("{}.md", filename));
-    
+
             if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
-                info!("Scraping URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
-    
+                info!(
+                    "Scraping URL {}/{}: {}",
+                    index + 1,
+                    urls_to_scrape.len(),
+                    url
+                );
+
                 let (full_content, cleaned_content, markdown_content, page_count) =
                     scraper::scrape_url(url).await?;
-    
+
                 fs::write(&full_path, &full_content)?;
                 fs::write(&cleaned_path, &cleaned_content)?;
                 fs::write(&markdown_path, &markdown_content)?;
-    
+
                 println!(
                     "Saved content for URL {} to {:?}, {:?}, and {:?}",
                     index + 1,
@@ -196,11 +198,16 @@ async fn main() -> Result<()> {
                     cleaned_path,
                     markdown_path
                 );
-                
+
                 scraped_count += 1;
                 total_pages_processed += page_count;
             } else {
-                info!("Files already exist for URL {}/{}: {}", index + 1, urls_to_scrape.len(), url);
+                info!(
+                    "Files already exist for URL {}/{}: {}",
+                    index + 1,
+                    urls_to_scrape.len(),
+                    url
+                );
                 skipped_count += 1;
             }
         }
@@ -216,28 +223,29 @@ async fn main() -> Result<()> {
         info!("📄 Total pages processed: {}", total_pages_processed);
         info!("Total scraping time: {}", formatted_duration);
         info!("---------------------------\n");
-    
+
         // Generate FAQs only if enabled.
         if env_settings.faq_enabled {
             info!("Starting FAQ generation process...");
-            let mut groq_client = chat_groq::GroqClient::new(env_settings.groq_api_key.clone(), faq_count);
-    
+            let mut groq_client =
+                chat_groq::GroqClient::new(env_settings.groq_api_key.clone(), faq_count);
+
             let entries: Vec<_> = fs::read_dir(&markdown_dir)?
                 .filter_map(Result::ok)
                 .filter(|entry| entry.path().extension().and_then(|s| s.to_str()) == Some("md"))
                 .collect();
-    
+
             for entry in entries {
                 let path = entry.path();
                 let filename_without_ext = path.file_stem().unwrap().to_str().unwrap();
                 let faq_filename = format!("faq_{}.md", filename_without_ext);
                 let faq_path = faq_dir.join(&faq_filename);
-    
+
                 if !faq_path.exists() {
                     info!("Generating FAQ for {:?}", path);
                     let content = fs::read_to_string(&path)?;
                     let url = file_utils::filename_to_url(filename_without_ext);
-    
+
                     match groq_client.generate_faq_groq(&content, &url).await {
                         Ok(faq) => {
                             faq_writer::save_faq_to_file(&faq, &faq_path)?;
@@ -254,7 +262,7 @@ async fn main() -> Result<()> {
         } else {
             warn!("FAQ generation is disabled. Skipping FAQ creation.");
         }
-    
+
         Ok(())
     }
 }

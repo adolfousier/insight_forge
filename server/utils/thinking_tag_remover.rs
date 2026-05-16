@@ -1,7 +1,7 @@
 // utils/thinking_tag_remover.rs
 
-use regex::Regex;
 use log::info;
+use regex::Regex;
 
 pub fn remove_thinking_tags(content: &str) -> String {
     let original_len = content.len();
@@ -29,7 +29,8 @@ pub fn remove_thinking_tags(content: &str) -> String {
     let answer_open_regex = Regex::new(r"<answer>").unwrap();
     let answer_close_regex = Regex::new(r"</answer>").unwrap();
 
-    let had_answer_tags = answer_open_regex.is_match(&cleaned) || answer_close_regex.is_match(&cleaned);
+    let had_answer_tags =
+        answer_open_regex.is_match(&cleaned) || answer_close_regex.is_match(&cleaned);
     if had_answer_tags {
         info!("Removing <answer> tags (keeping content)");
         cleaned = answer_open_regex.replace_all(&cleaned, "").to_string();
@@ -42,27 +43,47 @@ pub fn remove_thinking_tags(content: &str) -> String {
 
     // Remove opening markdown fence (```markdown or ```md)
     if final_result.starts_with("```markdown") {
-        final_result = final_result.strip_prefix("```markdown").unwrap().trim_start().to_string();
+        final_result = final_result
+            .strip_prefix("```markdown")
+            .unwrap()
+            .trim_start()
+            .to_string();
         info!("Removed opening ```markdown fence");
     } else if final_result.starts_with("```md") {
-        final_result = final_result.strip_prefix("```md").unwrap().trim_start().to_string();
+        final_result = final_result
+            .strip_prefix("```md")
+            .unwrap()
+            .trim_start()
+            .to_string();
         info!("Removed opening ```md fence");
     } else if final_result.starts_with("```") {
-        final_result = final_result.strip_prefix("```").unwrap().trim_start().to_string();
+        final_result = final_result
+            .strip_prefix("```")
+            .unwrap()
+            .trim_start()
+            .to_string();
         info!("Removed opening ``` fence");
     }
 
     // Remove closing markdown fence
     if final_result.ends_with("```") {
-        final_result = final_result.strip_suffix("```").unwrap().trim_end().to_string();
+        final_result = final_result
+            .strip_suffix("```")
+            .unwrap()
+            .trim_end()
+            .to_string();
         info!("Removed closing ``` fence");
     }
 
     let final_len = final_result.len();
 
     if original_len != final_len {
-        info!("Content cleaned: {} -> {} characters ({} removed)",
-              original_len, final_len, original_len - final_len);
+        info!(
+            "Content cleaned: {} -> {} characters ({} removed)",
+            original_len,
+            final_len,
+            original_len - final_len
+        );
     }
 
     final_result
@@ -109,8 +130,10 @@ mod tests {
 
     #[test]
     fn test_remove_unwanted_phrases() {
-        let input = "--- Page 1 ---\n\nContent here\n\nLet me know if you need further refinements!";
-        let expected = "--- Page 1 ---\n\nContent here\n\nLet me know if you need further refinements!";
+        let input =
+            "--- Page 1 ---\n\nContent here\n\nLet me know if you need further refinements!";
+        let expected =
+            "--- Page 1 ---\n\nContent here\n\nLet me know if you need further refinements!";
         assert_eq!(remove_thinking_tags(input), expected);
     }
 
@@ -130,7 +153,8 @@ mod tests {
 
     #[test]
     fn test_remove_think_and_answer_tags() {
-        let input = "<think>Thinking here...</think><answer>--- Page 1 ---\n\nActual content here</answer>";
+        let input =
+            "<think>Thinking here...</think><answer>--- Page 1 ---\n\nActual content here</answer>";
         let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
     }

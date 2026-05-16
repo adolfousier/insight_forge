@@ -1,7 +1,7 @@
 // utils/vision_stats.rs
 
+use log::{error, info, warn};
 use std::time::{Duration, Instant};
-use log::{info, warn, error};
 
 #[derive(Debug, Clone)]
 pub struct PageResult {
@@ -34,7 +34,10 @@ impl VisionStats {
     }
 
     pub fn start_document(&mut self, document_name: String, total_pages: usize) {
-        info!("📄 Starting vision processing for document: {} ({} pages)", document_name, total_pages);
+        info!(
+            "📄 Starting vision processing for document: {} ({} pages)",
+            document_name, total_pages
+        );
         self.documents.push(DocumentStats {
             document_name,
             start_time: Instant::now(),
@@ -46,7 +49,7 @@ impl VisionStats {
     pub fn record_page_result(&mut self, page_num: usize, duration: Duration, content: &str) {
         if let Some(current_doc) = self.documents.last_mut() {
             let (success, failure_reason) = Self::analyze_content(content);
-            
+
             let result = PageResult {
                 page_num,
                 duration,
@@ -55,12 +58,19 @@ impl VisionStats {
             };
 
             if success {
-                info!("✅ Page {} completed in {:.2}s ({} chars)", 
-                      page_num, duration.as_secs_f64(), content.len());
+                info!(
+                    "✅ Page {} completed in {:.2}s ({} chars)",
+                    page_num,
+                    duration.as_secs_f64(),
+                    content.len()
+                );
             } else {
-                warn!("❌ Page {} failed in {:.2}s - {}", 
-                      page_num, duration.as_secs_f64(), 
-                      failure_reason.unwrap_or_else(|| "Unknown error".to_string()));
+                warn!(
+                    "❌ Page {} failed in {:.2}s - {}",
+                    page_num,
+                    duration.as_secs_f64(),
+                    failure_reason.unwrap_or_else(|| "Unknown error".to_string())
+                );
             }
 
             current_doc.page_results.push(result);
@@ -70,15 +80,26 @@ impl VisionStats {
     pub fn finish_document(&mut self) {
         if let Some(current_doc) = self.documents.last() {
             let doc_duration = current_doc.start_time.elapsed();
-            let successful_pages = current_doc.page_results.iter().filter(|p| p.success).count();
+            let successful_pages = current_doc
+                .page_results
+                .iter()
+                .filter(|p| p.success)
+                .count();
             let failed_pages = current_doc.total_pages - successful_pages;
-            
-            info!("📊 Document '{}' completed in {:.2}s - {}/{} pages successful", 
-                  current_doc.document_name, doc_duration.as_secs_f64(), 
-                  successful_pages, current_doc.total_pages);
-            
+
+            info!(
+                "📊 Document '{}' completed in {:.2}s - {}/{} pages successful",
+                current_doc.document_name,
+                doc_duration.as_secs_f64(),
+                successful_pages,
+                current_doc.total_pages
+            );
+
             if failed_pages > 0 {
-                warn!("⚠️  {} pages failed in document '{}'", failed_pages, current_doc.document_name);
+                warn!(
+                    "⚠️  {} pages failed in document '{}'",
+                    failed_pages, current_doc.document_name
+                );
             }
         }
     }
@@ -87,7 +108,9 @@ impl VisionStats {
         let total_duration = self.overall_start.elapsed();
         let total_documents = self.documents.len();
         let total_pages: usize = self.documents.iter().map(|d| d.total_pages).sum();
-        let successful_pages: usize = self.documents.iter()
+        let successful_pages: usize = self
+            .documents
+            .iter()
             .map(|d| d.page_results.iter().filter(|p| p.success).count())
             .sum();
         let failed_pages = total_pages - successful_pages;
@@ -95,22 +118,31 @@ impl VisionStats {
         info!("🎯 VISION PROCESSING SUMMARY");
         info!("⏱️  Total time: {:.2}s", total_duration.as_secs_f64());
         info!("📚 Documents processed: {}", total_documents);
-        info!("📄 Total pages: {} (✅ {} successful, ❌ {} failed)", 
-              total_pages, successful_pages, failed_pages);
+        info!(
+            "📄 Total pages: {} (✅ {} successful, ❌ {} failed)",
+            total_pages, successful_pages, failed_pages
+        );
 
         if failed_pages > 0 {
             error!("🚨 FAILURE BREAKDOWN:");
             for doc in &self.documents {
-                let doc_failures: Vec<_> = doc.page_results.iter()
-                    .filter(|p| !p.success)
-                    .collect();
-                
+                let doc_failures: Vec<_> = doc.page_results.iter().filter(|p| !p.success).collect();
+
                 if !doc_failures.is_empty() {
-                    error!("  📄 {}: {} failed pages", doc.document_name, doc_failures.len());
+                    error!(
+                        "  📄 {}: {} failed pages",
+                        doc.document_name,
+                        doc_failures.len()
+                    );
                     for failure in doc_failures {
-                        error!("    - Page {}: {}", 
-                               failure.page_num, 
-                               failure.failure_reason.as_ref().unwrap_or(&"Unknown error".to_string()));
+                        error!(
+                            "    - Page {}: {}",
+                            failure.page_num,
+                            failure
+                                .failure_reason
+                                .as_ref()
+                                .unwrap_or(&"Unknown error".to_string())
+                        );
                     }
                 }
             }
@@ -118,13 +150,19 @@ impl VisionStats {
 
         // Performance stats
         if successful_pages > 0 {
-            let avg_time_per_page: f64 = self.documents.iter()
+            let avg_time_per_page: f64 = self
+                .documents
+                .iter()
                 .flat_map(|d| &d.page_results)
                 .filter(|p| p.success)
                 .map(|p| p.duration.as_secs_f64())
-                .sum::<f64>() / successful_pages as f64;
-            
-            info!("📈 Average time per successful page: {:.2}s", avg_time_per_page);
+                .sum::<f64>()
+                / successful_pages as f64;
+
+            info!(
+                "📈 Average time per successful page: {:.2}s",
+                avg_time_per_page
+            );
         }
     }
 
@@ -161,7 +199,9 @@ impl VisionStats {
             return (false, Some("Capability limitation response".to_string()));
         }
 
-        if content_lower.contains("without the image") || content_lower.contains("image were visible") {
+        if content_lower.contains("without the image")
+            || content_lower.contains("image were visible")
+        {
             return (false, Some("Image not received by API".to_string()));
         }
 

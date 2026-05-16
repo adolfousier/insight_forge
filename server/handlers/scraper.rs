@@ -1,25 +1,25 @@
 // handlers::scraper.rs
 
+use crate::handlers::file_utils;
 use crate::handlers::pdf;
 use crate::handlers::pdf_vision::PdfVisionProcessor;
 use crate::handlers::vision_client::VisionClient;
-use crate::handlers::file_utils;
-use crate::utils::html_content_cleaner::{clean_content, ContentCleanerConfig};
-use crate::utils::html_to_md;
 use crate::utils::environment_settings::EnvironmentSettings;
+use crate::utils::html_content_cleaner::{ContentCleanerConfig, clean_content};
+use crate::utils::html_to_md;
 use anyhow::{Context, Result};
+use headless_chrome::{Browser, LaunchOptionsBuilder};
+use log::{error, info, warn};
 use regex::Regex;
 use reqwest;
+use roxmltree::{Document, NodeType};
 use scraper::ElementRef;
 use scraper::{Html, Selector};
-use headless_chrome::{Browser, LaunchOptionsBuilder};
-use tokio::time::{sleep, Duration};
-use url::Url;
-use roxmltree::{Document, NodeType};
+use std::ffi::OsStr;
 use std::future::Future;
 use std::pin::Pin;
-use std::ffi::OsStr;
-use log::{error, info, warn};
+use tokio::time::{Duration, sleep};
+use url::Url;
 
 // Type alias for the boxed future
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -32,7 +32,8 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String, usize)> {
 
     if path.ends_with(".pdf") {
         let document_name = file_utils::url_to_filename(url);
-        let (extracted_text, page_count) = scrape_pdf_with_name(url, &document_name, &settings).await?;
+        let (extracted_text, page_count) =
+            scrape_pdf_with_name(url, &document_name, &settings).await?;
 
         // INFO: Clean for plain text version
         let clean_config = ContentCleanerConfig {
@@ -48,7 +49,12 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String, usize)> {
         // INFO: For PDF with vision extraction, use the extracted text as markdown
         let markdown_content = extracted_text.clone();
 
-        Ok((extracted_text, cleaned_content, markdown_content, page_count))
+        Ok((
+            extracted_text,
+            cleaned_content,
+            markdown_content,
+            page_count,
+        ))
     } else {
         // INFO: Get the raw HTML first
         let html_content = fetch_html_content(url).await?;
@@ -95,14 +101,17 @@ fn extract_urls_from_sitemap_boxed<'a>(sitemap_url: &'a str) -> BoxFuture<'a, Re
             .send()
             .await
             .context("Failed to fetch sitemap")?;
-        
-        let content = response.text().await.context("Failed to read sitemap content")?;
-        
+
+        let content = response
+            .text()
+            .await
+            .context("Failed to read sitemap content")?;
+
         // INFO: Check if this is a sitemap index (which contains links to other sitemaps)
         if content.contains("<sitemapindex") {
             return extract_urls_from_sitemap_index(&content, sitemap_url).await;
         }
-        
+
         // Regular sitemap
         extract_urls_from_sitemap_content(&content)
     })
@@ -113,10 +122,14 @@ async fn extract_urls_from_sitemap_index(content: &str, base_url: &str) -> Resul
     let doc = Document::parse(content).context("Failed to parse sitemap index XML")?;
     let mut all_urls = Vec::new();
     let base_parsed = Url::parse(base_url).ok();
-    
+
     // Find all sitemap locations
     for node in doc.descendants() {
-        if node.has_tag_name("loc") && node.first_child().map_or(false, |n| n.node_type() == NodeType::Text) {
+        if node.has_tag_name("loc")
+            && node
+                .first_child()
+                .map_or(false, |n| n.node_type() == NodeType::Text)
+        {
             if let Some(sitemap_url) = node.text() {
                 let sitemap_url = if let Some(base) = &base_parsed {
                     if !sitemap_url.starts_with("http") {
@@ -130,24 +143,24 @@ async fn extract_urls_from_sitemap_index(content: &str, base_url: &str) -> Resul
                 } else {
                     sitemap_url.to_string()
                 };
-                
+
                 info!("Processing nested sitemap: {}", sitemap_url);
                 match extract_urls_from_sitemap_boxed(&sitemap_url).await {
                     Ok(urls) => {
                         info!("  - Found {} URLs in nested sitemap", urls.len());
                         all_urls.extend(urls);
-                    },
+                    }
                     Err(e) => {
                         eprintln!("  - Error processing nested sitemap {}: {}", sitemap_url, e);
                     }
                 }
-                
+
                 // Add a small delay to avoid overloading the server
                 sleep(Duration::from_millis(500)).await;
             }
         }
     }
-    
+
     Ok(all_urls)
 }
 
@@ -155,10 +168,14 @@ async fn extract_urls_from_sitemap_index(content: &str, base_url: &str) -> Resul
 fn extract_urls_from_sitemap_content(content: &str) -> Result<Vec<String>> {
     let doc = Document::parse(content).context("Failed to parse sitemap XML")?;
     let mut urls = Vec::new();
-    
+
     // Find all URL locations
     for node in doc.descendants() {
-        if node.has_tag_name("loc") && node.first_child().map_or(false, |n| n.node_type() == NodeType::Text) {
+        if node.has_tag_name("loc")
+            && node
+                .first_child()
+                .map_or(false, |n| n.node_type() == NodeType::Text)
+        {
             if let Some(url) = node.text() {
                 // Optional: Filter URLs based on criteria
                 if !url.ends_with(".xml") && !url.ends_with(".jpg") && !url.ends_with(".png") {
@@ -167,7 +184,7 @@ fn extract_urls_from_sitemap_content(content: &str) -> Result<Vec<String>> {
             }
         }
     }
-    
+
     Ok(urls)
 }
 
@@ -388,8 +405,8 @@ fn extract_main_content(html: &str) -> Result<String> {
 // INFO: Fetches raw HTML content using headless_chrome
 async fn fetch_html_content(url: &str) -> Result<String> {
     info!(" Setting up headless Chrome browser");
-    
-    // Set up browser launch options
+
+    // Set up browser launch options with stealth configuration
     let options = LaunchOptionsBuilder::default()
         .headless(true)
         .enable_gpu(false)
@@ -399,11 +416,15 @@ async fn fetch_html_content(url: &str) -> Result<String> {
             OsStr::new("--disable-dev-shm-usage"),
             OsStr::new("--disable-extensions"),
             OsStr::new("--disable-setuid-sandbox"),
-            OsStr::new("--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
+            OsStr::new("--disable-blink-features=AutomationControlled"),
+            OsStr::new("--disable-infobars"),
+            OsStr::new("--window-size=1920,1080"),
+            OsStr::new("--headless=new"),
+            OsStr::new("--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
         ])
         .build()
         .map_err(|e| anyhow::anyhow!("Failed to build Chrome launch options: {}", e))?;
-    
+
     // Launch the browser with retry mechanism
     let mut retry_count = 0;
     let max_retries = 3;
@@ -413,19 +434,22 @@ async fn fetch_html_content(url: &str) -> Result<String> {
             Ok(b) => {
                 info!(" Successfully launched Chrome browser");
                 break b;
-            },
+            }
             Err(_) => {
                 retry_count += 1;
-                error!(" Failed to launch Chrome browser (attempt {}/{}):", 
-                         retry_count, max_retries);
+                error!(
+                    " Failed to launch Chrome browser (attempt {}/{}):",
+                    retry_count, max_retries
+                );
 
-                
                 if retry_count >= max_retries {
                     error!(" Max retries reached. Giving up on Chrome browser launch.");
-                    return Err(anyhow::anyhow!("Failed to launch Chrome browser after {} attempts", 
-                                              max_retries));
+                    return Err(anyhow::anyhow!(
+                        "Failed to launch Chrome browser after {} attempts",
+                        max_retries
+                    ));
                 }
-                
+
                 // Wait before retrying
                 info!(" Waiting 2 seconds before retry...");
                 sleep(Duration::from_secs(2)).await;
@@ -435,25 +459,58 @@ async fn fetch_html_content(url: &str) -> Result<String> {
 
     // Create a new tab
     info!(" Creating new tab");
-    let tab = browser.new_tab()
+    let tab = browser
+        .new_tab()
         .map_err(|e| anyhow::anyhow!("Failed to create new tab: {}", e))?;
 
-    // Navigate to the URL
-    info!(" Navigating to URL: {}", url);
-    tab.navigate_to(url)
-        .map_err(|e| anyhow::anyhow!("Failed to navigate to URL: {}", e))?;
-
-    // Wait for page to load completely
-    info!(" Waiting for page to load");
-    tab.wait_until_navigated()
-        .map_err(|e| anyhow::anyhow!("Failed to wait for navigation: {}", e))?;
+    // Navigate to the URL with retry logic
+    let mut nav_retries = 0;
+    let max_nav_retries = 3;
+    loop {
+        info!(
+            " Navigating to URL: {} (attempt {}/{})",
+            url,
+            nav_retries + 1,
+            max_nav_retries
+        );
+        match tab.navigate_to(url) {
+            Ok(_) => {
+                // Wait for page to load completely
+                info!(" Waiting for page to load");
+                if let Err(e) = tab.wait_until_navigated() {
+                    nav_retries += 1;
+                    if nav_retries >= max_nav_retries {
+                        return Err(anyhow::anyhow!(
+                            "Failed to wait for navigation after {} attempts: {}",
+                            max_nav_retries,
+                            e
+                        ));
+                    }
+                    warn!(" Navigation wait failed, retrying... ({})", e);
+                    sleep(Duration::from_secs(2)).await;
+                    continue;
+                }
+                break;
+            }
+            Err(e) => {
+                nav_retries += 1;
+                if nav_retries >= max_nav_retries {
+                    return Err(anyhow::anyhow!(
+                        "Failed to navigate to URL after {} attempts: {}",
+                        max_nav_retries,
+                        e
+                    ));
+                }
+                warn!(" Navigation failed, retrying in 2s... ({})", e);
+                sleep(Duration::from_secs(2)).await;
+            }
+        }
+    }
 
     // Scroll to bottom to trigger any lazy-loaded content
     info!(" Scrolling to bottom of page");
-    tab.evaluate(
-        "window.scrollTo(0, document.body.scrollHeight);", 
-        true
-    ).map_err(|e| anyhow::anyhow!("Failed to scroll page: {}", e))?;
+    tab.evaluate("window.scrollTo(0, document.body.scrollHeight);", true)
+        .map_err(|e| anyhow::anyhow!("Failed to scroll page: {}", e))?;
 
     // Wait for dynamic content to load
     info!(" Waiting for dynamic content to load");
@@ -461,24 +518,25 @@ async fn fetch_html_content(url: &str) -> Result<String> {
 
     // Capture the final page source
     info!(" Capturing page source");
-    let page_source = tab.get_content()
+    let page_source = tab
+        .get_content()
         .map_err(|e| anyhow::anyhow!("Failed to get page content: {}", e))?;
 
     info!(" Successfully captured page source");
     Ok(page_source)
 }
 
-
-
 // INFO: Handles PDF content extraction and cleaning, returns (content, page_count)
-async fn scrape_pdf_with_name(url: &str, document_name: &str, settings: &EnvironmentSettings) -> Result<(String, usize)> {
+async fn scrape_pdf_with_name(
+    url: &str,
+    document_name: &str,
+    settings: &EnvironmentSettings,
+) -> Result<(String, usize)> {
     let pdf_content = if url.starts_with("file://") {
         // Handle local file URLs
         let file_path = url.strip_prefix("file://").unwrap();
-        let decoded_path = urlencoding::decode(file_path)
-            .context("Failed to decode file path")?;
-        std::fs::read(&*decoded_path)
-            .context("Failed to read local PDF file")?
+        let decoded_path = urlencoding::decode(file_path).context("Failed to decode file path")?;
+        std::fs::read(&*decoded_path).context("Failed to read local PDF file")?
     } else {
         // Handle remote URLs
         let response = reqwest::get(url).await.context("Failed to fetch PDF")?;
@@ -500,24 +558,46 @@ async fn scrape_pdf_with_name(url: &str, document_name: &str, settings: &Environ
 }
 
 // INFO: Process PDF using vision extraction, returns (content, page_count)
-async fn process_pdf_with_vision(pdf_content: &[u8], document_name: &str, settings: &EnvironmentSettings) -> Result<(String, usize)> {
+async fn process_pdf_with_vision(
+    pdf_content: &[u8],
+    document_name: &str,
+    settings: &EnvironmentSettings,
+) -> Result<(String, usize)> {
     info!("🔍 Processing PDF with vision extraction");
 
     // Convert PDF pages to images with storage, with fallback handling
-    let images = match PdfVisionProcessor::convert_pdf_pages_to_images_with_storage(pdf_content, document_name, settings) {
+    let images = match PdfVisionProcessor::convert_pdf_pages_to_images_with_storage(
+        pdf_content,
+        document_name,
+        settings,
+    ) {
         Ok(images) => images,
         Err(e) => {
-            warn!("Primary PDF processing failed: {}. Attempting fallback method.", e);
+            warn!(
+                "Primary PDF processing failed: {}. Attempting fallback method.",
+                e
+            );
 
             // Try command-line tools as fallback
-            match PdfVisionProcessor::convert_pdf_with_fallback(pdf_content, document_name, settings) {
+            match PdfVisionProcessor::convert_pdf_with_fallback(
+                pdf_content,
+                document_name,
+                settings,
+            ) {
                 Ok(fallback_images) => {
                     info!("Successfully switched to command-line tools for PDF processing");
                     fallback_images
-                },
+                }
                 Err(fallback_error) => {
-                    error!("Both pdf2image and command-line fallback failed. pdf2image: {}. fallback: {}", e, fallback_error);
-                    return Err(anyhow::anyhow!("Failed to process PDF with both methods: pdf2image failed with '{}', command-line fallback failed with '{}'", e, fallback_error));
+                    error!(
+                        "Both pdf2image and command-line fallback failed. pdf2image: {}. fallback: {}",
+                        e, fallback_error
+                    );
+                    return Err(anyhow::anyhow!(
+                        "Failed to process PDF with both methods: pdf2image failed with '{}', command-line fallback failed with '{}'",
+                        e,
+                        fallback_error
+                    ));
                 }
             }
         }
@@ -530,7 +610,9 @@ async fn process_pdf_with_vision(pdf_content: &[u8], document_name: &str, settin
     // Create vision client and start document tracking
     let mut vision_client = VisionClient::new(settings.clone());
     vision_client.set_current_document(document_name.to_string());
-    vision_client.stats.start_document(document_name.to_string(), images.len());
+    vision_client
+        .stats
+        .start_document(document_name.to_string(), images.len());
 
     let mut page_results = Vec::new();
     let total_pages = images.len();
@@ -544,24 +626,30 @@ async fn process_pdf_with_vision(pdf_content: &[u8], document_name: &str, settin
         PdfVisionProcessor::log_pdf_page_info(page_num, image_data.len());
 
         // Send to vision API with total page count for context
-        match vision_client.send_image_to_vision_api(image_base64, page_num, total_pages).await {
+        match vision_client
+            .send_image_to_vision_api(image_base64, page_num, total_pages)
+            .await
+        {
             Ok(result) => {
                 page_results.push(result);
             }
             Err(e) => {
                 error!("Failed to process page {}/{}: {}", page_num, total_pages, e);
                 // Push error message as placeholder and continue processing
-                let error_placeholder = format!("ERROR: Failed to process page {}/{} after all retries", page_num, total_pages);
+                let error_placeholder = format!(
+                    "ERROR: Failed to process page {}/{} after all retries",
+                    page_num, total_pages
+                );
                 page_results.push(error_placeholder);
             }
         }
-        
+
         // Add small delay to avoid overwhelming the API
         if i < images.len() - 1 {
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
     }
-    
+
     // Finish document tracking
     vision_client.stats.finish_document();
 

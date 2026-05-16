@@ -1,10 +1,10 @@
-use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
-use serde_json::json;
-use log::{error, debug};
-use chrono::Utc;
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine;
 use crate::utils::environment_settings::EnvironmentSettings;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use chrono::Utc;
+use log::{debug, error};
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
+use serde_json::json;
 
 pub async fn track_interaction(
     request_id: &str,
@@ -17,28 +17,24 @@ pub async fn track_interaction(
     is_error: bool,
     model_name: Option<&str>,
     tokens_used: Option<u32>,
-    trace_name: Option<&str>,  // New parameter for configurable trace name
+    trace_name: Option<&str>, // New parameter for configurable trace name
 ) -> Result<(), Box<dyn std::error::Error>> {
     let environment_settings = EnvironmentSettings::new();
     let client = reqwest::Client::new();
     let mut headers = HeaderMap::new();
-    
+
     let auth_string = format!(
-        "{}:{}", 
-        environment_settings.langfuse_public_key,
-        environment_settings.langfuse_secret_key
+        "{}:{}",
+        environment_settings.langfuse_public_key, environment_settings.langfuse_secret_key
     );
     let auth_header = format!("Basic {}", STANDARD.encode(auth_string));
-    
-    headers.insert(
-        AUTHORIZATION,
-        HeaderValue::from_str(&auth_header)?,
-    );
+
+    headers.insert(AUTHORIZATION, HeaderValue::from_str(&auth_header)?);
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
 
     let now = Utc::now();
     let event_id = format!("{}-event", request_id);
-    
+
     // Use the provided trace name or fall back to the default
     let trace_name = trace_name.unwrap_or("insight_forge_user_interaction");
 
@@ -49,7 +45,7 @@ pub async fn track_interaction(
         "tokens": tokens_used,
         "raw_response": raw_response,
         "timestamp_utc": now.to_rfc3339(),
-    });    
+    });
 
     let batch_payload = json!({
         "batch": [{
@@ -89,11 +85,11 @@ pub async fn track_interaction(
     });
 
     let langfuse_url = format!(
-        "{}/api/public/ingestion", 
+        "{}/api/public/ingestion",
         environment_settings.langfuse_base_url.trim_end_matches('/')
     );
     debug!("Langfuse URL: {}", langfuse_url);
-    
+
     let response = client
         .post(&langfuse_url)
         .headers(headers)
@@ -103,14 +99,17 @@ pub async fn track_interaction(
 
     match response.status() {
         status if status.is_success() => {
-            debug!("Successfully sent trace to Langfuse for request_id: {}", request_id);
+            debug!(
+                "Successfully sent trace to Langfuse for request_id: {}",
+                request_id
+            );
             Ok(())
-        },
+        }
         status if status.as_u16() == 207 => {
             let error_text = response.text().await?;
             error!("Langfuse partial success with errors: {}", error_text);
             Err(format!("Langfuse partial success with errors: {}", error_text).into())
-        },
+        }
         _ => {
             let error_text = response.text().await?;
             error!("Langfuse API error: {}", error_text);

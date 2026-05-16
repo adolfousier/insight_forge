@@ -1,10 +1,6 @@
-
-
 use anyhow::Result;
 
 use std::io::{self, BufRead};
-
-
 
 pub fn get_user_input() -> Result<(String, usize, Vec<String>)> {
     println!("Enter name for the content directory:");
@@ -18,9 +14,11 @@ pub fn get_user_input() -> Result<(String, usize, Vec<String>)> {
     let faq_count: usize = input.trim().parse()?;
 
     println!("Please paste the URLs to scrape (1 per line) or a sitemap URL.");
-    println!("If providing a sitemap URL, prefix it with 'sitemap:' (e.g., 'sitemap:https://example.com/sitemap.xml')");
+    println!(
+        "If providing a sitemap URL, prefix it with 'sitemap:' (e.g., 'sitemap:https://example.com/sitemap.xml')"
+    );
     println!("Enter a blank line to finish:");
-    
+
     let mut urls = Vec::new();
     for line in io::stdin().lock().lines() {
         let line = line?;
@@ -32,4 +30,3 @@ pub fn get_user_input() -> Result<(String, usize, Vec<String>)> {
 
     Ok((dir_name, faq_count, urls))
 }
-

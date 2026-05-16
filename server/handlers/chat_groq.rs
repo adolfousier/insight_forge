@@ -5,8 +5,8 @@ use serde_json::json;
 use std::sync::Arc;
 use tiktoken_rs::p50k_base;
 use tokio::sync::Semaphore;
-use tokio::time::Instant;
 use tokio::time::Duration;
+use tokio::time::Instant;
 
 const MAX_TOKENS_PER_MINUTE: usize = 200000;
 const MAX_TOKENS_PER_REQUEST: usize = 32000;
@@ -35,13 +35,14 @@ impl GroqClient {
     pub async fn generate_faq_groq(&mut self, content: &str, url: &str) -> Result<String> {
         info!("Generating FAQ for URL: {}", url);
         let start_time = Instant::now();
-        
+
         let bpe = p50k_base().unwrap();
         debug!("Tokenizer initialized successfully");
-        
-        let truncated_content = truncate_content_by_tokens(content, MAX_TOKENS_PER_REQUEST / 2, &bpe);
+
+        let truncated_content =
+            truncate_content_by_tokens(content, MAX_TOKENS_PER_REQUEST / 2, &bpe);
         debug!("Content truncated to fit within token limits");
-        
+
         let payload = json!({
             "model": "openai/gpt-oss-20b",
             "messages": [
@@ -73,21 +74,34 @@ impl GroqClient {
         info!("URL: {}, Total tokens for request: {}", url, total_tokens);
 
         if total_tokens > MAX_TOKENS_PER_REQUEST {
-            error!("Content exceeds maximum allowed tokens: {} > {}", total_tokens, MAX_TOKENS_PER_REQUEST);
-            anyhow::bail!("Content exceeds maximum allowed tokens per request: {}", MAX_TOKENS_PER_REQUEST);
+            error!(
+                "Content exceeds maximum allowed tokens: {} > {}",
+                total_tokens, MAX_TOKENS_PER_REQUEST
+            );
+            anyhow::bail!(
+                "Content exceeds maximum allowed tokens per request: {}",
+                MAX_TOKENS_PER_REQUEST
+            );
         }
 
         // Wait if less than two minutes have passed since the last request
         let elapsed = self.last_request_time.elapsed();
         if elapsed < Duration::from_secs(2) {
             let wait_time = Duration::from_secs(2) - elapsed;
-            info!("Rate limiting: Waiting for {} seconds before next request", wait_time.as_secs());
+            info!(
+                "Rate limiting: Waiting for {} seconds before next request",
+                wait_time.as_secs()
+            );
             tokio::time::sleep(wait_time).await;
         }
 
         // Acquire tokens from the rate limiter
         debug!("Acquiring {} tokens from rate limiter", total_tokens);
-        let permit = self.rate_limiter.acquire_many(total_tokens as u32).await.unwrap();
+        let permit = self
+            .rate_limiter
+            .acquire_many(total_tokens as u32)
+            .await
+            .unwrap();
         debug!("Tokens acquired successfully");
 
         info!("Sending FAQ request to Groq API for URL: {}", url);
@@ -96,10 +110,14 @@ impl GroqClient {
             anyhow::bail!("Groq API key is empty or not properly set");
         }
 
-        let response = self.client
+        let response = self
+            .client
             .post("https://api.groq.com/openai/v1/chat/completions")
             .header("Content-Type", "application/json")
-            .header("Authorization", format!("Bearer {}", self.groq_api_key.trim()))
+            .header(
+                "Authorization",
+                format!("Bearer {}", self.groq_api_key.trim()),
+            )
             .json(&payload)
             .send()
             .await
@@ -109,32 +127,44 @@ impl GroqClient {
 
         let status = response.status();
         info!("Groq API response status: {}", status);
-        
-        let body = response.text().await.context("Failed to get response body")?;
+
+        let body = response
+            .text()
+            .await
+            .context("Failed to get response body")?;
 
         if !status.is_success() {
             error!("Groq API error: Status {}, Response: {}", status, body);
-            anyhow::bail!("Groq API returned non-success status code: {}. Response: {}", status, body);
+            anyhow::bail!(
+                "Groq API returned non-success status code: {}. Response: {}",
+                status,
+                body
+            );
         }
 
-        let json: serde_json::Value = serde_json::from_str(&body).context("Failed to parse JSON response")?;
+        let json: serde_json::Value =
+            serde_json::from_str(&body).context("Failed to parse JSON response")?;
         debug!("Successfully parsed JSON response");
 
-        let result = json["choices"].get(0)
+        let result = json["choices"]
+            .get(0)
             .and_then(|choice| choice["message"]["content"].as_str())
             .map(String::from)
             .context("Failed to extract content from Groq API response");
-        
+
         match &result {
             Ok(_) => {
                 let elapsed = start_time.elapsed();
-                info!("Successfully generated FAQ for URL: {} in {:?}", url, elapsed);
-            },
+                info!(
+                    "Successfully generated FAQ for URL: {} in {:?}",
+                    url, elapsed
+                );
+            }
             Err(e) => {
                 error!("Failed to extract content from Groq API response: {}", e);
             }
         }
-        
+
         // Release rate limiter permit explicitly
         drop(permit);
 
@@ -142,15 +172,22 @@ impl GroqClient {
     }
 }
 
-fn truncate_content_by_tokens(content: &str, max_tokens: usize, bpe: &tiktoken_rs::CoreBPE) -> String {
+fn truncate_content_by_tokens(
+    content: &str,
+    max_tokens: usize,
+    bpe: &tiktoken_rs::CoreBPE,
+) -> String {
     let tokens = bpe.encode_ordinary(content);
     let original_token_count = tokens.len();
     let truncated_tokens = tokens.into_iter().take(max_tokens).collect::<Vec<_>>();
     let truncated_token_count = truncated_tokens.len();
-    
+
     if truncated_token_count < original_token_count {
-        info!("Content truncated from {} to {} tokens", original_token_count, truncated_token_count);
+        info!(
+            "Content truncated from {} to {} tokens",
+            original_token_count, truncated_token_count
+        );
     }
-    
+
     bpe.decode(truncated_tokens).unwrap()
 }

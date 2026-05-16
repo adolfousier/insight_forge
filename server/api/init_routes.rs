@@ -1,8 +1,8 @@
 // File: api/init_routes.rs
 
-use actix_web::web;
-use crate::api::scrape::urls::route::scrape_urls;
 use crate::api::monitor::stream::route::stream_logs;
+use crate::api::scrape::urls::route::scrape_urls;
+use actix_web::web;
 
 /// Registers all API endpoints.
 pub fn init_routes(cfg: &mut web::ServiceConfig) {
@@ -10,6 +10,6 @@ pub fn init_routes(cfg: &mut web::ServiceConfig) {
         // This creates a scope so that the endpoint path is prefixed.
         web::scope("/v1")
             .route("/scrape/urls", web::post().to(scrape_urls))
-            .route("/monitor/logs", web::get().to(stream_logs))
+            .route("/monitor/logs", web::get().to(stream_logs)),
     );
 }

@@ -1,12 +1,12 @@
 use crate::utils::environment_settings::EnvironmentSettings;
 use actix_web::{
+    Error, HttpResponse,
     body::{BoxBody, EitherBody},
     dev::{Service, ServiceRequest, ServiceResponse, Transform},
     http::Method,
-    Error, HttpResponse,
 };
 use futures::future::LocalBoxFuture;
-use std::future::{ready, Ready};
+use std::future::{Ready, ready};
 use std::task::{Context, Poll};
 
 pub struct ApiKey;
@@ -43,8 +43,7 @@ fn constant_time_eq(a: &str, b: &str) -> bool {
     result == 0
 }
 
-impl
-<S, B> Service<ServiceRequest> for ApiKeyMiddleware<S>
+impl<S, B> Service<ServiceRequest> for ApiKeyMiddleware<S>
 where
     S: Service<ServiceRequest, Response = ServiceResponse<B>, Error = Error> + 'static,
     B: 'static,
@@ -85,14 +84,12 @@ where
                     Ok(res.map_into_left_body())
                 })
             }
-            _ => {
-                Box::pin(async move {
-                    let (http_req, _payload) = req.into_parts();
-                    let res = HttpResponse::Unauthorized()
-                        .json(serde_json::json!({"error": "Unauthorized"}));
-                    Ok(ServiceResponse::new(http_req, res).map_into_right_body())
-                })
-            }
+            _ => Box::pin(async move {
+                let (http_req, _payload) = req.into_parts();
+                let res =
+                    HttpResponse::Unauthorized().json(serde_json::json!({"error": "Unauthorized"}));
+                Ok(ServiceResponse::new(http_req, res).map_into_right_body())
+            }),
         }
     }
 }

@@ -1,27 +1,31 @@
 // handlers/pdf_vision.rs
 
+use crate::utils::environment_settings::EnvironmentSettings;
+use crate::utils::image_cache::get_cached_page_image;
 use anyhow::{Context, Result};
 use base64::{Engine as _, engine::general_purpose};
-use image::{ImageFormat, DynamicImage};
-use log::{info, error, warn};
-use pdf2image::{PDF, Pages};
+use image::{DynamicImage, ImageFormat};
+use log::{error, info, warn};
 use lopdf::Document;
+use pdf2image::{PDF, Pages};
 use pdfium_render::prelude::*;
-use std::io::Cursor;
 use std::fs;
+use std::io::Cursor;
 use std::path::Path;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tempfile::NamedTempFile;
-use crate::utils::environment_settings::EnvironmentSettings;
-use crate::utils::image_cache::get_cached_page_image;
 
 pub struct PdfVisionProcessor;
 
 impl PdfVisionProcessor {
     /// Primary PDF processing method using pdftoppm (command-line tool from poppler-utils)
     /// This is the most reliable method and should be tried first
-    pub fn convert_pdf_pages_to_images_with_storage(pdf_content: &[u8], document_name: &str, settings: &EnvironmentSettings) -> Result<Vec<Vec<u8>>> {
+    pub fn convert_pdf_pages_to_images_with_storage(
+        pdf_content: &[u8],
+        document_name: &str,
+        settings: &EnvironmentSettings,
+    ) -> Result<Vec<Vec<u8>>> {
         info!("Converting PDF pages to images using pdftoppm (primary method)");
 
         // Create PDF-specific storage directory
@@ -39,16 +43,21 @@ impl PdfVisionProcessor {
         // First, try to validate the PDF with lopdf to check for encryption issues
         match Document::load_mem(pdf_content) {
             Ok(doc) => {
-                info!("PDF validation successful with lopdf, {} pages detected", doc.get_pages().len());
+                info!(
+                    "PDF validation successful with lopdf, {} pages detected",
+                    doc.get_pages().len()
+                );
             }
             Err(e) => {
-                warn!("PDF validation failed with lopdf: {}. Attempting to process anyway.", e);
+                warn!(
+                    "PDF validation failed with lopdf: {}. Attempting to process anyway.",
+                    e
+                );
             }
         }
 
         // Write PDF content to temporary file
-        let mut temp_file = NamedTempFile::new()
-            .context("Failed to create temporary file")?;
+        let mut temp_file = NamedTempFile::new().context("Failed to create temporary file")?;
         std::io::Write::write_all(&mut temp_file, pdf_content)
             .context("Failed to write PDF to temporary file")?;
 
@@ -59,9 +68,10 @@ impl PdfVisionProcessor {
         let output = Command::new("pdftoppm")
             .args([
                 "-jpeg",
-                "-r", "200",
+                "-r",
+                "200",
                 temp_path.to_str().unwrap(),
-                &format!("{}/page", storage_path)
+                &format!("{}/page", storage_path),
             ])
             .output();
 
@@ -69,11 +79,17 @@ impl PdfVisionProcessor {
             if output.status.success() {
                 let images = Self::collect_generated_images(&storage_path)?;
                 if !images.is_empty() {
-                    info!("Successfully converted {} pages using pdftoppm (primary)", images.len());
+                    info!(
+                        "Successfully converted {} pages using pdftoppm (primary)",
+                        images.len()
+                    );
                     return Ok(images);
                 }
             } else {
-                warn!("pdftoppm failed: {}", String::from_utf8_lossy(&output.stderr));
+                warn!(
+                    "pdftoppm failed: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
             }
         } else {
             warn!("pdftoppm not available, will try fallback methods");
@@ -83,7 +99,11 @@ impl PdfVisionProcessor {
     }
 
     /// Secondary fallback: pdfium-render (Google's Pdfium library)
-    pub fn convert_pdf_with_pdfium(pdf_content: &[u8], document_name: &str, settings: &EnvironmentSettings) -> Result<Vec<Vec<u8>>> {
+    pub fn convert_pdf_with_pdfium(
+        pdf_content: &[u8],
+        document_name: &str,
+        settings: &EnvironmentSettings,
+    ) -> Result<Vec<Vec<u8>>> {
         info!("Using pdfium-render for PDF conversion (secondary fallback)");
 
         // Create PDF-specific storage directory
@@ -102,10 +122,11 @@ impl PdfVisionProcessor {
         let pdfium = Pdfium::new(
             Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path("./"))
                 .or_else(|_| Pdfium::bind_to_system_library())
-                .context("Failed to bind to Pdfium library. Ensure libpdfium is installed.")?
+                .context("Failed to bind to Pdfium library. Ensure libpdfium is installed.")?,
         );
 
-        let document = pdfium.load_pdf_from_byte_slice(pdf_content, None)
+        let document = pdfium
+            .load_pdf_from_byte_slice(pdf_content, None)
             .context("Failed to load PDF with pdfium")?;
 
         let page_count = document.pages().len();
@@ -125,15 +146,22 @@ impl PdfVisionProcessor {
             let page_num = page_index + 1;
 
             // Check if this page is already cached
-            if let Some(cached_image) = get_cached_page_image(page_num, &storage_path, settings.vision_pdf_to_img_ttl) {
-                info!("Using cached image for page {} ({} bytes)", page_num, cached_image.len());
+            if let Some(cached_image) =
+                get_cached_page_image(page_num, &storage_path, settings.vision_pdf_to_img_ttl)
+            {
+                info!(
+                    "Using cached image for page {} ({} bytes)",
+                    page_num,
+                    cached_image.len()
+                );
                 images.push(cached_image);
                 continue;
             }
 
             info!("Converting page {} of {} with pdfium", page_num, page_count);
 
-            let bitmap = page.render_with_config(&render_config)
+            let bitmap = page
+                .render_with_config(&render_config)
                 .context(format!("Failed to render page {} with pdfium", page_num))?;
 
             let dynamic_image = bitmap.as_image();
@@ -150,15 +178,26 @@ impl PdfVisionProcessor {
             }
 
             images.push(image_bytes.clone());
-            info!("Successfully converted page {} ({} bytes) with pdfium", page_num, image_bytes.len());
+            info!(
+                "Successfully converted page {} ({} bytes) with pdfium",
+                page_num,
+                image_bytes.len()
+            );
         }
 
-        info!("Successfully converted {} pages to images using pdfium", images.len());
+        info!(
+            "Successfully converted {} pages to images using pdfium",
+            images.len()
+        );
         Ok(images)
     }
 
     /// Tertiary fallback: pdf2image crate (original method)
-    pub fn convert_pdf_with_pdf2image(pdf_content: &[u8], document_name: &str, settings: &EnvironmentSettings) -> Result<Vec<Vec<u8>>> {
+    pub fn convert_pdf_with_pdf2image(
+        pdf_content: &[u8],
+        document_name: &str,
+        settings: &EnvironmentSettings,
+    ) -> Result<Vec<Vec<u8>>> {
         info!("Using pdf2image for PDF conversion (tertiary fallback)");
 
         // Create PDF-specific storage directory
@@ -182,12 +221,14 @@ impl PdfVisionProcessor {
 
                 if e.to_string().contains("encryption") || e.to_string().contains("password") {
                     return Err(anyhow::anyhow!(
-                        "PDF appears to be encrypted or password-protected. Error: {}", e
+                        "PDF appears to be encrypted or password-protected. Error: {}",
+                        e
                     ));
                 }
 
                 return Err(anyhow::anyhow!(
-                    "Failed to process PDF with pdf2image - unsupported format, corruption, or encryption. Error: {}", e
+                    "Failed to process PDF with pdf2image - unsupported format, corruption, or encryption. Error: {}",
+                    e
                 ));
             }
         };
@@ -203,13 +244,22 @@ impl PdfVisionProcessor {
 
         for page_num in 1..=page_count {
             // Check if this page is already cached
-            if let Some(cached_image) = get_cached_page_image(page_num, &storage_path, settings.vision_pdf_to_img_ttl) {
-                info!("Using cached image for page {} ({} bytes)", page_num, cached_image.len());
+            if let Some(cached_image) =
+                get_cached_page_image(page_num, &storage_path, settings.vision_pdf_to_img_ttl)
+            {
+                info!(
+                    "Using cached image for page {} ({} bytes)",
+                    page_num,
+                    cached_image.len()
+                );
                 images.push(cached_image);
                 continue;
             }
 
-            info!("Converting page {} of {} with pdf2image", page_num, page_count);
+            info!(
+                "Converting page {} of {} with pdf2image",
+                page_num, page_count
+            );
 
             match pdf.render(Pages::Range(page_num as u32..=page_num as u32), None) {
                 Ok(page_images) => {
@@ -227,7 +277,11 @@ impl PdfVisionProcessor {
                         }
 
                         images.push(image_bytes.clone());
-                        info!("Successfully converted page {} ({} bytes) with pdf2image", page_num, image_bytes.len());
+                        info!(
+                            "Successfully converted page {} ({} bytes) with pdf2image",
+                            page_num,
+                            image_bytes.len()
+                        );
                     }
                 }
                 Err(e) => {
@@ -237,12 +291,19 @@ impl PdfVisionProcessor {
             }
         }
 
-        info!("Successfully converted {} pages to images using pdf2image", images.len());
+        info!(
+            "Successfully converted {} pages to images using pdf2image",
+            images.len()
+        );
         Ok(images)
     }
 
     /// Quaternary fallback: ImageMagick convert command
-    pub fn convert_pdf_with_imagemagick(pdf_content: &[u8], document_name: &str, _settings: &EnvironmentSettings) -> Result<Vec<Vec<u8>>> {
+    pub fn convert_pdf_with_imagemagick(
+        pdf_content: &[u8],
+        document_name: &str,
+        _settings: &EnvironmentSettings,
+    ) -> Result<Vec<Vec<u8>>> {
         info!("Using ImageMagick for PDF conversion (quaternary fallback)");
 
         // Create PDF-specific storage directory
@@ -253,8 +314,7 @@ impl PdfVisionProcessor {
         }
 
         // Write PDF content to temporary file
-        let mut temp_file = NamedTempFile::new()
-            .context("Failed to create temporary file")?;
+        let mut temp_file = NamedTempFile::new().context("Failed to create temporary file")?;
         std::io::Write::write_all(&mut temp_file, pdf_content)
             .context("Failed to write PDF to temporary file")?;
 
@@ -262,10 +322,12 @@ impl PdfVisionProcessor {
 
         let output = Command::new("convert")
             .args([
-                "-density", "200",
-                "-quality", "90",
+                "-density",
+                "200",
+                "-quality",
+                "90",
                 temp_path.to_str().unwrap(),
-                &format!("{}/page-%03d.jpg", storage_path)
+                &format!("{}/page-%03d.jpg", storage_path),
             ])
             .output();
 
@@ -273,11 +335,17 @@ impl PdfVisionProcessor {
             if output.status.success() {
                 let images = Self::collect_generated_images(&storage_path)?;
                 if !images.is_empty() {
-                    info!("Successfully converted {} pages using ImageMagick", images.len());
+                    info!(
+                        "Successfully converted {} pages using ImageMagick",
+                        images.len()
+                    );
                     return Ok(images);
                 }
             } else {
-                warn!("ImageMagick convert failed: {}", String::from_utf8_lossy(&output.stderr));
+                warn!(
+                    "ImageMagick convert failed: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
             }
         } else {
             warn!("ImageMagick convert not available");
@@ -288,7 +356,11 @@ impl PdfVisionProcessor {
 
     /// Legacy fallback method (kept for backwards compatibility)
     /// Now calls the full fallback chain
-    pub fn convert_pdf_with_fallback(pdf_content: &[u8], document_name: &str, settings: &EnvironmentSettings) -> Result<Vec<Vec<u8>>> {
+    pub fn convert_pdf_with_fallback(
+        pdf_content: &[u8],
+        document_name: &str,
+        settings: &EnvironmentSettings,
+    ) -> Result<Vec<Vec<u8>>> {
         info!("Using fallback chain for PDF conversion");
 
         // Try pdfium first (secondary)
@@ -322,7 +394,8 @@ impl PdfVisionProcessor {
         let mut buffer = Vec::new();
         let mut cursor = Cursor::new(&mut buffer);
 
-        image.write_to(&mut cursor, ImageFormat::Jpeg)
+        image
+            .write_to(&mut cursor, ImageFormat::Jpeg)
             .context("Failed to encode image as JPEG")?;
 
         Ok(buffer)
@@ -344,7 +417,9 @@ impl PdfVisionProcessor {
                 if let Some(filename) = entry.file_name().to_str() {
                     if filename.ends_with(".jpg") {
                         if let Some(timestamp_str) = filename.split("_t").nth(1) {
-                            if let Ok(file_timestamp) = timestamp_str.replace(".jpg", "").parse::<u64>() {
+                            if let Ok(file_timestamp) =
+                                timestamp_str.replace(".jpg", "").parse::<u64>()
+                            {
                                 if current_time - file_timestamp > ttl_seconds {
                                     if let Err(e) = fs::remove_file(entry.path()) {
                                         error!("Failed to remove old image {}: {}", filename, e);
@@ -370,13 +445,13 @@ impl PdfVisionProcessor {
     fn collect_generated_images(storage_path: &str) -> Result<Vec<Vec<u8>>> {
         let mut images = Vec::new();
 
-        let entries = fs::read_dir(storage_path)
-            .context("Failed to read storage directory")?;
+        let entries = fs::read_dir(storage_path).context("Failed to read storage directory")?;
 
         let mut image_files: Vec<_> = entries
             .filter_map(|entry| entry.ok())
             .filter(|entry| {
-                entry.file_name()
+                entry
+                    .file_name()
                     .to_str()
                     .map(|name| name.ends_with(".jpg") || name.ends_with(".jpeg"))
                     .unwrap_or(false)
@@ -387,13 +462,19 @@ impl PdfVisionProcessor {
         image_files.sort_by_key(|entry| entry.file_name());
 
         for entry in image_files {
-            let image_data = fs::read(entry.path())
-                .context("Failed to read generated image")?;
+            let image_data = fs::read(entry.path()).context("Failed to read generated image")?;
             images.push(image_data);
-            info!("Collected image: {} ({} bytes)", entry.file_name().to_string_lossy(), images.last().unwrap().len());
+            info!(
+                "Collected image: {} ({} bytes)",
+                entry.file_name().to_string_lossy(),
+                images.last().unwrap().len()
+            );
         }
 
-        info!("Successfully collected {} images from command-line method", images.len());
+        info!(
+            "Successfully collected {} images from command-line method",
+            images.len()
+        );
         Ok(images)
     }
 }

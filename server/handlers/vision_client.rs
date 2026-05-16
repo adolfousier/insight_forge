@@ -1,14 +1,16 @@
 // handlers/vision_client.rs
 
-use anyhow::{Context, Result};
-use log::{info, error, warn};
-use reqwest;
-use serde_json::{json, Value};
-use std::time::{Duration, Instant};
 use crate::utils::environment_settings::EnvironmentSettings;
 use crate::utils::thinking_tag_remover::remove_thinking_tags;
+use crate::utils::vision_cache::{
+    cleanup_expired_vision_cache, get_cached_vision_result, store_vision_result,
+};
 use crate::utils::vision_stats::VisionStats;
-use crate::utils::vision_cache::{get_cached_vision_result, store_vision_result, cleanup_expired_vision_cache};
+use anyhow::{Context, Result};
+use log::{error, info, warn};
+use reqwest;
+use serde_json::{Value, json};
+use std::time::{Duration, Instant};
 
 const REQUEST_TIMEOUT_SECS: u64 = 300;
 
@@ -29,88 +31,154 @@ impl VisionClient {
         if let Err(e) = cleanup_expired_vision_cache(settings.vision_pdf_to_img_ttl) {
             error!("Failed to cleanup expired vision cache: {}", e);
         }
-        Self { 
-            client, 
+        Self {
+            client,
             settings,
             stats: VisionStats::new(),
             current_document: None,
         }
     }
-    
+
     pub fn set_current_document(&mut self, document_name: String) {
         self.current_document = Some(document_name);
     }
-    
-    pub async fn send_image_to_vision_api(&mut self, image_base64: String, page_num: usize, total_pages: usize) -> Result<String> {
+
+    pub async fn send_image_to_vision_api(
+        &mut self,
+        image_base64: String,
+        page_num: usize,
+        total_pages: usize,
+    ) -> Result<String> {
         let page_start = Instant::now();
-        info!("Sending page {}/{} to OpenAI-compatible API for vision", page_num, total_pages);
+        info!(
+            "Sending page {}/{} to OpenAI-compatible API for vision",
+            page_num, total_pages
+        );
 
         // Check cache first if we have a current document
         if let Some(ref document_name) = self.current_document {
-            if let Some(cached_result) = get_cached_vision_result(document_name, page_num, self.settings.vision_pdf_to_img_ttl) {
+            if let Some(cached_result) = get_cached_vision_result(
+                document_name,
+                page_num,
+                self.settings.vision_pdf_to_img_ttl,
+            ) {
                 let page_duration = page_start.elapsed();
-                self.stats.record_page_result(page_num, page_duration, &cached_result);
+                self.stats
+                    .record_page_result(page_num, page_duration, &cached_result);
                 return Ok(cached_result);
             }
         }
 
         // Get document name for page marker (trim trailing dots)
-        let document_name = self.current_document.as_deref().unwrap_or("Document").trim_end_matches('.');
+        let document_name = self
+            .current_document
+            .as_deref()
+            .unwrap_or("Document")
+            .trim_end_matches('.');
 
         // Try primary model with retries
         let mut last_error = None;
         for attempt in 1..=3 {
-            match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.openai_compatible_model, attempt).await {
+            match self
+                .try_vision_api_with_model(
+                    &image_base64,
+                    page_num,
+                    &self.settings.openai_compatible_model,
+                    attempt,
+                )
+                .await
+            {
                 Ok(result) => {
                     // Append page marker to result
-                    let result_with_marker = format!("{}\n\n--PAGE {}/{} - {}--", result, page_num, total_pages, document_name.to_uppercase());
+                    let result_with_marker = format!(
+                        "{}\n\n--PAGE {}/{} - {}--",
+                        result,
+                        page_num,
+                        total_pages,
+                        document_name.to_uppercase()
+                    );
 
                     // Store result in cache
                     if let Some(ref doc_name) = self.current_document {
-                        if let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker) {
+                        if let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker)
+                        {
                             error!("Failed to cache vision result: {}", e);
                         }
                     }
                     let page_duration = page_start.elapsed();
-                    self.stats.record_page_result(page_num, page_duration, &result_with_marker);
+                    self.stats
+                        .record_page_result(page_num, page_duration, &result_with_marker);
                     return Ok(result_with_marker);
                 }
                 Err(e) => {
-                    warn!("Primary model attempt {}/3 failed for page {}: {}", attempt, page_num, e);
+                    warn!(
+                        "Primary model attempt {}/3 failed for page {}: {}",
+                        attempt, page_num, e
+                    );
                     last_error = Some(e);
                     if attempt < 3 {
-                        info!("Page {} - Waiting 5s before primary model retry {}/3...", page_num, attempt + 1);
+                        info!(
+                            "Page {} - Waiting 5s before primary model retry {}/3...",
+                            page_num,
+                            attempt + 1
+                        );
                         tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
                     }
                 }
             }
         }
-        
+
         // If primary model failed 3 times, try fallback model with 3 retries
-        info!("Primary model failed 3 times for page {}/{}, trying fallback model: {}", page_num, total_pages, self.settings.openai_compatible_model_fallback);
+        info!(
+            "Primary model failed 3 times for page {}/{}, trying fallback model: {}",
+            page_num, total_pages, self.settings.openai_compatible_model_fallback
+        );
 
         let mut fallback_last_error = None;
         for fallback_attempt in 1..=3 {
-            match self.try_vision_api_with_model(&image_base64, page_num, &self.settings.openai_compatible_model_fallback, fallback_attempt).await {
+            match self
+                .try_vision_api_with_model(
+                    &image_base64,
+                    page_num,
+                    &self.settings.openai_compatible_model_fallback,
+                    fallback_attempt,
+                )
+                .await
+            {
                 Ok(result) => {
                     // Append page marker to result
-                    let result_with_marker = format!("{}\n\n--PAGE {}/{} - {}--", result, page_num, total_pages, document_name.to_uppercase());
+                    let result_with_marker = format!(
+                        "{}\n\n--PAGE {}/{} - {}--",
+                        result,
+                        page_num,
+                        total_pages,
+                        document_name.to_uppercase()
+                    );
 
                     // Store fallback result in cache
                     if let Some(ref doc_name) = self.current_document {
-                        if let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker) {
+                        if let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker)
+                        {
                             error!("Failed to cache fallback vision result: {}", e);
                         }
                     }
                     let page_duration = page_start.elapsed();
-                    self.stats.record_page_result(page_num, page_duration, &result_with_marker);
+                    self.stats
+                        .record_page_result(page_num, page_duration, &result_with_marker);
                     return Ok(result_with_marker);
                 }
                 Err(e) => {
-                    warn!("Fallback model attempt {}/3 failed for page {}: {}", fallback_attempt, page_num, e);
+                    warn!(
+                        "Fallback model attempt {}/3 failed for page {}: {}",
+                        fallback_attempt, page_num, e
+                    );
                     fallback_last_error = Some(e);
                     if fallback_attempt < 3 {
-                        info!("Page {} - Waiting 5s before fallback model retry {}/3...", page_num, fallback_attempt + 1);
+                        info!(
+                            "Page {} - Waiting 5s before fallback model retry {}/3...",
+                            page_num,
+                            fallback_attempt + 1
+                        );
                         tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
                     }
                 }
@@ -119,18 +187,30 @@ impl VisionClient {
 
         // All attempts failed
         let page_duration = page_start.elapsed();
-        let error_msg = format!("All 6 attempts failed. Primary (3x): {:?}, Fallback (3x): {:?}", last_error, fallback_last_error);
+        let error_msg = format!(
+            "All 6 attempts failed. Primary (3x): {:?}, Fallback (3x): {:?}",
+            last_error, fallback_last_error
+        );
         error!("Page {} failed after all retries: {}", page_num, error_msg);
-        self.stats.record_page_result(page_num, page_duration, &error_msg);
+        self.stats
+            .record_page_result(page_num, page_duration, &error_msg);
         Err(anyhow::anyhow!(error_msg))
     }
-    
-    async fn try_vision_api_with_model(&self, image_base64: &str, page_num: usize, model: &str, attempt: u32) -> Result<String> {
+
+    async fn try_vision_api_with_model(
+        &self,
+        image_base64: &str,
+        page_num: usize,
+        model: &str,
+        attempt: u32,
+    ) -> Result<String> {
         let request_start = Instant::now();
         let image_size_kb = image_base64.len() / 1024;
 
-        info!("[REQUEST] Page {} - Sending to {} (attempt {}/3, image: {}KB, timeout: {}s)",
-              page_num, model, attempt, image_size_kb, REQUEST_TIMEOUT_SECS);
+        info!(
+            "[REQUEST] Page {} - Sending to {} (attempt {}/3, image: {}KB, timeout: {}s)",
+            page_num, model, attempt, image_size_kb, REQUEST_TIMEOUT_SECS
+        );
 
         let prompt = self.settings.vision_prompt.clone();
 
@@ -161,7 +241,8 @@ impl VisionClient {
             payload["stream"] = json!(true);
         }
 
-        let response = match self.client
+        let response = match self
+            .client
             .post(&self.settings.openai_compatible_api_url)
             .header("Content-Type", "application/json")
             .header("Authorization", format!("Bearer {}", self.settings.api_key))
@@ -173,45 +254,75 @@ impl VisionClient {
             Err(e) => {
                 let elapsed = request_start.elapsed().as_secs_f64();
                 if e.is_timeout() {
-                    error!("[TIMEOUT] Page {} - Request timed out after {:.1}s (attempt {}/3, model: {})",
-                           page_num, elapsed, attempt, model);
-                    return Err(anyhow::anyhow!("Request timeout after {}s", REQUEST_TIMEOUT_SECS));
+                    error!(
+                        "[TIMEOUT] Page {} - Request timed out after {:.1}s (attempt {}/3, model: {})",
+                        page_num, elapsed, attempt, model
+                    );
+                    return Err(anyhow::anyhow!(
+                        "Request timeout after {}s",
+                        REQUEST_TIMEOUT_SECS
+                    ));
                 }
-                error!("[FAILED] Page {} - Request failed after {:.1}s (attempt {}/3, model: {}): {}",
-                       page_num, elapsed, attempt, model, e);
+                error!(
+                    "[FAILED] Page {} - Request failed after {:.1}s (attempt {}/3, model: {}): {}",
+                    page_num, elapsed, attempt, model, e
+                );
                 return Err(anyhow::anyhow!("Failed to send request: {}", e));
             }
         };
 
         let status = response.status();
         let elapsed_send = request_start.elapsed().as_secs_f64();
-        info!("[RESPONSE] Page {} - Status {} after {:.1}s (attempt {}/3)", page_num, status, elapsed_send, attempt);
+        info!(
+            "[RESPONSE] Page {} - Status {} after {:.1}s (attempt {}/3)",
+            page_num, status, elapsed_send, attempt
+        );
 
         if !status.is_success() {
-            let error_text = response.text().await.unwrap_or_else(|_| "Unknown error".to_string());
-            error!("[API_ERROR] Page {} - Status {} (attempt {}/3, model: {}): {}",
-                   page_num, status, attempt, model, &error_text[..std::cmp::min(200, error_text.len())]);
-            return Err(anyhow::anyhow!("Vision API failed: {} - {}", status, error_text));
+            let error_text = response
+                .text()
+                .await
+                .unwrap_or_else(|_| "Unknown error".to_string());
+            error!(
+                "[API_ERROR] Page {} - Status {} (attempt {}/3, model: {}): {}",
+                page_num,
+                status,
+                attempt,
+                model,
+                &error_text[..std::cmp::min(200, error_text.len())]
+            );
+            return Err(anyhow::anyhow!(
+                "Vision API failed: {} - {}",
+                status,
+                error_text
+            ));
         }
 
-        let response_text = response.text().await
+        let response_text = response
+            .text()
+            .await
             .context("Failed to read response body")?;
 
         let elapsed_total = request_start.elapsed().as_secs_f64();
-        info!("[SUCCESS] Page {} - Response received in {:.1}s (attempt {}/3, {} chars)",
-              page_num, elapsed_total, attempt, response_text.len());
-        
+        info!(
+            "[SUCCESS] Page {} - Response received in {:.1}s (attempt {}/3, {} chars)",
+            page_num,
+            elapsed_total,
+            attempt,
+            response_text.len()
+        );
+
         if self.settings.openai_compatible_stream_enabled {
             self.process_streaming_response(response_text, page_num)
         } else {
             self.process_vision_response(response_text, page_num)
         }
     }
-    
+
     fn process_vision_response(&self, response: String, page_num: usize) -> Result<String> {
         let json_response: Value = serde_json::from_str(&response)
             .context("Failed to parse vision API response as JSON")?;
-        
+
         let content = json_response
             .get("choices")
             .and_then(|choices| choices.get(0))
@@ -219,40 +330,49 @@ impl VisionClient {
             .and_then(|message| message.get("content"))
             .and_then(|content| content.as_str())
             .context("Failed to extract content from vision API response")?;
-        
+
         let cleaned_content = remove_thinking_tags(content);
         let preview = cleaned_content.chars().take(200).collect::<String>();
         info!("Page {} content after cleaning: {}", page_num, preview);
-        info!("Successfully processed page {} ({} characters, {} after cleaning)", page_num, content.len(), cleaned_content.len());
+        info!(
+            "Successfully processed page {} ({} characters, {} after cleaning)",
+            page_num,
+            content.len(),
+            cleaned_content.len()
+        );
         Ok(cleaned_content)
     }
-    
+
     fn process_streaming_response(&self, response: String, page_num: usize) -> Result<String> {
         let mut content = String::new();
-        
+
         for line in response.lines() {
             if line.starts_with("data: ") {
                 let data = &line[6..]; // Remove "data: " prefix
-                
+
                 if data == "[DONE]" {
                     break;
                 }
-                
+
                 if let Ok(json_chunk) = serde_json::from_str::<Value>(data) {
                     if let Some(delta_content) = json_chunk
                         .get("choices")
                         .and_then(|choices| choices.get(0))
                         .and_then(|choice| choice.get("delta"))
                         .and_then(|delta| delta.get("content"))
-                        .and_then(|content| content.as_str()) {
+                        .and_then(|content| content.as_str())
+                    {
                         content.push_str(delta_content);
                     }
                 }
             }
         }
-        
+
         if content.is_empty() {
-            error!("No content extracted from streaming response for page {}", page_num);
+            error!(
+                "No content extracted from streaming response for page {}",
+                page_num
+            );
             return Err(anyhow::anyhow!("No content found in streaming response"));
         }
 
@@ -264,33 +384,45 @@ impl VisionClient {
             || (content_start.contains("openrouter") && content_start.contains("failed"))
             || (content_start.contains("groq") && content_start.contains("failed"))
         {
-            error!("API returned error in streaming response for page {}: {}", page_num, &content[..std::cmp::min(200, content.len())]);
+            error!(
+                "API returned error in streaming response for page {}: {}",
+                page_num,
+                &content[..std::cmp::min(200, content.len())]
+            );
             return Err(anyhow::anyhow!("API error in response: {}", content));
         }
 
         let cleaned_content = remove_thinking_tags(&content);
         let preview = cleaned_content.chars().take(200).collect::<String>();
-        info!("Page {} streaming content after cleaning: {}", page_num, preview);
-        info!("Successfully processed streaming page {} ({} characters, {} after cleaning)", page_num, content.len(), cleaned_content.len());
+        info!(
+            "Page {} streaming content after cleaning: {}",
+            page_num, preview
+        );
+        info!(
+            "Successfully processed streaming page {} ({} characters, {} after cleaning)",
+            page_num,
+            content.len(),
+            cleaned_content.len()
+        );
         Ok(cleaned_content)
     }
-    
+
     pub fn combine_vision_results(&self, results: Vec<String>) -> String {
         let mut combined = String::new();
-        
+
         for (i, result) in results.iter().enumerate() {
             let page_num = i + 1;
-            
+
             combined.push_str(&format!("--- Page {} ---\n\n", page_num));
             combined.push_str(result.trim());
             combined.push_str("\n\n---\n\n");
         }
-        
+
         // Remove the last separator
         if combined.ends_with("\n\n---\n\n") {
             combined.truncate(combined.len() - 7);
         }
-        
+
         combined
     }
 }

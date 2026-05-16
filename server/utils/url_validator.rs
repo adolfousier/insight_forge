@@ -28,7 +28,9 @@ pub fn validate_url(url: &str) -> Result<(), String> {
         match ip {
             IpAddr::V4(v4) => {
                 if v4.is_private() || v4.is_loopback() || v4.is_link_local() || v4.is_broadcast() {
-                    return Err("Requests to private/internal IP addresses are not allowed".to_string());
+                    return Err(
+                        "Requests to private/internal IP addresses are not allowed".to_string()
+                    );
                 }
                 // Block multicast and documentation ranges
                 if v4.is_multicast() {
