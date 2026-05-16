@@ -6,6 +6,7 @@
 *.DS_Store
 /server/data/temp
 /server/data/scrape_content
-/server/data/logs/
+/server/data/logs
 PDF_VISION_EXTRACTION_IMPLEMENTATION_PLAN.md
 list.md
+/server/data
