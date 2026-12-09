@@ -64,7 +64,6 @@ pub struct EnvironmentSettings {
     pub vision_prompt: String,
     pub openai_compatible_stream_enabled: bool,
     pub vision_pdf_to_img_ttl: u64,
-    pub database_url: String,
 }
 
 impl EnvironmentSettings {
@@ -117,8 +116,6 @@ impl EnvironmentSettings {
             .unwrap_or_else(|_| "3600".to_string())
             .parse()
             .unwrap_or(3600);
-        let database_url =
-            env::var("DATABASE_URL").expect("DATABASE_URL must be set in the environment");
 
         Self {
             mode,
@@ -139,7 +136,6 @@ impl EnvironmentSettings {
             vision_prompt,
             openai_compatible_stream_enabled,
             vision_pdf_to_img_ttl,
-            database_url,
         }
     }
 }
