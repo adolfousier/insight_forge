@@ -29,9 +29,15 @@ use lopdf::{Document, Object, Stream, dictionary};
 /// Plenty of text by any reading of the floor.
 const PLENTY: usize = TEXT_ONLY_MIN_CHARS * 10;
 
-/// A text layer of `chars` characters that names no figure.
+/// A text layer of `chars` non-whitespace-trimmed characters that names no figure.
 fn prose(chars: usize) -> String {
-    "word ".repeat(chars.div_ceil(5)).chars().take(chars).collect()
+    let mut text: String = "word ".repeat(chars.div_ceil(5)).chars().take(chars).collect();
+    // The predicate trims the text layer, so a trailing fixture space would
+    // make an exact-floor case one character shorter than it claims to be.
+    if text.ends_with(' ') {
+        text.replace_range(text.len() - 1.., "x");
+    }
+    text
 }
 
 /// A page with nothing drawn on it at all.
