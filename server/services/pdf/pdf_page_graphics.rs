@@ -204,13 +204,25 @@ impl PageGraphics {
 /// worth a call. More than [`MAX_FIGURE_CAPTIONS`] lines reads as a list, and
 /// the page falls back to the ink rules.
 pub fn figure_caption(page_text: &str) -> Option<&str> {
-    let mut captions = page_text
-        .lines()
-        .map(str::trim)
-        .filter(|line| is_figure_caption(line));
+    let mut captions = page_text.lines().filter_map(figure_caption_line);
     let first = captions.next()?;
     let others = captions.count();
     (others < MAX_FIGURE_CAPTIONS).then_some(first)
+}
+
+/// Return a caption on a plain line or inside a markdown table cell. Counting
+/// both keeps structured contents pages subject to the same list cap.
+fn figure_caption_line(line: &str) -> Option<&str> {
+    let line = line.trim();
+    if is_figure_caption(line) {
+        return Some(line);
+    }
+    if !line.starts_with('|') {
+        return None;
+    }
+    line.split('|')
+        .map(str::trim)
+        .find(|cell| is_figure_caption(cell))
 }
 
 /// Is this line the caption of a figure, rather than prose that names one?

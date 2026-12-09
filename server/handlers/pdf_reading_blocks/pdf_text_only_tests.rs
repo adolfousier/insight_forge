@@ -511,6 +511,20 @@ fn a_list_of_figures_falls_back_to_the_ink_rules() {
     assert_eq!(blank().vision_reason(&page), None);
 }
 
+/// Structuring the text layer can move later contents entries into markdown
+/// table cells. Those entries still count toward the list cap.
+#[test]
+fn markdown_table_rows_count_toward_the_figure_list_cap() {
+    let page = text_with(&[
+        "Figure 1 — Birdsmouth joint 6",
+        "Figure 2 — Water run-off and management 24",
+        "Figure 3 — Loadbearing fixing 27",
+        "|  |  | Figure 4 — Restraint fixing at compression joint |  | 29 |",
+    ]);
+    assert!(blank().carries_only_text(&page));
+    assert_eq!(blank().vision_reason(&page), None);
+}
+
 /// The cap is where the corpus said it is: a page that labels three figures is
 /// still a figure page, the fourth caption makes it a list.
 #[test]
