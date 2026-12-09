@@ -2,8 +2,16 @@
 
 use crate::handlers::file_utils;
 use crate::handlers::pdf;
+use crate::handlers::pdf_reading_blocks::{
+    figure_reading_block, page_instruction, page_reading_block, text_only_reading_block,
+};
 use crate::handlers::pdf_vision::PdfVisionProcessor;
 use crate::handlers::vision_client::VisionClient;
+use crate::services::pdf::pdf_page_figures::{page_figures_to_read, render_figure};
+use crate::services::pdf::pdf_page_reading::PageReading;
+use crate::services::pdf::pdf_text_sandbox::{
+    DEFAULT_TIMEOUT, PageFit, PdfReading, PdfTextSandbox, fit_pages,
+};
 use crate::utils::environment_settings::{EnvironmentSettings, PdfExtractionMode};
 use crate::utils::html_content_cleaner::{ContentCleanerConfig, clean_content};
 use crate::utils::html_to_md;
@@ -642,9 +650,8 @@ async fn scrape_pdf_with_name(
         settings.vision_extraction_enabled,
         settings.pdf_extraction_mode,
     ) {
-        PdfPath::Vision | PdfPath::Hybrid => {
-            process_pdf_with_vision(&pdf_content, document_name, settings).await
-        }
+        PdfPath::Vision => process_pdf_with_vision(&pdf_content, document_name, settings).await,
+        PdfPath::Hybrid => process_pdf_hybrid(&pdf_content, document_name, settings).await,
         PdfPath::RawText => {
             let text = pdf::extract_text_from_pdf(&pdf_content)?;
             // For non-vision extraction, estimate page count from PDF
@@ -757,6 +764,219 @@ async fn process_pdf_with_vision(
     vision_client.stats.print_final_summary();
 
     Ok((combined_result, total_pages))
+}
+
+// INFO: Hybrid extraction: the text layer carries the words, vision reads
+// only what the text layer cannot carry. Unset flag never reaches here.
+async fn process_pdf_hybrid(
+    pdf_content: &[u8],
+    document_name: &str,
+    settings: &EnvironmentSettings,
+) -> Result<(String, usize)> {
+    info!("🔍 Processing PDF with hybrid extraction (text layer + vision)");
+
+    // The page count the renderer would produce, so the sandbox's page
+    // numbers can be trusted to line up with vision's page numbers.
+    let total_pages = pdf::get_pdf_page_count(pdf_content)
+        .map_err(|e| anyhow::anyhow!("Failed to count PDF pages: {}", e))?;
+
+    // Text layer first, in the sandbox. A dead or mismatched layer degrades
+    // to vision-only for the whole document, never to a hard error.
+    let readings: Option<Vec<PageReading>> = match PdfTextSandbox::for_this_process(
+        DEFAULT_TIMEOUT,
+    ) {
+        Ok(sandbox) => match sandbox.extract(pdf_content).await {
+            PdfReading::Read(pages) => match fit_pages(pages, total_pages) {
+                PageFit::Usable(readings) => {
+                    info!(
+                        "Text layer read: {}/{} pages carry text",
+                        readings
+                            .iter()
+                            .filter(|page| !page.text.trim().is_empty())
+                            .count(),
+                        total_pages
+                    );
+                    Some(readings)
+                }
+                PageFit::CountMismatch { extracted, rendered } => {
+                    warn!(
+                        "Text layer discarded: {} extracted pages against {} rendered pages, page numbers cannot be trusted to line up",
+                        extracted, rendered
+                    );
+                    None
+                }
+                PageFit::AllBlank => {
+                    info!(
+                        "Text layer empty on all {} pages (raster-only document), vision only",
+                        total_pages
+                    );
+                    None
+                }
+            },
+            PdfReading::Unavailable(reason) => {
+                info!("Text layer unavailable, vision only: {}", reason);
+                None
+            }
+        },
+        Err(e) => {
+            warn!("Text layer skipped: cannot locate this executable to re-exec: {}", e);
+            None
+        }
+    };
+
+    let mut vision_client = VisionClient::new(settings.clone());
+    vision_client.set_current_document(document_name.to_string());
+    vision_client.stats.start_document(document_name.to_string(), total_pages);
+
+    let mut blocks: Vec<String> = Vec::new();
+    let mut skipped = 0usize;
+
+    for page_num in 1..=total_pages {
+        let reading = readings
+            .as_ref()
+            .and_then(|pages| pages.get(page_num - 1));
+
+        // A page measured to hold nothing a visual reading could add is not
+        // worth a vision call. The measurement arrives on the same read as
+        // the text, so asking costs nothing.
+        if let Some(page) = reading.filter(|page| {
+            page.graphics
+                .carries_only_text(page.text.trim().chars().count())
+        }) {
+            skipped += 1;
+            info!(
+                "Page {}/{} carries only text ({} chars, {} path ops, {:.1}% image), vision skipped",
+                page_num,
+                total_pages,
+                page.text.trim().chars().count(),
+                page.graphics.path_ops,
+                page.graphics.image_coverage * 100.0
+            );
+            blocks.push(text_only_reading_block(page_num, &page.text));
+            continue;
+        }
+
+        // Why the page goes to vision, logged on every page that does.
+        if let Some(page) = reading
+            && let Some(reason) =
+                page.graphics.vision_reason(page.text.trim().chars().count())
+        {
+            info!("Page {}/{} goes to vision: {}", page_num, total_pages, reason);
+        }
+
+        // Only pages that go to vision are rendered, one at a time.
+        let image = PdfVisionProcessor::render_page_on_demand(
+            pdf_content,
+            document_name,
+            settings,
+            page_num,
+        )?;
+        let image_base64 = PdfVisionProcessor::encode_image_to_base64(&image);
+        let image_data_url = format!("data:image/jpeg;base64,{}", image_base64);
+
+        // In hybrid, a page with a text layer is given it and asked only for
+        // what it cannot carry. Without a text layer the call gets no
+        // instruction, exactly the prompt vision mode uses.
+        let instruction = reading
+            .map(|page| page.text.trim())
+            .filter(|text| !text.is_empty())
+            .map(page_instruction);
+        let instruction = instruction.as_deref();
+
+        match vision_client
+            .send_image_to_vision_api(image_base64, page_num, total_pages, instruction)
+            .await
+        {
+            Ok(reply) => {
+                blocks.push(page_reading_block(
+                    page_num,
+                    reading.map(|page| page.text.as_str()),
+                    &reply,
+                ));
+
+                // Embedded figures worth more detail than the page render
+                // gives them are read on their own, at their own resolution.
+                if let Some(page) = reading {
+                    let crops = page_figures_to_read(&image_data_url, &page.layout);
+                    let figures = crops.len();
+                    for (figure_index, crop) in crops.into_iter().enumerate() {
+                        let pdf_bytes = pdf_content.to_vec();
+                        match tokio::task::spawn_blocking(move || {
+                            render_figure(&pdf_bytes, page_num as u32, crop)
+                        })
+                        .await
+                        {
+                            Ok(Ok(figure_data_url)) => {
+                                let figure_base64 = figure_data_url
+                                    .strip_prefix("data:image/png;base64,")
+                                    .unwrap_or(&figure_data_url)
+                                    .to_string();
+                                match vision_client
+                                    .send_image_to_vision_api(
+                                        figure_base64,
+                                        page_num,
+                                        total_pages,
+                                        None,
+                                    )
+                                    .await
+                                {
+                                    Ok(figure_text) => {
+                                        blocks.push(figure_reading_block(
+                                            page_num,
+                                            figure_index,
+                                            figures,
+                                            &figure_text,
+                                        ));
+                                    }
+                                    Err(e) => {
+                                        warn!(
+                                            "Figure {} of {} on page {} failed: {}",
+                                            figure_index + 1, figures, page_num, e
+                                        );
+                                    }
+                                }
+                            }
+                            Ok(Err(e)) => {
+                                warn!(
+                                    "Figure {} of {} on page {} could not be rendered: {}",
+                                    figure_index + 1, figures, page_num, e
+                                );
+                            }
+                            Err(e) => {
+                                warn!(
+                                    "Figure render task for page {} panicked: {}",
+                                    page_num, e
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            Err(e) => {
+                error!("Failed to process page {}/{}: {}", page_num, total_pages, e);
+                blocks.push(format!(
+                    "ERROR: Failed to process page {}/{} after all retries",
+                    page_num, total_pages
+                ));
+            }
+        }
+
+        if page_num < total_pages {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    }
+
+    vision_client.stats.finish_document();
+
+    let combined = blocks.join("\n\n---\n\n");
+    info!(
+        "Hybrid processing completed: {} blocks, vision skipped on {}/{} pages",
+        blocks.len(),
+        skipped,
+        total_pages
+    );
+
+    Ok((combined, total_pages))
 }
 
 #[cfg(test)]

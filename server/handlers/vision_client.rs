@@ -443,6 +443,13 @@ impl VisionClient {
     }
 
     pub fn combine_vision_results(&self, results: Vec<String>) -> String {
+        Self::combine(results)
+    }
+
+    // Free of `self` so the no-flag output format can be pinned by a test
+    // without building an `EnvironmentSettings`, which needs the whole
+    // environment to exist.
+    fn combine(results: Vec<String>) -> String {
         let mut combined = String::new();
 
         for (i, result) in results.iter().enumerate() {
@@ -497,5 +504,15 @@ mod prompt_override_tests {
     fn marker_as_instruction_is_passed_through_unchanged() {
         let prompt = VisionClient::prompt_for(Some(crate::handlers::pdf_reading_blocks::NO_VISUAL_CONTENT), "base");
         assert_eq!(prompt, crate::handlers::pdf_reading_blocks::NO_VISUAL_CONTENT);
+    }
+
+    // The no-flag guarantee, on output: vision mode's combination format is
+    // the one that has always run. `--- Page N ---` separators intact, one
+    // trailing separator trimmed. Hybrid never calls this; it joins blocks.
+    #[test]
+    fn vision_mode_combination_format_is_unchanged() {
+        let combined =
+            VisionClient::combine(vec!["first page".into(), "second".into()]);
+        assert_eq!(combined, "--- Page 1 ---\n\nfirst page\n\n---\n\n--- Page 2 ---\n\nsecond");
     }
 }
