@@ -400,7 +400,9 @@ impl VisionClient {
                 warn!(
                     "Page {} produced no content but {} reasoning chunks ({} chars). \
                      Likely a blank page or reasoning-only stream; returning reasoning text.",
-                    page_num, reasoning_chunks, reasoning.len()
+                    page_num,
+                    reasoning_chunks,
+                    reasoning.len()
                 );
                 return Ok(reasoning);
             }
@@ -502,8 +504,14 @@ mod prompt_override_tests {
     // what an instruction is; the client does not second-guess it.
     #[test]
     fn marker_as_instruction_is_passed_through_unchanged() {
-        let prompt = VisionClient::prompt_for(Some(crate::handlers::pdf_reading_blocks::NO_VISUAL_CONTENT), "base");
-        assert_eq!(prompt, crate::handlers::pdf_reading_blocks::NO_VISUAL_CONTENT);
+        let prompt = VisionClient::prompt_for(
+            Some(crate::handlers::pdf_reading_blocks::NO_VISUAL_CONTENT),
+            "base",
+        );
+        assert_eq!(
+            prompt,
+            crate::handlers::pdf_reading_blocks::NO_VISUAL_CONTENT
+        );
     }
 
     // The no-flag guarantee, on output: vision mode's combination format is
@@ -511,8 +519,10 @@ mod prompt_override_tests {
     // trailing separator trimmed. Hybrid never calls this; it joins blocks.
     #[test]
     fn vision_mode_combination_format_is_unchanged() {
-        let combined =
-            VisionClient::combine(vec!["first page".into(), "second".into()]);
-        assert_eq!(combined, "--- Page 1 ---\n\nfirst page\n\n---\n\n--- Page 2 ---\n\nsecond");
+        let combined = VisionClient::combine(vec!["first page".into(), "second".into()]);
+        assert_eq!(
+            combined,
+            "--- Page 1 ---\n\nfirst page\n\n---\n\n--- Page 2 ---\n\nsecond"
+        );
     }
 }

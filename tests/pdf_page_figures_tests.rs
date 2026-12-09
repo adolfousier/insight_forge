@@ -24,11 +24,11 @@
 mod services;
 
 mod pdf_page_figures {
+    use super::services::pdf::pdf_page_figures::PROVIDER_LONG_EDGE_CEILING_PX;
     use super::services::pdf::pdf_page_figures::{
         FIGURE_MIN_DETAIL_GAIN, FigureCrop, figure_crop, figures_to_read, page_figures_to_read,
     };
     use super::services::pdf::pdf_page_graphics::{PageLayout, PlacedImage, measure_page};
-    use super::services::pdf::pdf_page_figures::PROVIDER_LONG_EDGE_CEILING_PX;
     use image::{DynamicImage, RgbImage};
     use lopdf::{Dictionary, Document, Object, Stream, dictionary};
 
@@ -285,8 +285,7 @@ mod pdf_page_figures {
     fn an_embedded_floor_plan_is_read_at_the_provider_ceiling() {
         let layout = smoke_vent_p9();
         // The page is rendered at 72 DPI: 842 px on its long edge.
-        let crop =
-            figure_crop(&layout.images[1], &layout, 842).expect("floor plan not selected");
+        let crop = figure_crop(&layout.images[1], &layout, 842).expect("floor plan not selected");
         assert_eq!(crop.dpi, 142);
         let long = crop.width.max(crop.height);
         assert!(
@@ -439,8 +438,6 @@ mod pdf_page_figures {
     #[test]
     fn an_unreadable_page_image_leaves_figures_to_the_page_render() {
         let layout = smoke_vent_p9();
-        assert!(
-            page_figures_to_read("data:image/png;base64,@@@", &layout).is_empty()
-        );
+        assert!(page_figures_to_read("data:image/png;base64,@@@", &layout).is_empty());
     }
 }

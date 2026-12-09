@@ -167,9 +167,7 @@ pub fn render_figure(
         .map_err(|e| anyhow::anyhow!("Failed to render a figure on page {page_number}: {e}"))?
         .into_iter()
         .next()
-        .ok_or_else(|| {
-            anyhow::anyhow!("Page {page_number} rendered no figure image")
-        })?;
+        .ok_or_else(|| anyhow::anyhow!("Page {page_number} rendered no figure image"))?;
     let mut png = Cursor::new(Vec::new());
     figure
         .write_to(&mut png, image::ImageFormat::Png)

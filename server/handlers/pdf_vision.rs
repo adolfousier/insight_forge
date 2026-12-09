@@ -278,10 +278,12 @@ impl PdfVisionProcessor {
         }
 
         // Secondary: pdfium, single page
-        if let Ok(pdfium) = Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path("./"))
-            .or_else(|_| Pdfium::bind_to_system_library())
-            .map(Pdfium::new)
-            .context("Failed to bind to Pdfium library") {
+        if let Ok(pdfium) =
+            Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path("./"))
+                .or_else(|_| Pdfium::bind_to_system_library())
+                .map(Pdfium::new)
+                .context("Failed to bind to Pdfium library")
+        {
             if let Ok(document) = pdfium.load_pdf_from_byte_slice(pdf_content, None) {
                 let page_count = document.pages().len();
                 if page_num >= 1 && page_num <= page_count as usize {

@@ -782,9 +782,8 @@ async fn process_pdf_hybrid(
 
     // Text layer first, in the sandbox. A dead or mismatched layer degrades
     // to vision-only for the whole document, never to a hard error.
-    let readings: Option<Vec<PageReading>> = match PdfTextSandbox::for_this_process(
-        DEFAULT_TIMEOUT,
-    ) {
+    let readings: Option<Vec<PageReading>> = match PdfTextSandbox::for_this_process(DEFAULT_TIMEOUT)
+    {
         Ok(sandbox) => match sandbox.extract(pdf_content).await {
             PdfReading::Read(pages) => match fit_pages(pages, total_pages) {
                 PageFit::Usable(readings) => {
@@ -798,7 +797,10 @@ async fn process_pdf_hybrid(
                     );
                     Some(readings)
                 }
-                PageFit::CountMismatch { extracted, rendered } => {
+                PageFit::CountMismatch {
+                    extracted,
+                    rendered,
+                } => {
                     warn!(
                         "Text layer discarded: {} extracted pages against {} rendered pages, page numbers cannot be trusted to line up",
                         extracted, rendered
@@ -819,22 +821,25 @@ async fn process_pdf_hybrid(
             }
         },
         Err(e) => {
-            warn!("Text layer skipped: cannot locate this executable to re-exec: {}", e);
+            warn!(
+                "Text layer skipped: cannot locate this executable to re-exec: {}",
+                e
+            );
             None
         }
     };
 
     let mut vision_client = VisionClient::new(settings.clone());
     vision_client.set_current_document(document_name.to_string());
-    vision_client.stats.start_document(document_name.to_string(), total_pages);
+    vision_client
+        .stats
+        .start_document(document_name.to_string(), total_pages);
 
     let mut blocks: Vec<String> = Vec::new();
     let mut skipped = 0usize;
 
     for page_num in 1..=total_pages {
-        let reading = readings
-            .as_ref()
-            .and_then(|pages| pages.get(page_num - 1));
+        let reading = readings.as_ref().and_then(|pages| pages.get(page_num - 1));
 
         // A page measured to hold nothing a visual reading could add is not
         // worth a vision call. The measurement arrives on the same read as
@@ -858,10 +863,14 @@ async fn process_pdf_hybrid(
 
         // Why the page goes to vision, logged on every page that does.
         if let Some(page) = reading
-            && let Some(reason) =
-                page.graphics.vision_reason(page.text.trim().chars().count())
+            && let Some(reason) = page
+                .graphics
+                .vision_reason(page.text.trim().chars().count())
         {
-            info!("Page {}/{} goes to vision: {}", page_num, total_pages, reason);
+            info!(
+                "Page {}/{} goes to vision: {}",
+                page_num, total_pages, reason
+            );
         }
 
         // Only pages that go to vision are rendered, one at a time.
@@ -931,7 +940,10 @@ async fn process_pdf_hybrid(
                                     Err(e) => {
                                         warn!(
                                             "Figure {} of {} on page {} failed: {}",
-                                            figure_index + 1, figures, page_num, e
+                                            figure_index + 1,
+                                            figures,
+                                            page_num,
+                                            e
                                         );
                                     }
                                 }
@@ -939,14 +951,14 @@ async fn process_pdf_hybrid(
                             Ok(Err(e)) => {
                                 warn!(
                                     "Figure {} of {} on page {} could not be rendered: {}",
-                                    figure_index + 1, figures, page_num, e
+                                    figure_index + 1,
+                                    figures,
+                                    page_num,
+                                    e
                                 );
                             }
                             Err(e) => {
-                                warn!(
-                                    "Figure render task for page {} panicked: {}",
-                                    page_num, e
-                                );
+                                warn!("Figure render task for page {} panicked: {}", page_num, e);
                             }
                         }
                     }
