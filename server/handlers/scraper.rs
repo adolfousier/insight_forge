@@ -4,7 +4,7 @@ use crate::handlers::file_utils;
 use crate::handlers::pdf;
 use crate::handlers::pdf_vision::PdfVisionProcessor;
 use crate::handlers::vision_client::VisionClient;
-use crate::utils::environment_settings::EnvironmentSettings;
+use crate::utils::environment_settings::{EnvironmentSettings, PdfExtractionMode};
 use crate::utils::html_content_cleaner::{ContentCleanerConfig, clean_content};
 use crate::utils::html_to_md;
 use anyhow::{Context, Result};
@@ -587,6 +587,36 @@ async fn fetch_html_content(url: &str) -> Result<String> {
     Ok(page_source)
 }
 
+/// Which way a PDF is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PdfPath {
+    /// `VISION_EXTRACTION_ENABLED=false`: the raw text layer, exactly as it has
+    /// always been read.
+    RawText,
+    /// Every page rendered and read by vision.
+    Vision,
+    /// The text layer first, vision only for a page that carries visual content.
+    Hybrid,
+}
+
+/// The one place a PDF's path is decided, so that it can be pinned by tests
+/// without building an [`EnvironmentSettings`], which needs the whole
+/// environment to exist.
+///
+/// The order is the flag guarantee: vision extraction switched off keeps the
+/// raw-text path whatever the mode says, and an unset or unrecognised
+/// `PDF_EXTRACTION_MODE` is `Vision`, the path that has always run.
+fn pdf_path(vision_enabled: bool, mode: PdfExtractionMode) -> PdfPath {
+    if !vision_enabled {
+        return PdfPath::RawText;
+    }
+    if mode.is_hybrid() {
+        PdfPath::Hybrid
+    } else {
+        PdfPath::Vision
+    }
+}
+
 // INFO: Handles PDF content extraction and cleaning, returns (content, page_count)
 async fn scrape_pdf_with_name(
     url: &str,
@@ -608,13 +638,19 @@ async fn scrape_pdf_with_name(
             .to_vec()
     };
 
-    if settings.vision_extraction_enabled {
-        process_pdf_with_vision(&pdf_content, document_name, settings).await
-    } else {
-        let text = pdf::extract_text_from_pdf(&pdf_content)?;
-        // For non-vision extraction, estimate page count from PDF
-        let page_count = pdf::get_pdf_page_count(&pdf_content).unwrap_or(1);
-        Ok((text, page_count))
+    match pdf_path(
+        settings.vision_extraction_enabled,
+        settings.pdf_extraction_mode,
+    ) {
+        PdfPath::Vision | PdfPath::Hybrid => {
+            process_pdf_with_vision(&pdf_content, document_name, settings).await
+        }
+        PdfPath::RawText => {
+            let text = pdf::extract_text_from_pdf(&pdf_content)?;
+            // For non-vision extraction, estimate page count from PDF
+            let page_count = pdf::get_pdf_page_count(&pdf_content).unwrap_or(1);
+            Ok((text, page_count))
+        }
     }
 }
 
@@ -721,4 +757,54 @@ async fn process_pdf_with_vision(
     vision_client.stats.print_final_summary();
 
     Ok((combined_result, total_pages))
+}
+
+#[cfg(test)]
+mod pdf_extraction_mode_tests {
+    // The scraper's half of the flag guarantee: with `PDF_EXTRACTION_MODE` unset
+    // the branch is the one that has always run, and nothing but the value
+    // `hybrid` reaches the hybrid branch.
+    use super::{PdfPath, pdf_path};
+    use crate::utils::environment_settings::PdfExtractionMode;
+
+    #[test]
+    fn an_unset_mode_keeps_the_vision_branch() {
+        assert_eq!(
+            pdf_path(true, PdfExtractionMode::parse(None)),
+            PdfPath::Vision
+        );
+    }
+
+    #[test]
+    fn nothing_but_hybrid_reaches_the_hybrid_branch() {
+        for raw in [
+            None,
+            Some("vision"),
+            Some("hybird"),
+            Some("true"),
+            Some("1"),
+            Some(""),
+        ] {
+            assert_eq!(
+                pdf_path(true, PdfExtractionMode::parse(raw)),
+                PdfPath::Vision,
+                "{raw:?} must not reach hybrid"
+            );
+        }
+        assert_eq!(
+            pdf_path(true, PdfExtractionMode::parse(Some("hybrid"))),
+            PdfPath::Hybrid
+        );
+    }
+
+    #[test]
+    fn vision_switched_off_keeps_the_raw_text_branch_whatever_the_mode() {
+        for raw in [None, Some("vision"), Some("hybrid")] {
+            assert_eq!(
+                pdf_path(false, PdfExtractionMode::parse(raw)),
+                PdfPath::RawText,
+                "{raw:?} must not leave the raw-text path"
+            );
+        }
+    }
 }
