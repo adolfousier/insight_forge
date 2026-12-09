@@ -1,5 +1,48 @@
 // utils/environment_settings.rs
+use log::warn;
 use std::env;
+
+/// How a PDF is read.
+///
+/// One switch rather than one flag per stage: the hybrid stages depend on each
+/// other (skipping vision and reading a page in sections both need the text
+/// layer), so separate flags produced combinations that looked enabled and
+/// changed nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PdfExtractionMode {
+    /// Every page is rendered and read by vision, exactly as before hybrid
+    /// extraction existed.
+    Vision,
+    /// Each page carries its exact text layer, and pages measured as text-only
+    /// skip their vision call.
+    Hybrid,
+}
+
+impl PdfExtractionMode {
+    /// Unset means `Vision`. An unrecognised value also means `Vision`, and
+    /// says so: a typo must never switch an environment to hybrid, and must
+    /// never leave it on vision without a trace either.
+    pub fn parse(value: Option<&str>) -> Self {
+        let Some(raw) = value else {
+            return PdfExtractionMode::Vision;
+        };
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "vision" => PdfExtractionMode::Vision,
+            "hybrid" => PdfExtractionMode::Hybrid,
+            _ => {
+                warn!(
+                    "[Config] PDF_EXTRACTION_MODE={:?} is not vision or hybrid; using vision",
+                    raw
+                );
+                PdfExtractionMode::Vision
+            }
+        }
+    }
+
+    pub fn is_hybrid(self) -> bool {
+        self == PdfExtractionMode::Hybrid
+    }
+}
 
 #[derive(Clone)]
 pub struct EnvironmentSettings {
@@ -14,6 +57,7 @@ pub struct EnvironmentSettings {
     pub langfuse_secret_key: String,
     pub langfuse_base_url: String,
     pub vision_extraction_enabled: bool,
+    pub pdf_extraction_mode: PdfExtractionMode,
     pub openai_compatible_model: String,
     pub openai_compatible_model_fallback: String,
     pub openai_compatible_max_tokens: u32,
@@ -51,6 +95,11 @@ impl EnvironmentSettings {
             .unwrap_or_else(|_| "false".to_string())
             .to_lowercase()
             == "true";
+        // Hybrid extraction switch. Defaults to vision: hybrid adds a text
+        // reading to every page and drops vision from text-only pages, so it is
+        // chosen deliberately per environment, not inherited.
+        let pdf_extraction_mode =
+            PdfExtractionMode::parse(env::var("PDF_EXTRACTION_MODE").ok().as_deref());
         let openai_compatible_model = env::var("OPENAI_COMPATIBLE_MODEL")
             .unwrap_or_else(|_| "openrouter/xiaomi/mimo-v2.5".to_string());
         let openai_compatible_model_fallback = env::var("OPENAI_COMPATIBLE_MODEL_FALLBACK")
@@ -83,6 +132,7 @@ impl EnvironmentSettings {
             langfuse_secret_key,
             langfuse_base_url,
             vision_extraction_enabled,
+            pdf_extraction_mode,
             openai_compatible_model,
             openai_compatible_model_fallback,
             openai_compatible_max_tokens,
@@ -91,5 +141,76 @@ impl EnvironmentSettings {
             vision_pdf_to_img_ttl,
             database_url,
         }
+    }
+}
+
+#[cfg(test)]
+mod pdf_extraction_mode_tests {
+    // `PDF_EXTRACTION_MODE`: the one switch between today's vision-only
+    // pipeline and hybrid extraction. What is pinned here is the fail-safe
+    // direction - unset and unrecognised both mean vision, so a typo can never
+    // turn an environment hybrid - and that compose actually hands the value to
+    // the backend, which has no env_file and so receives only what is named.
+    use super::PdfExtractionMode;
+
+    #[test]
+    fn unset_means_vision() {
+        assert_eq!(PdfExtractionMode::parse(None), PdfExtractionMode::Vision);
+    }
+
+    #[test]
+    fn the_two_known_values_parse() {
+        assert_eq!(
+            PdfExtractionMode::parse(Some("vision")),
+            PdfExtractionMode::Vision
+        );
+        assert_eq!(
+            PdfExtractionMode::parse(Some("hybrid")),
+            PdfExtractionMode::Hybrid
+        );
+    }
+
+    #[test]
+    fn case_and_surrounding_whitespace_are_ignored() {
+        assert_eq!(
+            PdfExtractionMode::parse(Some("  Hybrid \n")),
+            PdfExtractionMode::Hybrid
+        );
+        assert_eq!(
+            PdfExtractionMode::parse(Some("VISION")),
+            PdfExtractionMode::Vision
+        );
+    }
+
+    #[test]
+    fn an_unrecognised_value_falls_back_to_vision() {
+        for raw in ["hybird", "true", "on", "1", ""] {
+            assert_eq!(
+                PdfExtractionMode::parse(Some(raw)),
+                PdfExtractionMode::Vision,
+                "{raw:?} must not enable hybrid"
+            );
+        }
+    }
+
+    #[test]
+    fn only_hybrid_is_hybrid() {
+        assert!(PdfExtractionMode::Hybrid.is_hybrid());
+        assert!(!PdfExtractionMode::Vision.is_hybrid());
+    }
+
+    #[test]
+    fn compose_passes_the_mode_to_the_backend_defaulting_to_vision() {
+        let compose = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/compose.yml"))
+            .expect("compose.yml at the repo root");
+        let backend = compose
+            .split("\n  insight-forge:")
+            .nth(1)
+            .expect("insight-forge service in compose.yml");
+        let backend = backend.split("\nvolumes:").next().unwrap_or(backend);
+        assert!(
+            backend.contains("- PDF_EXTRACTION_MODE=${PDF_EXTRACTION_MODE:-vision}"),
+            "insight-forge must name PDF_EXTRACTION_MODE, defaulting to vision"
+        );
     }
 }

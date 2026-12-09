@@ -35,6 +35,10 @@ services:
       - FAQ_ENABLED=${FAQ_ENABLED}
       - IF_UI_BASE_URL=${IF_UI_BASE_URL}
       - VISION_EXTRACTION_ENABLED=${VISION_EXTRACTION_ENABLED}
+      # PDF extraction mode, vision | hybrid. This service has no env_file: a
+      # value set only in .env reaches the container only if it is named here.
+      # Unset keeps the vision-only pipeline exactly as it is today.
+      - PDF_EXTRACTION_MODE=${PDF_EXTRACTION_MODE:-vision}
       - OPENAI_COMPATIBLE_API_URL=${OPENAI_COMPATIBLE_API_URL}
       - OPENAI_COMPATIBLE_API_MODEL=${OPENAI_COMPATIBLE_API_MODEL}
       - VISION_PROMPT=${VISION_PROMPT}

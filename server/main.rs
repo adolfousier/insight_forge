@@ -57,6 +57,13 @@ async fn main() -> Result<()> {
     // Initialize our centralized environment settings.
     let env_settings = EnvironmentSettings::new();
 
+    // Said once at startup: whether hybrid extraction is live is otherwise
+    // invisible until the first PDF is read.
+    info!(
+        "PDF extraction mode: {:?} (vision extraction {})",
+        env_settings.pdf_extraction_mode, env_settings.vision_extraction_enabled
+    );
+
     // CLI OR API HANDLING
     if env_settings.mode == "api" {
         // Start the Actix‑web API server.
