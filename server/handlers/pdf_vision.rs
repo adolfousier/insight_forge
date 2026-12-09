@@ -193,6 +193,19 @@ impl PdfVisionProcessor {
     }
 
     /// Tertiary fallback: pdf2image crate (original method)
+    /// Save one rendered page under the cache naming the batch path uses.
+    fn save_page_image(image_bytes: &[u8], storage_path: &str, page_num: usize) {
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let filename = format!("page_{}_t{}.jpg", page_num, timestamp);
+        let file_path = Path::new(storage_path).join(&filename);
+        if let Err(e) = fs::write(&file_path, image_bytes) {
+            error!("Failed to save image to {}: {}", file_path.display(), e);
+        }
+    }
+
     /// Render one page on demand, cached on disk like the batch path.
     ///
     /// Hybrid mode renders only the pages a text layer cannot carry, so a
@@ -216,33 +229,100 @@ impl PdfVisionProcessor {
             return Ok(cached_image);
         }
 
+        // Same chain as the batch path: pdftoppm first, then pdfium, then
+        // pdf2image. pdf2image alone cannot open these documents, which the
+        // first hybrid smoke run proved on page 1 of every document.
+        let mut temp_file = NamedTempFile::new().context("Failed to create temporary file")?;
+        std::io::Write::write_all(&mut temp_file, pdf_content)
+            .context("Failed to write PDF to temporary file")?;
+        let temp_path = temp_file.path();
+
+        // Primary: pdftoppm, single page
+        let page_arg = page_num.to_string();
+        let output_path = Path::new(&storage_path).join("ondemand");
+        let jpg_path = Path::new(&storage_path).join("ondemand.jpg");
+        if let Ok(output) = Command::new("pdftoppm")
+            .args([
+                "-jpeg",
+                "-r",
+                "200",
+                "-f",
+                &page_arg,
+                "-l",
+                &page_arg,
+                "-singlefile",
+                temp_path.to_str().unwrap(),
+                output_path.to_str().unwrap(),
+            ])
+            .output()
+        {
+            if output.status.success() {
+                if let Ok(image_bytes) = fs::read(&jpg_path) {
+                    Self::save_page_image(&image_bytes, &storage_path, page_num);
+                    info!(
+                        "Rendered page {} with pdftoppm ({} bytes)",
+                        page_num,
+                        image_bytes.len()
+                    );
+                    return Ok(image_bytes);
+                }
+            } else {
+                warn!(
+                    "pdftoppm failed on page {}: {}",
+                    page_num,
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            }
+        } else {
+            warn!("pdftoppm not available, will try fallback methods");
+        }
+
+        // Secondary: pdfium, single page
+        if let Ok(pdfium) = Pdfium::bind_to_library(Pdfium::pdfium_platform_library_name_at_path("./"))
+            .or_else(|_| Pdfium::bind_to_system_library())
+            .map(Pdfium::new)
+            .context("Failed to bind to Pdfium library") {
+            if let Ok(document) = pdfium.load_pdf_from_byte_slice(pdf_content, None) {
+                let page_count = document.pages().len();
+                if page_num >= 1 && page_num <= page_count as usize {
+                    let page = document
+                        .pages()
+                        .get((page_num as u16) - 1)
+                        .context(format!("Failed to open page {} with pdfium", page_num))?;
+                    let render_config = PdfRenderConfig::new()
+                        .set_target_width(1600)
+                        .set_maximum_height(2400);
+                    let bitmap = page
+                        .render_with_config(&render_config)
+                        .context(format!("Failed to render page {} with pdfium", page_num))?;
+                    let dynamic_image = bitmap.as_image();
+                    let image_bytes = Self::image_to_bytes(&dynamic_image)?;
+                    Self::save_page_image(&image_bytes, &storage_path, page_num);
+                    info!(
+                        "Rendered page {} with pdfium ({} bytes)",
+                        page_num,
+                        image_bytes.len()
+                    );
+                    return Ok(image_bytes);
+                }
+            }
+        }
+
+        // Tertiary: pdf2image, the original on-demand method
         let pdf = PDF::from_bytes(pdf_content.to_vec())
             .map_err(|e| anyhow::anyhow!("Failed to load PDF with pdf2image: {}", e))?;
 
-        match pdf.render(Pages::Range(page_num as u32..=page_num as u32), None) {
-            Ok(page_images) => {
-                let image = page_images.first().ok_or_else(|| {
-                    anyhow::anyhow!("Page {} rendered no image", page_num)
-                })?;
-                let image_bytes = Self::image_to_bytes(image)?;
-
-                let timestamp = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap()
-                    .as_secs();
-                let filename = format!("page_{}_t{}.jpg", page_num, timestamp);
-                let file_path = Path::new(&storage_path).join(&filename);
-                if let Err(e) = fs::write(&file_path, &image_bytes) {
-                    error!("Failed to save image to {}: {}", file_path.display(), e);
-                }
-
-                Ok(image_bytes)
-            }
-            Err(e) => {
-                error!("Failed to render page {} with pdf2image: {}", page_num, e);
-                Err(anyhow::anyhow!("Failed to render page {}: {}", page_num, e))
-            }
-        }
+        let page_images = pdf
+            .render(Pages::Range(page_num as u32..=page_num as u32), None)
+            .map_err(|e| {
+                anyhow::anyhow!("Failed to render page {} with pdf2image: {}", page_num, e)
+            })?;
+        let image = page_images
+            .first()
+            .ok_or_else(|| anyhow::anyhow!("Page {} rendered no image", page_num))?;
+        let image_bytes = Self::image_to_bytes(image)?;
+        Self::save_page_image(&image_bytes, &storage_path, page_num);
+        Ok(image_bytes)
     }
 
     pub fn convert_pdf_with_pdf2image(
