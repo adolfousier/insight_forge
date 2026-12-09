@@ -193,6 +193,58 @@ impl PdfVisionProcessor {
     }
 
     /// Tertiary fallback: pdf2image crate (original method)
+    /// Render one page on demand, cached on disk like the batch path.
+    ///
+    /// Hybrid mode renders only the pages a text layer cannot carry, so a
+    /// batch render of the whole document would pay for pages never sent.
+    pub fn render_page_on_demand(
+        pdf_content: &[u8],
+        document_name: &str,
+        settings: &EnvironmentSettings,
+        page_num: usize,
+    ) -> Result<Vec<u8>> {
+        let doc_prefix = document_name.replace(['/', '\\', ' ', '.'], "_");
+        let storage_path = format!("server/data/temp/vision/{}", doc_prefix);
+        if let Err(e) = fs::create_dir_all(&storage_path) {
+            error!("Failed to create storage directory {}: {}", storage_path, e);
+        }
+
+        if let Some(cached_image) =
+            get_cached_page_image(page_num, &storage_path, settings.vision_pdf_to_img_ttl)
+        {
+            info!("Using cached image for page {}", page_num);
+            return Ok(cached_image);
+        }
+
+        let pdf = PDF::from_bytes(pdf_content.to_vec())
+            .map_err(|e| anyhow::anyhow!("Failed to load PDF with pdf2image: {}", e))?;
+
+        match pdf.render(Pages::Range(page_num as u32..=page_num as u32), None) {
+            Ok(page_images) => {
+                let image = page_images.first().ok_or_else(|| {
+                    anyhow::anyhow!("Page {} rendered no image", page_num)
+                })?;
+                let image_bytes = Self::image_to_bytes(image)?;
+
+                let timestamp = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_secs();
+                let filename = format!("page_{}_t{}.jpg", page_num, timestamp);
+                let file_path = Path::new(&storage_path).join(&filename);
+                if let Err(e) = fs::write(&file_path, &image_bytes) {
+                    error!("Failed to save image to {}: {}", file_path.display(), e);
+                }
+
+                Ok(image_bytes)
+            }
+            Err(e) => {
+                error!("Failed to render page {} with pdf2image: {}", page_num, e);
+                Err(anyhow::anyhow!("Failed to render page {}: {}", page_num, e))
+            }
+        }
+    }
+
     pub fn convert_pdf_with_pdf2image(
         pdf_content: &[u8],
         document_name: &str,
