@@ -326,23 +326,78 @@ impl VisionClient {
         );
 
         if self.settings.openai_compatible_stream_enabled {
-            self.process_streaming_response(response_text, page_num)
+            Self::process_streaming_response(response_text, page_num)
         } else {
-            self.process_vision_response(response_text, page_num)
+            Self::process_vision_response(response_text, page_num)
         }
     }
 
-    fn process_vision_response(&self, response: String, page_num: usize) -> Result<String> {
+    /// None and "stop" mean the model ended the response on its own. "length"
+    /// means it ran out of tokens mid-answer, and anything else means the
+    /// gateway cut the response short. Only a natural stop may answer in
+    /// reasoning alone; anything else must fail so the page is retried.
+    ///
+    /// Free of `self` so the finish reason handling can be pinned by a test
+    /// without building an `EnvironmentSettings`.
+    fn is_natural_stop(finish_reason: Option<&str>) -> bool {
+        match finish_reason {
+            None | Some("stop") => true,
+            Some(_) => false,
+        }
+    }
+
+    fn empty_content_error(finish_reason: Option<&str>, page_num: usize) -> anyhow::Error {
+        anyhow::anyhow!(
+            "Failed to extract content from vision API response for page {} (finish_reason: {:?})",
+            page_num,
+            finish_reason
+        )
+    }
+
+    /// Free of `self` so the finish reason handling can be pinned by a test
+    /// without building an `EnvironmentSettings`.
+    fn process_vision_response(response: String, page_num: usize) -> Result<String> {
         let json_response: Value = serde_json::from_str(&response)
             .context("Failed to parse vision API response as JSON")?;
 
-        let content = json_response
+        let choice = json_response
             .get("choices")
-            .and_then(|choices| choices.get(0))
-            .and_then(|choice| choice.get("message"))
+            .and_then(|choices| choices.get(0));
+        let message = choice.and_then(|choice| choice.get("message"));
+        let content = message
             .and_then(|message| message.get("content"))
-            .and_then(|content| content.as_str())
-            .context("Failed to extract content from vision API response")?;
+            .and_then(|content| content.as_str());
+        let finish_reason = choice
+            .and_then(|choice| choice.get("finish_reason"))
+            .and_then(|reason| reason.as_str());
+        let reasoning = message
+            .and_then(|message| message.get("reasoning_content"))
+            .and_then(|reasoning| reasoning.as_str());
+
+        if content.unwrap_or("").is_empty() {
+            if !Self::is_natural_stop(finish_reason) {
+                error!(
+                    "Page {} produced no content and the response finished on {:?} ({} reasoning chars). \
+                     Failing so the page is retried rather than stored as model monologue.",
+                    page_num,
+                    finish_reason.unwrap_or("an unreported reason"),
+                    reasoning.map(str::len).unwrap_or(0)
+                );
+                return Err(Self::empty_content_error(finish_reason, page_num));
+            }
+            if let Some(reasoning) = reasoning.filter(|reasoning| !reasoning.is_empty()) {
+                warn!(
+                    "Page {} produced no content but {} reasoning chars. \
+                     Likely a blank page or reasoning-only response; returning reasoning text.",
+                    page_num,
+                    reasoning.len()
+                );
+                return Ok(reasoning.to_string());
+            }
+            error!("No content extracted from vision API response for page {}", page_num);
+            return Err(Self::empty_content_error(finish_reason, page_num));
+        }
+        let content = content.unwrap();
 
         let cleaned_content = remove_thinking_tags(content);
         let preview = cleaned_content.chars().take(200).collect::<String>();
@@ -356,10 +411,13 @@ impl VisionClient {
         Ok(cleaned_content)
     }
 
-    fn process_streaming_response(&self, response: String, page_num: usize) -> Result<String> {
+    /// Free of `self` so the finish reason handling can be pinned by a test
+    /// without building an `EnvironmentSettings`.
+    fn process_streaming_response(response: String, page_num: usize) -> Result<String> {
         let mut content = String::new();
         let mut reasoning = String::new();
         let mut reasoning_chunks = 0usize;
+        let mut finish_reason: Option<String> = None;
 
         for line in response.lines() {
             if line.starts_with("data: ") {
@@ -370,10 +428,8 @@ impl VisionClient {
                 }
 
                 if let Ok(json_chunk) = serde_json::from_str::<Value>(data) {
-                    let delta = json_chunk
-                        .get("choices")
-                        .and_then(|choices| choices.get(0))
-                        .and_then(|choice| choice.get("delta"));
+                    let choice = json_chunk.get("choices").and_then(|choices| choices.get(0));
+                    let delta = choice.and_then(|choice| choice.get("delta"));
 
                     if let Some(delta_content) = delta
                         .and_then(|d| d.get("content"))
@@ -385,17 +441,38 @@ impl VisionClient {
                     if let Some(delta_reasoning) = delta
                         .and_then(|d| d.get("reasoning"))
                         .and_then(|r| r.as_str())
+                        .filter(|reasoning| !reasoning.is_empty())
                     {
-                        if !delta_reasoning.is_empty() {
-                            reasoning_chunks += 1;
-                            reasoning.push_str(delta_reasoning);
-                        }
+                        reasoning_chunks += 1;
+                        reasoning.push_str(delta_reasoning);
+                    }
+
+                    // The finish reason rides on the last chunk, outside the
+                    // delta, and it is the only thing that says whether the
+                    // model ran out of tokens or stopped on its own.
+                    if let Some(reason) = choice
+                        .and_then(|choice| choice.get("finish_reason"))
+                        .and_then(|reason| reason.as_str())
+                        .filter(|reason| !reason.is_empty())
+                    {
+                        finish_reason = Some(reason.to_string());
                     }
                 }
             }
         }
 
         if content.is_empty() {
+            if !Self::is_natural_stop(finish_reason.as_deref()) {
+                error!(
+                    "Page {} produced no content and the response finished on {:?} ({} reasoning chunks, {} chars). \
+                     Failing so the page is retried rather than stored as model monologue.",
+                    page_num,
+                    finish_reason.as_deref().unwrap_or("an unreported reason"),
+                    reasoning_chunks,
+                    reasoning.len()
+                );
+                return Err(Self::empty_content_error(finish_reason.as_deref(), page_num));
+            }
             if !reasoning.is_empty() {
                 warn!(
                     "Page {} produced no content but {} reasoning chunks ({} chars). \
@@ -410,7 +487,7 @@ impl VisionClient {
                 "No content extracted from streaming response for page {}",
                 page_num
             );
-            return Err(anyhow::anyhow!("No content found in streaming response"));
+            return Err(Self::empty_content_error(finish_reason.as_deref(), page_num));
         }
 
         // Check if content is actually an error message from the API (not document content)
@@ -524,5 +601,97 @@ mod prompt_override_tests {
             combined,
             "--- Page 1 ---\n\nfirst page\n\n---\n\n--- Page 2 ---\n\nsecond"
         );
+    }
+}
+
+#[cfg(test)]
+mod finish_reason_tests {
+    use super::VisionClient;
+
+    /// A stream where the model ran out of tokens while thinking: reasoning
+    /// and no content, finished on "length". This is the shape of the
+    /// responses that poisoned the cache.
+    fn truncated_stream() -> String {
+        [
+            r#"data: {"choices":[{"delta":{"reasoning":"We need answer only extracted markdown"}}]}"#,
+            r#"data: {"choices":[{"delta":{"reasoning":" We need answer only extracted markdown"}}]}"#,
+            r#"data: {"choices":[{"delta":{},"finish_reason":"length"}]}"#,
+            "data: [DONE]",
+        ]
+        .join("\n")
+    }
+
+    /// The same stream, finished on its own terms.
+    fn natural_stop_stream() -> String {
+        [
+            r#"data: {"choices":[{"delta":{"reasoning":"the page carries nothing"}}]}"#,
+            r#"data: {"choices":[{"delta":{},"finish_reason":"stop"}]}"#,
+            "data: [DONE]",
+        ]
+        .join("\n")
+    }
+
+    /// A response that never said why it stopped.
+    fn stream_without_a_finish_reason() -> String {
+        [
+            r#"data: {"choices":[{"delta":{"reasoning":"no reason given"}}]}"#,
+            "data: [DONE]",
+        ]
+        .join("\n")
+    }
+
+    /// A truncated response must fail, not become page content.
+    ///
+    /// These thoughts were stored as page content for months: 209 of 6,162
+    /// logged responses ended this way, and the largest held 280,000
+    /// characters of the same sentence repeated over and over. A failure here
+    /// sends the page down the retry and fallback path instead.
+    #[test]
+    fn a_length_finish_reason_with_no_content_is_an_error() {
+        let error = VisionClient::process_streaming_response(truncated_stream(), 7)
+            .expect_err("a truncated response must not become page content");
+        assert!(error.to_string().contains("length"), "{error}");
+    }
+
+    /// A natural stop that produced only reasoning is still an answer of a
+    /// kind, and that behaviour predates the rule. It must not change.
+    #[test]
+    fn a_stop_finish_reason_with_only_reasoning_still_returns_the_reasoning() {
+        let content = VisionClient::process_streaming_response(natural_stop_stream(), 7)
+            .expect("a natural stop may still answer in reasoning");
+        assert!(content.contains("the page carries nothing"), "{content}");
+    }
+
+    /// A gateway that omits the reason must not turn every page into a
+    /// failure. That is what these streams looked like before the rule.
+    #[test]
+    fn a_missing_finish_reason_is_treated_as_a_natural_stop() {
+        let content =
+            VisionClient::process_streaming_response(stream_without_a_finish_reason(), 7)
+                .expect("an unreported reason must not fail the page");
+        assert!(content.contains("no reason given"), "{content}");
+    }
+
+    /// The same rule on the non-streaming path: no content is no content.
+    #[test]
+    fn a_non_stream_response_with_no_content_is_an_error() {
+        let response =
+            r#"{"choices":[{"finish_reason":"stop","message":{"content":""}}]}"#.to_string();
+        let error = VisionClient::process_vision_response(response, 7)
+            .expect_err("an empty page content must not be stored");
+        assert!(
+            error.to_string().contains("Failed to extract content"),
+            "{error}"
+        );
+    }
+
+    /// The non-streaming shape of the poison: a truncated response whose
+    /// reasoning would have been stored as the page.
+    #[test]
+    fn a_non_stream_length_finish_reason_with_no_content_is_an_error() {
+        let response = r#"{"choices":[{"finish_reason":"length","message":{"content":"","reasoning_content":"We need answer only extracted markdown"}}]}"#.to_string();
+        let error = VisionClient::process_vision_response(response, 7)
+            .expect_err("a truncated response must not become page content");
+        assert!(error.to_string().contains("length"), "{error}");
     }
 }
