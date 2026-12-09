@@ -64,22 +64,6 @@ If the page carries nothing visual beyond its text, reply exactly: {NO_VISUAL_CO
     )
 }
 
-/// Did the model say this image adds nothing to the text layer?
-///
-/// Tolerates the `[Page N]` line a vision client prefixes to its reply, and
-/// the whitespace and trailing full stop a model adds to a one-line answer.
-/// A reply that says more than the marker is a reading and is kept.
-pub fn adds_nothing_visual(reply: &str) -> bool {
-    let reply = reply.trim();
-    let body = match reply.split_once('\n') {
-        Some((first, rest)) if first.starts_with("[Page ") && first.ends_with(']') => rest.trim(),
-        _ => reply,
-    };
-    body.trim_end_matches('.')
-        .trim()
-        .eq_ignore_ascii_case(NO_VISUAL_CONTENT)
-}
-
 /// How one page reaches the assessment model.
 ///
 /// With no text layer this is the vision reading and nothing else, byte for

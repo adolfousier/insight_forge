@@ -12,9 +12,7 @@
 // Every assertion here was confirmed to go RED when the rule it guards is
 // removed from the module it guards.
 
-use crate::handlers::pdf_reading_blocks::{
-    NO_VISUAL_CONTENT, adds_nothing_visual, page_instruction,
-};
+use crate::handlers::pdf_reading_blocks::{NO_VISUAL_CONTENT, page_instruction};
 
 const LAYER: &str = "Foamglas T3+ insulation\nPermavoid 85mm Blue Roof attenuation cell";
 
@@ -79,39 +77,4 @@ fn text_only_in_a_picture_is_still_transcribed() {
 #[test]
 fn a_page_has_a_marker_for_nothing_visual() {
     assert!(page_instruction(LAYER).contains(&format!("reply exactly: {NO_VISUAL_CONTENT}")));
-}
-
-// --- recognising a reply that adds nothing -----------------------------------
-
-#[test]
-fn the_marker_alone_adds_nothing() {
-    assert!(adds_nothing_visual(NO_VISUAL_CONTENT));
-}
-
-/// Vision clients prefix the page number to every reply.
-#[test]
-fn the_marker_under_a_page_prefix_adds_nothing() {
-    assert!(adds_nothing_visual("[Page 4]\nNO VISUAL CONTENT"));
-}
-
-/// The small liberties a model takes with a one-line answer.
-#[test]
-fn the_marker_with_case_whitespace_or_a_full_stop_adds_nothing() {
-    assert!(adds_nothing_visual("  No visual content.\n"));
-}
-
-/// A reply that says more than the marker is a reading, and dropping it would
-/// drop whatever it said.
-#[test]
-fn a_reading_that_mentions_the_marker_is_kept() {
-    assert!(!adds_nothing_visual(
-        "NO VISUAL CONTENT\n- Permavoid cells -> above Foamglas T3+"
-    ));
-    assert!(!adds_nothing_visual("- Foamglas T3+ below Permavoid cells"));
-}
-
-/// Only a page-number line is skipped: any other first line is the reading.
-#[test]
-fn only_a_page_number_line_is_treated_as_a_prefix() {
-    assert!(!adds_nothing_visual("Section r1c1\nNO VISUAL CONTENT"));
 }
