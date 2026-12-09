@@ -1,6 +1,7 @@
 // Insight Forge | main.rs
 mod api;
 mod handlers;
+mod services;
 mod utils;
 
 use crate::api::init_routes;

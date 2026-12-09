@@ -1,0 +1,319 @@
+// Real-code tests for the layout rules in `pdf_text_extract`. Each property
+// has a test that was confirmed to go RED when that property is removed from
+// the module, because a layout test that passes against a broken layout engine
+// is worse than no test.
+//
+// Geometry in the unit-level tests is taken from the real corpus
+// (~/Downloads/reg-libraries), not invented: the overlapping-column numbers
+// are the actual glyph positions from the register page of
+// Windows-Doors-And-AOV-Technical-Submission.pdf.
+
+use super::{Glyph, extract_page_text, layout};
+use lopdf::{Document, Object, Stream, dictionary};
+
+/// Build one show-text run: `text` laid out from `along` at a fixed advance.
+fn run(
+    run_id: usize,
+    text: &str,
+    along: f64,
+    cross: f64,
+    font_size: f64,
+    advance: f64,
+) -> Vec<Glyph> {
+    text.chars()
+        .enumerate()
+        .map(|(index, character)| Glyph {
+            run: run_id,
+            along: along + index as f64 * advance,
+            cross,
+            advance,
+            font_size,
+            rotation_bucket: 0,
+            text: character.to_string(),
+        })
+        .collect()
+}
+
+/// Same, but on a different baseline direction.
+#[allow(dead_code)]
+fn rotated_run(
+    run_id: usize,
+    text: &str,
+    along: f64,
+    cross: f64,
+    font_size: f64,
+    advance: f64,
+    rotation_bucket: i64,
+) -> Vec<Glyph> {
+    run(run_id, text, along, cross, font_size, advance)
+        .into_iter()
+        .map(|glyph| Glyph {
+            rotation_bucket,
+            ..glyph
+        })
+        .collect()
+}
+
+// --- property 2: font-size-compatible line grouping ------------------------
+
+#[test]
+fn a_large_watermark_does_not_interleave_with_body_text() {
+    // A 40pt stamp sitting on almost the same baseline as 9pt body text. Both
+    // start at the same place, so nothing but the font-size test separates
+    // them. Without it the output is "IaNndF teOchRnicMalA suTbImOissNion".
+    let mut glyphs = run(1, "And technical submission", 50.0, 400.0, 9.0, 5.0);
+    glyphs.extend(run(2, "INFORMATION", 50.0, 400.6, 40.0, 22.0));
+
+    let text = layout(glyphs);
+    let lines: Vec<&str> = text.lines().collect();
+
+    assert_eq!(
+        lines,
+        vec!["And technical submission", "INFORMATION"],
+        "a large-font watermark must get its own line, not share the body baseline"
+    );
+}
+
+#[test]
+fn a_heading_keeps_its_inline_superscript() {
+    // The size test must not be so tight that ordinary typography splits. 9pt
+    // body and a 7pt marker on the same baseline stay on one line.
+    let mut glyphs = run(1, "Class A", 50.0, 400.0, 9.0, 5.0);
+    glyphs.extend(run(2, "2", 85.0, 400.0, 7.0, 4.0));
+
+    let text = layout(glyphs);
+
+    assert_eq!(text.lines().count(), 1, "split onto two lines: {text:?}");
+    assert_eq!(text, "Class A2");
+}
+
+// --- property 3: forward-flowing runs weld into a segment ------------------
+
+#[test]
+fn overlapping_columns_keep_their_reading_order() {
+    // Real geometry from the register page of
+    // Windows-Doors-And-AOV-Technical-Submission.pdf: kerning splits both
+    // headers across two show-text runs, and "Organisation" starts 3pt to the
+    // LEFT of where "Revision" ends. Sorting glyphs by position yields
+    // "RevisioOnrganisation"; sorting runs yields "Revisio O n rganisation".
+    let mut glyphs = run(1, "Revisio", 387.480, 171.960, 7.44, 7.446);
+    glyphs.extend(run(2, "n", 439.661, 171.960, 7.44, 7.44));
+    glyphs.extend(run(3, "O", 436.800, 171.960, 7.44, 7.44));
+    glyphs.extend(run(4, "rganisation", 444.240, 171.960, 7.44, 7.44));
+
+    assert_eq!(layout(glyphs), "Revision Organisation");
+}
+
+#[test]
+fn a_column_drawn_out_of_order_is_still_read_left_to_right() {
+    // Cell content emitted right-to-left must come back in position order.
+    let mut glyphs = run(1, "Century Facades", 300.0, 200.0, 8.0, 5.0);
+    glyphs.extend(run(2, "GW2", 50.0, 200.0, 8.0, 5.0));
+
+    assert_eq!(layout(glyphs), "GW2 Century Facades");
+}
+
+// --- property 4: gap-based spacing -----------------------------------------
+
+#[test]
+fn separate_callouts_on_one_baseline_do_not_fuse_into_one_number() {
+    // The defect this module exists to prevent: a column of dimension callouts
+    // arriving as one token the model then has to re-split.
+    let mut glyphs = run(1, "4475", 100.0, 500.0, 8.0, 4.5);
+    glyphs.extend(run(2, "3075", 400.0, 500.0, 8.0, 4.5));
+    glyphs.extend(run(3, "5845", 700.0, 500.0, 8.0, 4.5));
+
+    let text = layout(glyphs);
+
+    assert_eq!(text, "4475 3075 5845");
+    assert!(
+        !text.contains("44753075"),
+        "callouts fused into one token: {text}"
+    );
+}
+
+#[test]
+fn a_kerning_split_inside_one_word_does_not_become_a_space() {
+    // Two runs that continue exactly where the previous stopped are one word.
+    let mut glyphs = run(1, "Revisio", 387.480, 171.960, 7.44, 7.446);
+    glyphs.extend(run(2, "n", 439.602, 171.960, 7.44, 7.44));
+
+    assert_eq!(layout(glyphs), "Revision");
+}
+
+// --- property 5: vertical paragraph gaps -----------------------------------
+
+#[test]
+fn ordinary_and_double_line_spacing_stay_within_one_paragraph() {
+    for second_cross in [114.0, 120.0] {
+        let mut glyphs = run(1, "first wrapped line", 50.0, 100.0, 10.0, 5.0);
+        glyphs.extend(run(2, "second wrapped line", 50.0, second_cross, 10.0, 5.0));
+
+        assert_eq!(layout(glyphs), "first wrapped line\nsecond wrapped line");
+    }
+}
+
+#[test]
+fn a_visible_vertical_gap_preserves_the_paragraph_boundary() {
+    let mut glyphs = run(1, "first paragraph", 50.0, 100.0, 10.0, 5.0);
+    glyphs.extend(run(2, "second paragraph", 50.0, 128.0, 10.0, 5.0));
+
+    assert_eq!(layout(glyphs), "first paragraph\n\nsecond paragraph");
+}
+
+// --- rotation bucketing ----------------------------------------------------
+
+#[test]
+fn rotated_title_block_text_does_not_interleave_with_body_text() {
+    // Same cross coordinate in each baseline's own frame. Only the rotation
+    // bucket keeps them apart.
+    let mut glyphs = run(1, "Keyplan", 50.0, 300.0, 8.0, 5.0);
+    glyphs.extend(rotated_run(2, "Section A-A", 50.0, 300.0, 8.0, 5.0, 6));
+
+    let text = layout(glyphs);
+    let lines: Vec<&str> = text.lines().collect();
+
+    assert_eq!(lines, vec!["Section A-A", "Keyplan"]);
+}
+
+#[test]
+fn layout_of_nothing_is_empty() {
+    assert_eq!(layout(Vec::new()), "");
+}
+
+// --- end to end, through a real PDF ----------------------------------------
+
+/// A one-page PDF with horizontal body text and a 90-degree rotated callout,
+/// both drawn with Helvetica so `pdf_extract` has real glyph metrics.
+///
+/// The rotated callout is deliberately drawn as TWO show-text operations on
+/// one baseline. A single operation would prove nothing: run grouping alone
+/// keeps its glyphs together whatever the projection does. Two runs only land
+/// on the same line if their cross-axis coordinate is measured along that
+/// rotated baseline rather than down the page.
+fn make_pdf_with_rotated_text() -> Vec<u8> {
+    let content = b"BT /F1 10 Tf 1 0 0 1 50 700 Tm (Pit Depth 4475) Tj ET\n\
+                    BT /F1 10 Tf 0 1 -1 0 300 600 Tm (headroom ) Tj (5845) Tj ET\n"
+        .to_vec();
+    make_pdf(vec![Some(content), None])
+}
+
+/// Build a PDF whose pages carry the given content streams (`None` = a page
+/// with no text at all).
+fn make_pdf(pages_content: Vec<Option<Vec<u8>>>) -> Vec<u8> {
+    let mut doc = Document::with_version("1.5");
+    let pages_id = doc.new_object_id();
+
+    let font_id = doc.add_object(dictionary! {
+        "Type" => "Font",
+        "Subtype" => "Type1",
+        "BaseFont" => "Helvetica",
+    });
+    let resources_id = doc.add_object(dictionary! {
+        "Font" => dictionary! { "F1" => font_id },
+    });
+
+    let count = pages_content.len() as i64;
+    let kids: Vec<Object> = pages_content
+        .into_iter()
+        .map(|content| {
+            let content_id =
+                doc.add_object(Stream::new(dictionary! {}, content.unwrap_or_default()));
+            let page_id = doc.add_object(dictionary! {
+                "Type" => "Page",
+                "Parent" => pages_id,
+                "Contents" => content_id,
+                "Resources" => resources_id,
+            });
+            page_id.into()
+        })
+        .collect();
+
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => kids,
+            "Count" => count,
+            "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()],
+        }),
+    );
+
+    let catalog_id = doc.add_object(dictionary! {
+        "Type" => "Catalog",
+        "Pages" => pages_id,
+    });
+    doc.trailer.set("Root", catalog_id);
+
+    let mut buf = Vec::new();
+    doc.save_to(&mut buf).expect("serialize test pdf");
+    buf
+}
+
+#[test]
+fn a_rotated_callout_survives_the_whole_pipeline_as_one_token() {
+    let pages = extract_page_text(&make_pdf_with_rotated_text()).expect("extract");
+
+    let page_one = &pages[0].text;
+    assert!(
+        page_one.contains("Pit Depth 4475"),
+        "horizontal text lost: {page_one:?}"
+    );
+    assert!(
+        page_one.contains("headroom 5845"),
+        "rotated text was not laid out on its own baseline: {page_one:?}"
+    );
+    assert_eq!(
+        page_one.lines().count(),
+        2,
+        "the two rotated runs should share one line: {page_one:?}"
+    );
+}
+
+#[test]
+fn every_page_is_returned_so_numbering_stays_aligned_with_the_raster_path() {
+    // The raster path writes page-{n}.png for every page. A caller can only
+    // pair the two representations if a text-free page still appears here.
+    let pages = extract_page_text(&make_pdf_with_rotated_text()).expect("extract");
+
+    assert_eq!(pages.len(), 2);
+    assert_eq!(pages[0].page_number, 1);
+    assert_eq!(pages[1].page_number, 2);
+    assert_eq!(pages[1].text, "");
+}
+
+#[test]
+fn unparseable_bytes_are_an_error_not_a_panic() {
+    assert!(extract_page_text(b"not a pdf at all").is_err());
+    assert!(extract_page_text(&[]).is_err());
+    assert!(extract_page_text(b"%PDF-1.5\ntruncated").is_err());
+}
+
+/// Two real PDF paragraphs. The second and fourth lines sit 14pt below their
+/// predecessors; the third line sits 28pt below the second, leaving the same
+/// visible blank line as the failing live fixture.
+fn make_pdf_with_access_distance(distance: &str) -> Vec<u8> {
+    let content = format!(
+        "BT /F1 10 Tf 1 0 0 1 50 700 Tm \
+         (The primary frame must achieve sixty minutes fire resistance. The) Tj ET\n\
+         BT /F1 10 Tf 1 0 0 1 50 686 Tm \
+         (columns must be protected on every exposed face.) Tj ET\n\
+         BT /F1 10 Tf 1 0 0 1 50 658 Tm \
+         (Vehicle access must be within {distance} metres of the entrance. The) Tj ET\n\
+         BT /F1 10 Tf 1 0 0 1 50 644 Tm \
+         (gate must remain unobstructed.) Tj ET\n"
+    )
+    .into_bytes();
+    make_pdf(vec![Some(content)])
+}
+
+#[test]
+fn extracted_text_keeps_the_paragraph_boundary_the_document_encoded() {
+    let pages = extract_page_text(&make_pdf_with_access_distance("eighteen")).expect("pdf");
+
+    let text = &pages[0].text;
+    assert!(
+        text.contains("face.\n\nVehicle access"),
+        "the real extractor discarded the paragraph gap: {text:?}"
+    );
+}
