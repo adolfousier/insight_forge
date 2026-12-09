@@ -6,5 +6,6 @@ pub mod pdf;
 pub mod pdf_vision;
 pub mod vision_client;
 //pub mod pdf_markdown_generator;
+pub mod pdf_reading_blocks;
 pub mod scraper;
 pub mod user_input;
