@@ -75,6 +75,18 @@ pub fn remove_thinking_tags(content: &str) -> String {
         info!("Removed closing ``` fence");
     }
 
+    // Collapse runs of &nbsp; entities to a single space. The vision model
+    // pads table-of-contents indentation and header alignment with them, and
+    // stored markdown renders them literally: a 30,000-character page of
+    // "&nbsp;&nbsp;&nbsp;..." is one file in the cache. One entity or fifty,
+    // the readable result is the same single space.
+    let nbsp_regex = Regex::new(r"(?:&nbsp;)+").unwrap();
+    let nbsp_count = nbsp_regex.find_iter(&final_result).count();
+    if nbsp_count > 0 {
+        final_result = nbsp_regex.replace_all(&final_result, " ").to_string();
+        info!("Collapsed {} &nbsp; run(s) to spaces", nbsp_count);
+    }
+
     let final_len = final_result.len();
 
     if original_len != final_len {
@@ -164,5 +176,29 @@ mod tests {
         let input = "```markdown\n<answer>--- Page 1 ---\n\nActual content here</answer>\n```";
         let expected = "--- Page 1 ---\n\nActual content here";
         assert_eq!(remove_thinking_tags(input), expected);
+    }
+
+    /// A run of &nbsp; padding a table of contents collapses to one space,
+    /// not one space per entity. This is the shape BS_8103-3-2009_page_75
+    /// arrived in: 30,802 entities of TOC indentation stored verbatim.
+    #[test]
+    fn nbsp_run_collapses_to_a_single_space() {
+        let input = "1. Introduction\t&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2. Scope";
+        assert_eq!(remove_thinking_tags(input), "1. Introduction\t 2. Scope");
+    }
+
+    /// An isolated entity is still an entity the model chose to emit, and a
+    /// single space is what it means in prose.
+    #[test]
+    fn isolated_nbsp_becomes_a_plain_space() {
+        assert_eq!(remove_thinking_tags("BS&nbsp;8103"), "BS 8103");
+    }
+
+    /// A false positive here would mangle legitimate prose, so any entity
+    /// that is not exactly &nbsp; must survive untouched.
+    #[test]
+    fn entities_that_are_not_nbsp_are_left_alone() {
+        let input = "a&nbspb &amp; &nbsp;c";
+        assert_eq!(remove_thinking_tags(input), "a&nbspb &amp;  c");
     }
 }
