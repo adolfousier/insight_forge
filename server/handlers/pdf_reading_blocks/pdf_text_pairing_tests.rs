@@ -18,7 +18,7 @@
 // removed from the module it guards.
 
 use crate::handlers::pdf_reading_blocks::{
-    figure_image_markdown, figure_reading_block, page_reading_block,
+    figure_image_markdown, figure_reading_block, page_reading_block, with_figure_image,
 };
 
 // ---------------------------------------------------------------------------
@@ -138,4 +138,26 @@ fn brackets_in_a_caption_cannot_break_the_image_alt_text() {
         figure_image_markdown("Figure 7 [detail]", "images/bs/figure-7.jpg"),
         "![Figure 7 \\[detail\\]](images/bs/figure-7.jpg)"
     );
+}
+
+#[test]
+fn a_figure_page_block_carries_its_captioned_image() {
+    let block = with_figure_image(
+        "page reading".to_string(),
+        Some("Figure 7 - Three-way adjustment"),
+        Some("images/bs/figure-7-page-6.jpg"),
+    );
+
+    assert!(block.starts_with("page reading\n\n"));
+    assert!(block.contains("![Figure 7 - Three-way adjustment]"));
+    assert!(block.contains("(images/bs/figure-7-page-6.jpg)"));
+}
+
+#[test]
+fn a_page_without_a_caption_carries_no_image_reference() {
+    for link in [None, Some("images/bs/orphaned-page-6.jpg")] {
+        let block = with_figure_image("page reading".to_string(), None, link);
+        assert_eq!(block, "page reading");
+        assert!(!block.contains("!["));
+    }
 }
