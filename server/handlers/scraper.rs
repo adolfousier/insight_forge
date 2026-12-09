@@ -724,7 +724,7 @@ async fn process_pdf_with_vision(
 
         // Send to vision API with total page count for context
         match vision_client
-            .send_image_to_vision_api(image_base64, page_num, total_pages)
+            .send_image_to_vision_api(image_base64, page_num, total_pages, None)
             .await
         {
             Ok(result) => {
