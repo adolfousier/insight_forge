@@ -78,6 +78,26 @@ fn a_vector_drawing_under_a_wall_of_text_keeps_its_vision_call() {
     assert!(!drawing.carries_only_text(PLENTY));
 }
 
+/// The page that opened the gap, pinned so the gap cannot reopen silently.
+///
+/// BS_8298-3 page 14: 924 path operators, 1,543 characters of text, and a
+/// real drawing - "Figure 1 - Water run-off and management", a throat profile
+/// and a sill coping with hatching, callouts and millimetre dimensions. At
+/// the old floor of 1,000 it was called text-only and the figure was lost out
+/// of the document, while the pages that needed it were paid for. The floor
+/// is 600 now; this test is the statement of why.
+#[test]
+fn the_drawing_page_that_used_to_be_skipped_keeps_its_vision_call() {
+    let page = PageGraphics {
+        path_ops: 924,
+        ..PageGraphics::default()
+    };
+    assert!(page.is_visual());
+    assert!(!page.carries_only_text(1543));
+    let reason = page.vision_reason(1543).expect("a drawing needs vision");
+    assert!(reason.contains("924 path ops"), "{reason}");
+}
+
 /// The term that guards the proxy. `dense_image_coverage` judges an image by
 /// its compressed bytes per pixel and never decodes it, and a sparse
 /// rasterised drawing sits on the wrong side of that. Once half the sheet is

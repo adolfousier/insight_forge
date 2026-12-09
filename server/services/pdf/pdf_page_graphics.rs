@@ -208,13 +208,26 @@ pub const VISUAL_DENSE_COVERAGE_MIN: f64 = 0.03;
 
 /// Path-construction operators at or above which a page is called visual.
 ///
-/// This is the signal that carries the CAD sheets, and it is not a fine
-/// judgement: the threshold is flat anywhere between 1,000 and 5,000 because
-/// the corpus has nothing in that band. Pages are either a few hundred
-/// operators of table rules and underlines, or tens of thousands of drawing.
-/// 52 of the corpus's 357 visual pages are caught by this signal alone, every
-/// image on them being decoration; 8 of those carry no image object at all.
-pub const VISUAL_PATH_OPS_MIN: u32 = 1000;
+/// This is the signal that carries the CAD sheets. The original 1,000 was set
+/// on the belief that the corpus had nothing between 1,000 and 5,000 and that
+/// the band was therefore flat. It was not flat. A page of vector drawing
+/// sits far lower: page 14 of BS_8298-3 is "Figure 1 - Water run-off and
+/// management", a throat profile and a sill coping with hatching, callouts
+/// and millimetre dimensions, and it was skipped at 924 operators, with the
+/// figure lost out of the document.
+///
+/// Fifty pages of the corpus were rendered and judged by hand to move the
+/// number: 31 carried a drawing and 19 did not. The two classes overlap - a
+/// drawing sits at 360 operators and a table at 995 - so no floor inside
+/// 300-1,000 separates them and this stays a floor, not a classifier. What
+/// the sample does show is where the odds turn. Above 600 operators, 27 of
+/// the 31 drawings in the sample sit at or above it while nearly every
+/// text page stays below, and the missed pages cost far more than the extra
+/// vision calls: a false positive keeps a call that is made today, a false
+/// negative drops a figure out of the assessment entirely. 600 is the floor
+/// that keeps the BS_8298-3 case in, and `pdf_page_graphics_threshold_test`
+/// pins it there.
+pub const VISUAL_PATH_OPS_MIN: u32 = 600;
 
 /// Compressed bytes per pixel below which an image XObject is treated as
 /// decoration rather than content.
