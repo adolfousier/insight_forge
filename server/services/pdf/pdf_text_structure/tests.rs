@@ -6,7 +6,9 @@
 // that goes RED when the rule is removed, because a structure test that passes
 // against a module that emits plain text is worse than no test.
 
-use super::{Cell, LaidOutLine, document_body_font_size, markdown, markdown_with_body};
+use super::{
+    Cell, LaidOutLine, body_font_size, document_body_font_size, markdown_with_body,
+};
 
 /// One laid-out line whose cells are given as `(start, end, text)`.
 fn line(text: &str, font_size: f64, cells: &[(f64, f64, &str)]) -> LaidOutLine {
@@ -34,6 +36,11 @@ fn prose(text: &str, font_size: f64) -> LaidOutLine {
 /// The alphanumeric characters of `text`, in order.
 fn letters(text: &str) -> String {
     text.chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+/// Render one test page using its own body size, as the old layout tests do.
+fn markdown(lines: &[LaidOutLine]) -> String {
+    markdown_with_body(lines, body_font_size(lines))
 }
 
 // --- tables ----------------------------------------------------------------

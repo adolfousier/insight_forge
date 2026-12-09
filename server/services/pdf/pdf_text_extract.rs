@@ -44,7 +44,7 @@
 // path" answer instead of a dead API.
 
 use crate::services::pdf::pdf_text_structure::{
-    Cell, LaidOutLine, document_body_font_size, markdown, markdown_with_body,
+    Cell, LaidOutLine, document_body_font_size, markdown_with_body,
 };
 use anyhow::{Result, anyhow};
 use log::warn;
@@ -234,16 +234,6 @@ fn group_into_runs(glyphs: Vec<Glyph>) -> Vec<Run> {
         }
     }
     runs
-}
-
-/// Reconstruct the text layer of a page, as markdown.
-///
-/// The characters are the document's own, in the order it wrote them; the
-/// markup is `pdf_text_structure` reading the glyph positions. A page with no
-/// heading, table or list comes back as plain text, byte for byte what this
-/// function returned before structure existed.
-pub fn layout(glyphs: Vec<Glyph>) -> String {
-    markdown(&layout_lines(glyphs))
 }
 
 /// The page's lines, each with the geometry that decides what kind of line it

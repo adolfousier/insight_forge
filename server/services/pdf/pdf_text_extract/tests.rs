@@ -8,8 +8,16 @@
 // are the actual glyph positions from the register page of
 // Windows-Doors-And-AOV-Technical-Submission.pdf.
 
-use super::{Glyph, extract_page_text, layout};
+use super::{Glyph, extract_page_text, layout_lines};
+use crate::services::pdf::pdf_text_structure::{document_body_font_size, markdown_with_body};
 use lopdf::{Document, Object, Stream, dictionary};
+
+/// Render one test page against its own document-wide body size.
+fn layout(glyphs: Vec<Glyph>) -> String {
+    let lines = layout_lines(glyphs);
+    let body = document_body_font_size(std::slice::from_ref(&lines));
+    markdown_with_body(&lines, body)
+}
 
 /// Build one show-text run: `text` laid out from `along` at a fixed advance.
 fn run(

@@ -91,17 +91,6 @@ const TABLE_MIN_COLUMN_ROWS: usize = 2;
 /// Bullet glyphs a text layer uses in place of a markdown list marker.
 const BULLETS: [char; 7] = ['•', '·', '●', '○', '▪', '◦', '‣'];
 
-/// Render laid-out lines as markdown.
-///
-/// Returns the plain text, one visual line per line and a blank line where the
-/// document left one, when nothing on the page is a heading, a table or a
-/// list. That is the same string `layout` produced before this module existed,
-/// so a page with no recoverable structure is byte for byte unchanged.
-pub fn markdown(lines: &[LaidOutLine]) -> String {
-    let body = body_font_size(lines);
-    markdown_with_body(lines, body)
-}
-
 /// The body size across a whole document.
 ///
 /// One page can contain more small table and note text than body copy. Using
@@ -111,6 +100,9 @@ pub fn document_body_font_size(pages: &[Vec<LaidOutLine>]) -> f64 {
 }
 
 /// Render a page against a body size established by its document.
+///
+/// With no heading, table or list, the original visual lines and their blank
+/// boundaries remain. Structure adds markup; it does not rewrite the text.
 pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
     // Count non-empty cells once. Re-trimming every cell on every table probe
     // was a quadratic burn on degenerate text layers.
