@@ -19,8 +19,8 @@
 
 use crate::handlers::pdf_reading_blocks::text_only_reading_block;
 use crate::services::pdf::pdf_page_graphics::{
-    PageGraphics, TEXT_ONLY_MAX_IMAGE_COVERAGE, TEXT_ONLY_MIN_CHARS, VISUAL_DENSE_COVERAGE_MIN,
-    VISUAL_PATH_OPS_MIN,
+    MAX_FIGURE_CAPTIONS, PageGraphics, TEXT_ONLY_MAX_IMAGE_COVERAGE, TEXT_ONLY_MIN_CHARS,
+    VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN,
 };
 use crate::services::pdf::pdf_page_reading::read_pages;
 use crate::services::pdf::pdf_text_sandbox::{PageFit, fit_pages};
@@ -28,6 +28,11 @@ use lopdf::{Document, Object, Stream, dictionary};
 
 /// Plenty of text by any reading of the floor.
 const PLENTY: usize = TEXT_ONLY_MIN_CHARS * 10;
+
+/// A text layer of `chars` characters that names no figure.
+fn prose(chars: usize) -> String {
+    "word ".repeat(chars.div_ceil(5)).chars().take(chars).collect()
+}
 
 /// A page with nothing drawn on it at all.
 fn blank() -> PageGraphics {
@@ -40,7 +45,7 @@ fn blank() -> PageGraphics {
 /// drawn. 116 of the 484 corpus pages look like this.
 #[test]
 fn a_page_of_text_with_nothing_drawn_on_it_is_text_only() {
-    assert!(blank().carries_only_text(PLENTY));
+    assert!(blank().carries_only_text(&prose(PLENTY)));
 }
 
 /// The floor is a floor, not a preference. A page whose entire text layer is a
@@ -48,8 +53,8 @@ fn a_page_of_text_with_nothing_drawn_on_it_is_text_only() {
 /// content is in the render, and the render is the only place it exists.
 #[test]
 fn a_page_whose_text_is_just_a_header_keeps_its_vision_call() {
-    assert!(!blank().carries_only_text(TEXT_ONLY_MIN_CHARS - 1));
-    assert!(blank().carries_only_text(TEXT_ONLY_MIN_CHARS));
+    assert!(!blank().carries_only_text(&prose(TEXT_ONLY_MIN_CHARS - 1)));
+    assert!(blank().carries_only_text(&prose(TEXT_ONLY_MIN_CHARS)));
 }
 
 /// The failure that costs a customer their drawing: a page that is text-dense
@@ -62,7 +67,7 @@ fn a_dense_figure_under_a_wall_of_text_keeps_its_vision_call() {
         image_coverage: VISUAL_DENSE_COVERAGE_MIN,
         ..PageGraphics::default()
     };
-    assert!(!figure.carries_only_text(PLENTY));
+    assert!(!figure.carries_only_text(&prose(PLENTY)));
 }
 
 /// The same failure on the documents that matter most. A CAD sheet has no
@@ -75,7 +80,7 @@ fn a_vector_drawing_under_a_wall_of_text_keeps_its_vision_call() {
         path_ops: VISUAL_PATH_OPS_MIN,
         ..PageGraphics::default()
     };
-    assert!(!drawing.carries_only_text(PLENTY));
+    assert!(!drawing.carries_only_text(&prose(PLENTY)));
 }
 
 /// The page that opened the gap, pinned so the gap cannot reopen silently.
@@ -93,8 +98,8 @@ fn the_drawing_page_that_used_to_be_skipped_keeps_its_vision_call() {
         ..PageGraphics::default()
     };
     assert!(page.is_visual());
-    assert!(!page.carries_only_text(1543));
-    let reason = page.vision_reason(1543).expect("a drawing needs vision");
+    assert!(!page.carries_only_text(&prose(1543)));
+    let reason = page.vision_reason(&prose(1543)).expect("a drawing needs vision");
     assert!(reason.contains("924 path ops"), "{reason}");
 }
 
@@ -109,14 +114,14 @@ fn a_page_buried_under_a_sparse_raster_keeps_its_vision_call() {
         dense_image_coverage: 0.0,
         ..PageGraphics::default()
     };
-    assert!(!sparse_raster.carries_only_text(PLENTY));
+    assert!(!sparse_raster.carries_only_text(&prose(PLENTY)));
 
     let letterhead = PageGraphics {
         image_coverage: TEXT_ONLY_MAX_IMAGE_COVERAGE - 0.01,
         dense_image_coverage: 0.0,
         ..PageGraphics::default()
     };
-    assert!(letterhead.carries_only_text(PLENTY));
+    assert!(letterhead.carries_only_text(&prose(PLENTY)));
 }
 
 // --- one pass, two signals -------------------------------------------------
@@ -221,10 +226,10 @@ fn a_page_reports_its_own_text_and_its_own_graphics() {
 fn the_figure_page_is_kept_and_the_text_page_is_skippable() {
     let pages = read_pages(&two_page_pdf()).expect("fixture is a readable PDF");
     assert!(
-        !pages[0].graphics.carries_only_text(PLENTY),
+        !pages[0].graphics.carries_only_text(&prose(PLENTY)),
         "a page drawing a quarter-page photograph is not text-only"
     );
-    assert!(pages[1].graphics.carries_only_text(PLENTY));
+    assert!(pages[1].graphics.carries_only_text(&prose(PLENTY)));
 }
 
 /// Pairing with the rendered pages must not throw the graphics away: the fit
@@ -280,7 +285,7 @@ fn the_text_of_a_skipped_page_is_trimmed() {
 /// A page that is text only has no reason to give, and the loop never asks.
 #[test]
 fn a_text_only_page_gives_no_reason_to_call_vision() {
-    assert_eq!(blank().vision_reason(PLENTY), None);
+    assert_eq!(blank().vision_reason(&prose(PLENTY)), None);
 }
 
 /// A CAD sheet is vector ink. The reason names the operator count, which is
@@ -291,7 +296,7 @@ fn a_drawing_is_sent_for_its_path_ops() {
         path_ops: VISUAL_PATH_OPS_MIN,
         ..PageGraphics::default()
     };
-    let reason = sheet.vision_reason(PLENTY).expect("a drawing needs vision");
+    let reason = sheet.vision_reason(&prose(PLENTY)).expect("a drawing needs vision");
     assert!(
         reason.contains(&VISUAL_PATH_OPS_MIN.to_string()),
         "{reason}"
@@ -307,7 +312,7 @@ fn a_figure_is_sent_for_its_dense_image() {
         image_coverage: 0.25,
         ..PageGraphics::default()
     };
-    let reason = page.vision_reason(PLENTY).expect("a figure needs vision");
+    let reason = page.vision_reason(&prose(PLENTY)).expect("a figure needs vision");
     assert!(reason.contains("dense image covers 25.0%"), "{reason}");
 }
 
@@ -320,7 +325,7 @@ fn a_mostly_image_page_is_sent_for_its_image_area() {
         image_coverage: TEXT_ONLY_MAX_IMAGE_COVERAGE,
         ..PageGraphics::default()
     };
-    let reason = page.vision_reason(PLENTY).expect("a scan needs vision");
+    let reason = page.vision_reason(&prose(PLENTY)).expect("a scan needs vision");
     assert!(reason.contains("images cover 50.0%"), "{reason}");
 }
 
@@ -329,7 +334,7 @@ fn a_mostly_image_page_is_sent_for_its_image_area() {
 #[test]
 fn a_page_with_too_little_text_is_sent_for_it() {
     let reason = blank()
-        .vision_reason(TEXT_ONLY_MIN_CHARS - 1)
+        .vision_reason(&prose(TEXT_ONLY_MIN_CHARS - 1))
         .expect("a near-empty text layer needs vision");
     assert!(
         reason.contains(&format!("only {} chars", TEXT_ONLY_MIN_CHARS - 1)),
@@ -363,10 +368,158 @@ fn a_reason_exists_exactly_when_the_page_is_not_text_only() {
     for page in pages {
         for text_len in [0, TEXT_ONLY_MIN_CHARS - 1, TEXT_ONLY_MIN_CHARS, PLENTY] {
             assert_eq!(
-                page.vision_reason(text_len).is_some(),
-                !page.carries_only_text(text_len),
+                page.vision_reason(&prose(text_len)).is_some(),
+                !page.carries_only_text(&prose(text_len)),
                 "{page:?} at {text_len} chars"
             );
         }
     }
+}
+
+// --- the caption rule ------------------------------------------------------
+
+/// A text layer of the floor size with each of `lines` on a line of its own,
+/// between two paragraphs of anonymous prose.
+fn text_with(lines: &[&str]) -> String {
+    let body = prose(PLENTY);
+    let half = body.len() / 2;
+    let mut out = body[..half].to_string();
+    for line in lines {
+        out.push('\n');
+        out.push_str(line);
+        out.push('\n');
+    }
+    out.push_str(&body[half..]);
+    out
+}
+
+/// Caption lines printed on corpus pages that hold a real drawing, taken
+/// verbatim from the text layer of the eight BSI documents in
+/// `~/Downloads/reg-libraries/A/missing/`.
+const CORPUS_CAPTIONS: &[&str] = &[
+    "Figure 1 — Stress-strain relationship for axial compression",
+    "Figure 5 — Typical cases of crack width calculations",
+    "Figure 6 — Crack width calculations – non-rectangular tension",
+    "Figure 1   An example of altitude correction factors",
+    "Figure 3 Typical examples of buildings with re-entrant corners",
+    "Figure 5 Keys for walls of inset storey",
+    "Figure 8 Wind directions for a rectangular plan building",
+    "Figure 2.",
+    "Figure 7     Maximum height of building",
+    "Figure 10   Building size and shape",
+    "Figure 19    Size and position of opening and recesses",
+    "Figure 7 — Three-way adjustment of fixings",
+    "Figure 10 — Position of restraint fixings",
+    "Figure 1 — Branch connection",
+    "Figure 5 — Throat thickness \"a\" for fillet welds",
+    "Figure 4.1.",
+    "Figure 7.7.\"",
+    "Figure 1 — Dimensions and surfaces",
+    "Figure 10.)",
+    "Fig. 3a Dimensions of the unit",
+    "FIGURE C.1 Arrangement of the test rig",
+    "Figure 12-3 Load sets applied to the beam",
+];
+
+/// Lines that name a figure from a sentence, rather than labelling one. Every
+/// one of these was printed on a corpus page and is not a caption.
+const PROSE_NAMING_A_FIGURE: &[&str] = &[
+    "mitred joint incorporating a rebate (see Figure 1)",
+    "Figure 7 shows the results obtained by Imperial College",
+    "Figures 1 and 2 give the limiting values",
+    "Figure 13 and",
+    "Figure 7.5 appropriate to the relevant walls of the inset storey",
+    "figure 5 was measured in the laboratory",
+    "Fig. 1 shows the arrangement of the rig",
+    "In figure 12 the load is applied at midspan",
+    "Figure",
+    "Figure caption style is set out in clause 6",
+];
+
+/// The page the rule exists for. An encrypted BSI sheet whose drawing the path
+/// counter cannot see — 8 operators counted on page 42 of BS_EN_1090-3 where
+/// poppler renders 267 paths — is rescued by the line printed under it.
+#[test]
+fn a_page_that_caps_a_figure_is_never_read_as_text_only() {
+    let page = text_with(&["Figure 4 — Maximum threaded portion of the shank"]);
+    assert!(!blank().carries_only_text(&page));
+    let reason = blank()
+        .vision_reason(&page)
+        .expect("a caption needs a vision call");
+    assert!(reason.contains("captions a figure"), "{reason}");
+    assert!(reason.contains("Figure 4 —"), "{reason}");
+}
+
+/// The caption rules in the module are the ones the corpus needed, and the
+/// shapes it printed are all of a kind no single case can cover: a bare
+/// `Figure 2.`, a title with one space, a list column padded with four, an
+/// annex number, an em dash and an en dash, `Fig.`, upper case, and the
+/// non-breaking glyph the BSI text layer drops in.
+#[test]
+fn every_caption_shape_the_corpus_printed_is_read_as_a_caption() {
+    for line in CORPUS_CAPTIONS {
+        let page = text_with(&[line]);
+        assert!(
+            !blank().carries_only_text(&page),
+            "not read as a caption: {line:?}"
+        );
+    }
+}
+
+/// Naming a figure in a sentence is not captioning one. A page of clauses that
+/// point at figures on other pages stays a text-only page, or every clause
+/// page in the library gets a call.
+#[test]
+fn a_sentence_that_names_a_figure_is_not_a_caption() {
+    for line in PROSE_NAMING_A_FIGURE {
+        let page = text_with(&[line]);
+        assert!(
+            blank().carries_only_text(&page),
+            "read as a caption, should be prose: {line:?}"
+        );
+    }
+}
+
+/// Past the cap a page is a list of figures, and a list has no ink to read.
+/// This is page 3 of every BSI document, which carries 4 to 22 captions.
+#[test]
+fn a_list_of_figures_falls_back_to_the_ink_rules() {
+    let lines: Vec<String> = (1..=MAX_FIGURE_CAPTIONS + 1)
+        .map(|n| format!("Figure {n} — A title from the list of figures"))
+        .collect();
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let page = text_with(&refs);
+    assert!(blank().carries_only_text(&page));
+    assert_eq!(blank().vision_reason(&page), None);
+}
+
+/// The cap is where the corpus said it is: a page that labels three figures is
+/// still a figure page, the fourth caption makes it a list.
+#[test]
+fn the_cap_sits_between_a_figure_page_and_a_list() {
+    let lines: Vec<String> = (1..=MAX_FIGURE_CAPTIONS)
+        .map(|n| format!("Figure {n} — A title from a drawing page"))
+        .collect();
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    assert!(!blank().carries_only_text(&text_with(&refs)));
+}
+
+/// A caption on a page with almost no text is a caption and not a short-text
+/// page: the reason must name the caption, since that is the stronger signal
+/// and the one the log is read for.
+#[test]
+fn a_caption_outranks_the_other_reasons_in_the_log() {
+    let page = text_with(&["Figure 1 — Dimensions and surfaces"]);
+    let drawn = PageGraphics {
+        path_ops: VISUAL_PATH_OPS_MIN,
+        ..PageGraphics::default()
+    };
+    let reason = drawn
+        .vision_reason(&page)
+        .expect("a caption needs a vision call");
+    assert!(reason.starts_with("the text layer captions"), "{reason}");
+    assert_eq!(
+        blank().vision_reason(&page).unwrap(),
+        drawn.vision_reason(&page).unwrap()
+    );
 }

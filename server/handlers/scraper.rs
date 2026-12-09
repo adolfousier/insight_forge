@@ -844,10 +844,7 @@ async fn process_pdf_hybrid(
         // A page measured to hold nothing a visual reading could add is not
         // worth a vision call. The measurement arrives on the same read as
         // the text, so asking costs nothing.
-        if let Some(page) = reading.filter(|page| {
-            page.graphics
-                .carries_only_text(page.text.trim().chars().count())
-        }) {
+        if let Some(page) = reading.filter(|page| page.graphics.carries_only_text(&page.text)) {
             skipped += 1;
             info!(
                 "Page {}/{} carries only text ({} chars, {} path ops, {:.1}% image), vision skipped",
@@ -863,9 +860,7 @@ async fn process_pdf_hybrid(
 
         // Why the page goes to vision, logged on every page that does.
         if let Some(page) = reading
-            && let Some(reason) = page
-                .graphics
-                .vision_reason(page.text.trim().chars().count())
+            && let Some(reason) = page.graphics.vision_reason(&page.text)
         {
             info!(
                 "Page {}/{} goes to vision: {}",

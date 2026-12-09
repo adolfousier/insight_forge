@@ -126,11 +126,11 @@ impl PageGraphics {
             || self.path_ops >= VISUAL_PATH_OPS_MIN
     }
 
-    /// Is everything on this page already in `text_len` characters of text
-    /// layer, so that reading it visually would learn nothing?
+    /// Is everything on this page already in its text layer, so that reading
+    /// it visually would learn nothing?
     ///
     /// This is the question `is_visual` deliberately does not answer, and it
-    /// needs all three terms. Text length alone skips the drawing off the 292
+    /// needs every term. Text length alone skips the drawing off the 292
     /// corpus pages that are text-dense *and* graphical. `is_visual` alone
     /// skips a page whose only content is rasterised text, because sparse ink
     /// is correctly not a figure.
@@ -142,20 +142,32 @@ impl PageGraphics {
     /// longer worth trusting and the vision call is kept. On the corpus that
     /// costs two pages of saving out of 118, both of them branding templates
     /// that would in fact have been safe to skip.
-    pub fn carries_only_text(&self, text_len: usize) -> bool {
-        text_len >= TEXT_ONLY_MIN_CHARS
+    ///
+    /// The caption term is the one no ink measurement can replace. Both the
+    /// path count and the image area are proxies for the ink the counter could
+    /// reach, and on the encrypted BSI files it reaches far less of it than
+    /// the page holds: page 42 of BS_EN_1090-3 is a hatched weld detail that
+    /// poppler renders as 267 paths, and this module counts 8 operators on it.
+    /// A page whose own text labels a figure is a figure page whatever the
+    /// counter managed to see, so it is never skipped.
+    pub fn carries_only_text(&self, page_text: &str) -> bool {
+        page_text.trim().chars().count() >= TEXT_ONLY_MIN_CHARS
+            && figure_caption(page_text).is_none()
             && !self.is_visual()
             && self.image_coverage < TEXT_ONLY_MAX_IMAGE_COVERAGE
     }
 
-    /// Why a page with `text_len` characters of text layer still gets a
-    /// vision call, or `None` when it carries only text.
+    /// Why a page with a text layer still gets a vision call, or `None` when
+    /// it carries only text.
     ///
     /// Names the first rule of `carries_only_text` that fails, in the order a
     /// reader checks them, with the measurement behind it. A page sent to
     /// vision used to log nothing, so a call on a near-empty page could not be
     /// told from one on a drawing (#297).
-    pub fn vision_reason(&self, text_len: usize) -> Option<String> {
+    pub fn vision_reason(&self, page_text: &str) -> Option<String> {
+        if let Some(caption) = figure_caption(page_text) {
+            return Some(format!("the text layer captions a figure: {caption}"));
+        }
         if self.path_ops >= VISUAL_PATH_OPS_MIN {
             return Some(format!("{} path ops, a drawing", self.path_ops));
         }
@@ -171,12 +183,122 @@ impl PageGraphics {
                 self.image_coverage * 100.0
             ));
         }
+        let text_len = page_text.trim().chars().count();
         if text_len < TEXT_ONLY_MIN_CHARS {
             return Some(format!("text layer holds only {} chars", text_len));
         }
         None
     }
 }
+
+/// The caption of a figure labelled on this page, trimmed, or `None` when the
+/// page labels no figure.
+///
+/// A caption is a line that *starts* with `Figure 7`, `Fig. 3` or `Figure A.1`
+/// and then stops or continues with a title. A sentence that merely points at
+/// a figure - `(see Figure 1)`, `Figure 7 shows the joint`, `Figures 1 and 2`
+/// - is prose about a figure that lives somewhere else, and is rejected.
+///
+/// A page that lists figures carries many of them: page 3 of every BSI
+/// document is the list of figures, with 4 to 22 caption lines and no ink
+/// worth a call. More than [`MAX_FIGURE_CAPTIONS`] lines reads as a list, and
+/// the page falls back to the ink rules.
+pub fn figure_caption(page_text: &str) -> Option<&str> {
+    let mut captions = page_text
+        .lines()
+        .map(str::trim)
+        .filter(|line| is_figure_caption(line));
+    let first = captions.next()?;
+    let others = captions.count();
+    (others < MAX_FIGURE_CAPTIONS).then_some(first)
+}
+
+/// Is this line the caption of a figure, rather than prose that names one?
+fn is_figure_caption(line: &str) -> bool {
+    let line = line.trim_start();
+    // `figure` is tried first so that `Figures 1 and 2` is left as `s 1 ...`
+    // and fails the separator check below.
+    let Some(rest) = strip_prefix_ci(line, "figure").or_else(|| strip_prefix_ci(line, "fig"))
+    else {
+        return false;
+    };
+    let rest = rest.strip_prefix('.').unwrap_or(rest);
+    let rest = rest.trim_start_matches([' ', '\t']);
+    let Some(label_len) = figure_label_len(rest) else {
+        return false;
+    };
+    let tail = &rest[label_len..];
+    let trimmed = tail.trim_start();
+    if trimmed.is_empty() {
+        return true;
+    }
+    // A dash, a colon or a full stop separates the number from its title. The
+    // first byte of the en dash and the em dash is 0xE2 in UTF-8.
+    if matches!(trimmed.as_bytes()[0], b'-' | b':' | b'.' | 0xE2) {
+        return true;
+    }
+    // The text layer lays a list of figures out in columns, so the caption and
+    // its page number arrive separated by a tab or a run of spaces.
+    if tail.starts_with('\t') || tail.starts_with("  ") {
+        return true;
+    }
+    // `Figure 7 Birdsmouth joint`, with the title capitalised. A single space
+    // and a lowercase word is a sentence that names a figure.
+    tail.starts_with(' ') && tail.as_bytes()[1].is_ascii_uppercase()
+}
+
+/// Byte length of a figure label at the start of `text`: `1`, `12a`, `4.1`,
+/// `C.1`, `12-3`.
+fn figure_label_len(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    // An annex prefix: `A.1`. Only a letter that is followed by the rest of a
+    // label, or `Figures` would be read as `Figure` plus a label.
+    if bytes.first().is_some_and(u8::is_ascii_uppercase) {
+        match bytes.get(1) {
+            Some(b'.') => i = 2,
+            Some(next) if next.is_ascii_digit() => i = 1,
+            _ => return None,
+        }
+    }
+    let digits = i;
+    while bytes.get(i).is_some_and(u8::is_ascii_digit) {
+        i += 1;
+    }
+    if i == digits {
+        return None;
+    }
+    // `4.1`, `12-3`.
+    while matches!(bytes.get(i), Some(b'.' | b'-')) && bytes.get(i + 1).is_some_and(u8::is_ascii_digit)
+    {
+        i += 1;
+        while bytes.get(i).is_some_and(u8::is_ascii_digit) {
+            i += 1;
+        }
+    }
+    // `12a`.
+    if bytes.get(i).is_some_and(u8::is_ascii_lowercase) {
+        i += 1;
+    }
+    Some(i)
+}
+
+/// `Some(rest)` when `text` starts with `prefix`, ASCII case-insensitive.
+fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
+    let head = text.get(..prefix.len())?;
+    head.eq_ignore_ascii_case(prefix)
+        .then(|| &text[prefix.len()..])
+}
+
+/// Caption lines above which a page is read as a list of figures rather than a
+/// page that labels one.
+///
+/// Page 3 of every BSI document is the list of figures and carries between 4
+/// and 22 of them, with too little ink to be worth a call. Every page measured
+/// on the corpus that labelled a figure *and* was still skipped held at most
+/// three caption lines, so the cap sits above all of them and below every list
+/// page found.
+pub const MAX_FIGURE_CAPTIONS: usize = 3;
 
 /// Characters of text layer below which a page is never called text-only.
 ///
