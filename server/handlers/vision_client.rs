@@ -394,7 +394,10 @@ impl VisionClient {
                 );
                 return Ok(reasoning.to_string());
             }
-            error!("No content extracted from vision API response for page {}", page_num);
+            error!(
+                "No content extracted from vision API response for page {}",
+                page_num
+            );
             return Err(Self::empty_content_error(finish_reason, page_num));
         }
         let content = content.unwrap();
@@ -471,7 +474,10 @@ impl VisionClient {
                     reasoning_chunks,
                     reasoning.len()
                 );
-                return Err(Self::empty_content_error(finish_reason.as_deref(), page_num));
+                return Err(Self::empty_content_error(
+                    finish_reason.as_deref(),
+                    page_num,
+                ));
             }
             if !reasoning.is_empty() {
                 warn!(
@@ -487,7 +493,10 @@ impl VisionClient {
                 "No content extracted from streaming response for page {}",
                 page_num
             );
-            return Err(Self::empty_content_error(finish_reason.as_deref(), page_num));
+            return Err(Self::empty_content_error(
+                finish_reason.as_deref(),
+                page_num,
+            ));
         }
 
         // Check if content is actually an error message from the API (not document content)
@@ -666,9 +675,8 @@ mod finish_reason_tests {
     /// failure. That is what these streams looked like before the rule.
     #[test]
     fn a_missing_finish_reason_is_treated_as_a_natural_stop() {
-        let content =
-            VisionClient::process_streaming_response(stream_without_a_finish_reason(), 7)
-                .expect("an unreported reason must not fail the page");
+        let content = VisionClient::process_streaming_response(stream_without_a_finish_reason(), 7)
+            .expect("an unreported reason must not fail the page");
         assert!(content.contains("no reason given"), "{content}");
     }
 
