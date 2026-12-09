@@ -157,11 +157,7 @@ pub fn figure_image_markdown(caption: &str, link: &str) -> String {
 
 /// Append a figure image only when the page supplied both a caption and a
 /// successfully saved render. A captionless page keeps its reading unchanged.
-pub fn with_figure_image(
-    mut block: String,
-    caption: Option<&str>,
-    link: Option<&str>,
-) -> String {
+pub fn with_figure_image(mut block: String, caption: Option<&str>, link: Option<&str>) -> String {
     let (Some(caption), Some(link)) = (caption, link) else {
         return block;
     };

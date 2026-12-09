@@ -34,22 +34,12 @@ fn repeated_captions_on_different_pages_do_not_overwrite_each_other() {
     let markdown = tempfile::tempdir().expect("temporary markdown directory");
     let caption = "Figure 7 - Three-way adjustment of fixings";
 
-    let first = PdfVisionProcessor::save_figure_image(
-        markdown.path(),
-        "detail.pdf",
-        6,
-        caption,
-        b"first",
-    )
-    .expect("first figure");
-    let second = PdfVisionProcessor::save_figure_image(
-        markdown.path(),
-        "detail.pdf",
-        7,
-        caption,
-        b"second",
-    )
-    .expect("second figure");
+    let first =
+        PdfVisionProcessor::save_figure_image(markdown.path(), "detail.pdf", 6, caption, b"first")
+            .expect("first figure");
+    let second =
+        PdfVisionProcessor::save_figure_image(markdown.path(), "detail.pdf", 7, caption, b"second")
+            .expect("second figure");
 
     assert_ne!(first, second);
     assert_eq!(

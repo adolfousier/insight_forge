@@ -250,11 +250,7 @@ impl PdfVisionProcessor {
         };
         let file_path = dir.join(&filename);
         if let Err(e) = fs::write(&file_path, image_bytes) {
-            error!(
-                "Failed to save figure image {}: {}",
-                file_path.display(),
-                e
-            );
+            error!("Failed to save figure image {}: {}", file_path.display(), e);
             return None;
         }
         Some(format!("images/{doc_prefix}/{filename}"))

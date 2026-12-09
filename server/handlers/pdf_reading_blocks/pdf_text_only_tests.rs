@@ -31,7 +31,11 @@ const PLENTY: usize = TEXT_ONLY_MIN_CHARS * 10;
 
 /// A text layer of `chars` non-whitespace-trimmed characters that names no figure.
 fn prose(chars: usize) -> String {
-    let mut text: String = "word ".repeat(chars.div_ceil(5)).chars().take(chars).collect();
+    let mut text: String = "word "
+        .repeat(chars.div_ceil(5))
+        .chars()
+        .take(chars)
+        .collect();
     // The predicate trims the text layer, so a trailing fixture space would
     // make an exact-floor case one character shorter than it claims to be.
     if text.ends_with(' ') {
@@ -105,7 +109,9 @@ fn the_drawing_page_that_used_to_be_skipped_keeps_its_vision_call() {
     };
     assert!(page.is_visual());
     assert!(!page.carries_only_text(&prose(1543)));
-    let reason = page.vision_reason(&prose(1543)).expect("a drawing needs vision");
+    let reason = page
+        .vision_reason(&prose(1543))
+        .expect("a drawing needs vision");
     assert!(reason.contains("924 path ops"), "{reason}");
 }
 
@@ -302,7 +308,9 @@ fn a_drawing_is_sent_for_its_path_ops() {
         path_ops: VISUAL_PATH_OPS_MIN,
         ..PageGraphics::default()
     };
-    let reason = sheet.vision_reason(&prose(PLENTY)).expect("a drawing needs vision");
+    let reason = sheet
+        .vision_reason(&prose(PLENTY))
+        .expect("a drawing needs vision");
     assert!(
         reason.contains(&VISUAL_PATH_OPS_MIN.to_string()),
         "{reason}"
@@ -318,7 +326,9 @@ fn a_figure_is_sent_for_its_dense_image() {
         image_coverage: 0.25,
         ..PageGraphics::default()
     };
-    let reason = page.vision_reason(&prose(PLENTY)).expect("a figure needs vision");
+    let reason = page
+        .vision_reason(&prose(PLENTY))
+        .expect("a figure needs vision");
     assert!(reason.contains("dense image covers 25.0%"), "{reason}");
 }
 
@@ -331,7 +341,9 @@ fn a_mostly_image_page_is_sent_for_its_image_area() {
         image_coverage: TEXT_ONLY_MAX_IMAGE_COVERAGE,
         ..PageGraphics::default()
     };
-    let reason = page.vision_reason(&prose(PLENTY)).expect("a scan needs vision");
+    let reason = page
+        .vision_reason(&prose(PLENTY))
+        .expect("a scan needs vision");
     assert!(reason.contains("images cover 50.0%"), "{reason}");
 }
 

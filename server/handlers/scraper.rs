@@ -36,10 +36,7 @@ use url::Url;
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 // INFO: Main entry point for scraping URLs, returns all three versions of content plus page count
-pub async fn scrape_url(
-    url: &str,
-    markdown_dir: &Path,
-) -> Result<(String, String, String, usize)> {
+pub async fn scrape_url(url: &str, markdown_dir: &Path) -> Result<(String, String, String, usize)> {
     let settings = EnvironmentSettings::new();
     let parsed_url = Url::parse(url).context("Failed to parse URL")?;
     let path = parsed_url.path();
@@ -916,11 +913,7 @@ async fn process_pdf_hybrid(
         {
             Ok(reply) => {
                 let block = with_figure_image(
-                    page_reading_block(
-                        page_num,
-                        reading.map(|page| page.text.as_str()),
-                        &reply,
-                    ),
+                    page_reading_block(page_num, reading.map(|page| page.text.as_str()), &reply),
                     caption,
                     figure_image_link.as_deref(),
                 );

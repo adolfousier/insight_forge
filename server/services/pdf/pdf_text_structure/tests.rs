@@ -6,9 +6,7 @@
 // that goes RED when the rule is removed, because a structure test that passes
 // against a module that emits plain text is worse than no test.
 
-use super::{
-    Cell, LaidOutLine, body_font_size, document_body_font_size, markdown_with_body,
-};
+use super::{Cell, LaidOutLine, body_font_size, document_body_font_size, markdown_with_body};
 
 /// One laid-out line whose cells are given as `(start, end, text)`.
 fn line(text: &str, font_size: f64, cells: &[(f64, f64, &str)]) -> LaidOutLine {
@@ -89,7 +87,10 @@ fn unicode_cells_and_a_single_cell_continuation_stay_in_one_table() {
         line(
             "Source of movement Type of structure",
             9.0,
-            &[(122.74, 206.65, "Source of movement"), (255.55, 326.65, "Type of structure")],
+            &[
+                (122.74, 206.65, "Source of movement"),
+                (255.55, 326.65, "Type of structure"),
+            ],
         ),
         line(
             " Steel framed Concrete Concrete and Fired clay",
@@ -278,7 +279,10 @@ fn small_measured_size_differences_still_identify_headings() {
     subsection.blank_before = true;
     let lines = vec![
         section,
-        prose("The detailing of the stone fixing supports shall allow movement.", 10.0),
+        prose(
+            "The detailing of the stone fixing supports shall allow movement.",
+            10.0,
+        ),
         prose("The deflection shall not exceed the permitted limit.", 10.0),
         subsection,
         prose("Cladding shall be designed to resist wind loads.", 10.0),
@@ -342,7 +346,10 @@ fn a_note_heavy_page_uses_the_documents_body_size() {
 #[test]
 fn body_text_of_one_size_is_never_a_heading() {
     let lines = vec![
-        prose("The building shall be designed so that fire resistance", 9.0),
+        prose(
+            "The building shall be designed so that fire resistance",
+            9.0,
+        ),
         prose("is achieved for the required period.", 9.0),
     ];
 

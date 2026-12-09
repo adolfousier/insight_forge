@@ -411,9 +411,7 @@ fn render_line(runs: &mut [Run]) -> (String, Vec<Cell>) {
                 let new_cell =
                     first_in_segment || (pen.is_finite() && gap > CELL_GAP_RATIO * glyph.font_size);
 
-                if new_cell
-                    && let Some((start, end, start_byte)) = open_cell.take()
-                {
+                if new_cell && let Some((start, end, start_byte)) = open_cell.take() {
                     cells.push(Cell {
                         start,
                         end,

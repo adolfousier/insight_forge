@@ -269,7 +269,8 @@ fn figure_label_len(text: &str) -> Option<usize> {
         return None;
     }
     // `4.1`, `12-3`.
-    while matches!(bytes.get(i), Some(b'.' | b'-')) && bytes.get(i + 1).is_some_and(u8::is_ascii_digit)
+    while matches!(bytes.get(i), Some(b'.' | b'-'))
+        && bytes.get(i + 1).is_some_and(u8::is_ascii_digit)
     {
         i += 1;
         while bytes.get(i).is_some_and(u8::is_ascii_digit) {
