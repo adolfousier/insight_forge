@@ -1,2 +1,3 @@
 pub mod pdf_page_graphics;
+pub mod pdf_page_reading;
 pub mod pdf_text_extract;
