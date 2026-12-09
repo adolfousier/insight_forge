@@ -11,6 +11,7 @@ use crate::handlers::faq_writer;
 use crate::handlers::file_utils;
 use crate::handlers::scraper;
 use crate::handlers::user_input::get_user_input;
+use crate::services::pdf::pdf_text_sandbox;
 use crate::utils::environment_settings::EnvironmentSettings;
 use crate::utils::format_duration::format_duration;
 
@@ -28,6 +29,24 @@ use std::time::Instant;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // PDF text extraction runs in a child process, and the child is this same
+    // binary re-execed with a reserved argv (see `services::pdf::pdf_text_sandbox`
+    // for why it cannot run in-process). This has to be the first thing `main`
+    // does: the child's stdout carries its result, and the console appender
+    // `server/log4rs.yaml` installs further down writes to stdout.
+    if std::env::args().nth(1).as_deref() == Some(pdf_text_sandbox::EXTRACT_ARG) {
+        pdf_text_sandbox::run_extract_child();
+    }
+    // Two more child modes for the same boundary (#432): the pdftotext
+    // fallback for a file pdf-extract dies on, and the graphics-only
+    // measurement for a document whose text layer died entirely.
+    if std::env::args().nth(1).as_deref() == Some(pdf_text_sandbox::EXTRACT_FALLBACK_ARG) {
+        pdf_text_sandbox::run_extract_pdftotext_child();
+    }
+    if std::env::args().nth(1).as_deref() == Some(pdf_text_sandbox::EXTRACT_GRAPHICS_ARG) {
+        pdf_text_sandbox::run_extract_graphics_child();
+    }
+
     dotenvy::dotenv().ok();
 
     let log_dir = Path::new("server/data/logs");
