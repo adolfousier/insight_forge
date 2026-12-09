@@ -1,0 +1,482 @@
+// services/pdf/pdf_page_graphics/tests.rs
+//
+// Real-code tests for `services::pdf::pdf_page_graphics`. Every rule here was
+// confirmed to go RED when the rule it guards is removed from the module: a
+// measurement test that still passes against a broken measurement is worse
+// than no test, because it converts "unverified" into "verified".
+//
+// Page geometry is 100x100 points throughout, so a draw scaled by `50 0 0 50`
+// is exactly a quarter of the page and coverage can be asserted as an exact
+// value rather than a range.
+
+use lopdf::{Document, Object, Stream, dictionary};
+
+use super::{
+    MIN_IMAGE_BPP, PageGraphics, VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN, page_graphics,
+};
+
+/// Page side in points. 100x100 makes coverage arithmetic exact.
+const PAGE: i64 = 100;
+
+/// An image XObject of `w` x `h` samples carrying `bytes` of compressed data.
+/// Only the ratio matters: `stream_bpp` never decodes.
+fn image(w: i64, h: i64, bytes: usize) -> Stream {
+    Stream::new(
+        dictionary! {
+            "Type" => "XObject",
+            "Subtype" => "Image",
+            "Width" => w,
+            "Height" => h,
+        },
+        vec![0u8; bytes],
+    )
+}
+
+/// A dense image: 100x100 samples over 4,000 bytes is 0.4 bytes/pixel, the
+/// band real photographs occupy.
+fn dense_image() -> Stream {
+    image(100, 100, 4_000)
+}
+
+/// A decorative image: the same 100x100 over 100 bytes is 0.01 bytes/pixel,
+/// the band letterhead bands and blank templates occupy.
+fn decorative_image() -> Stream {
+    image(100, 100, 100)
+}
+
+/// A Form XObject wrapping `content`, with an optional `/Matrix`.
+fn form(content: &[u8], matrix: Option<Vec<Object>>) -> Stream {
+    let mut dict = dictionary! {
+        "Type" => "XObject",
+        "Subtype" => "Form",
+    };
+    if let Some(matrix) = matrix {
+        dict.set("Matrix", matrix);
+    }
+    Stream::new(dict, content.to_vec())
+}
+
+/// Measure one page whose content stream is `content` and whose `/XObject`
+/// resource dictionary holds `xobjects`.
+fn measure(content: &[u8], xobjects: Vec<(&str, Stream)>) -> PageGraphics {
+    let mut doc = Document::with_version("1.5");
+    let mut xobject_dict = dictionary! {};
+    for (name, stream) in xobjects {
+        let id = doc.add_object(stream);
+        xobject_dict.set(name.as_bytes().to_vec(), Object::Reference(id));
+    }
+    let resources_id = doc.add_object(dictionary! { "XObject" => xobject_dict });
+    let content_id = doc.add_object(Stream::new(dictionary! {}, content.to_vec()));
+
+    let pages_id = doc.new_object_id();
+    let page_id = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => pages_id,
+        "Contents" => content_id,
+        "Resources" => resources_id,
+        "MediaBox" => vec![0.into(), 0.into(), PAGE.into(), PAGE.into()],
+    });
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => vec![page_id.into()],
+            "Count" => 1,
+        }),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+
+    page_graphics(&doc, page_id)
+}
+
+fn close(actual: f64, expected: f64) -> bool {
+    (actual - expected).abs() < 1e-6
+}
+
+// --- path counting ---------------------------------------------------------
+
+#[test]
+fn every_path_construction_operator_counts_including_closepath() {
+    // One of each: moveto, lineto, two curve forms, the third curve form,
+    // rectangle, closepath. A closed rectangle drawn as `m l l l h` is one
+    // path either way; what is counted is drawing volume, not subpaths.
+    let graphics = measure(
+        b"0 0 m 10 0 l 10 10 20 20 30 30 c 40 40 50 50 v 60 60 70 70 y 0 0 5 5 re h S\n",
+        vec![],
+    );
+
+    assert_eq!(graphics.path_ops, 7, "expected m l c v y re h to all count");
+}
+
+#[test]
+fn text_and_state_operators_are_not_mistaken_for_drawing() {
+    // A page of body text must report zero paths, or every text page in the
+    // corpus crosses the path threshold and the detector answers "visual" for
+    // the entire document set.
+    let graphics = measure(
+        b"q 1 0 0 1 0 0 cm BT /F1 10 Tf 1 0 0 1 5 90 Tm (Structural report) Tj ET Q\n",
+        vec![],
+    );
+
+    assert_eq!(graphics.path_ops, 0, "text operators counted as paths");
+}
+
+// --- image coverage is taken under the CTM ---------------------------------
+
+#[test]
+fn coverage_comes_from_the_ctm_and_not_from_the_images_own_dimensions() {
+    // The same XObject drawn twice at different scales. If coverage were read
+    // off /Width and /Height, a title-block logo and a full-bleed photograph
+    // would measure identically - which is the entire reason this module
+    // exists rather than a call to `pdfimages`.
+    let big = measure(
+        b"q 50 0 0 50 0 0 cm /Im1 Do Q\n",
+        vec![("Im1", dense_image())],
+    );
+    let small = measure(
+        b"q 10 0 0 10 0 0 cm /Im1 Do Q\n",
+        vec![("Im1", dense_image())],
+    );
+
+    assert_eq!(big.image_draws, small.image_draws, "same number of draws");
+    assert!(
+        close(big.image_coverage, 0.25),
+        "50x50 on a 100x100 page is a quarter, got {}",
+        big.image_coverage
+    );
+    assert!(
+        close(small.image_coverage, 0.01),
+        "10x10 on a 100x100 page is one percent, got {}",
+        small.image_coverage
+    );
+}
+
+#[test]
+fn a_flipped_image_is_still_ink() {
+    // PDF images are routinely placed with a negative vertical scale. The
+    // determinant is signed; the ink is not.
+    let graphics = measure(
+        b"q 50 0 0 -50 0 50 cm /Im1 Do Q\n",
+        vec![("Im1", dense_image())],
+    );
+
+    assert!(
+        close(graphics.image_coverage, 0.25),
+        "a flipped image reported {} coverage",
+        graphics.image_coverage
+    );
+}
+
+#[test]
+fn the_graphics_state_stack_restores_the_ctm() {
+    // Without Q restoring the matrix pushed by q, the scale set for the first
+    // draw leaks into the second and the page reports far more ink than it
+    // has. Second draw is at identity: one square point of a 10,000 point page.
+    let graphics = measure(
+        b"q 50 0 0 50 0 0 cm /Im1 Do Q /Im1 Do\n",
+        vec![("Im1", dense_image())],
+    );
+
+    assert_eq!(graphics.image_draws, 2);
+    assert!(
+        close(graphics.image_coverage, 0.2501),
+        "the scaled CTM leaked past Q: {}",
+        graphics.image_coverage
+    );
+}
+
+#[test]
+fn overlapping_draws_cannot_report_more_than_a_full_page() {
+    // Three full-page draws stacked. Coverage is an upper bound on the ink, so
+    // it clamps: a page reported below a threshold is genuinely below it.
+    let graphics = measure(
+        b"q 100 0 0 100 0 0 cm /Im1 Do /Im1 Do /Im1 Do Q\n",
+        vec![("Im1", dense_image())],
+    );
+
+    assert_eq!(graphics.image_draws, 3);
+    assert!(
+        close(graphics.image_coverage, 1.0),
+        "coverage exceeded the page: {}",
+        graphics.image_coverage
+    );
+}
+
+#[test]
+fn an_inline_image_is_counted() {
+    // `BI` never appears in the XObject dictionary, so a walk that only
+    // resolves names misses it entirely.
+    let graphics = measure(
+        b"q 50 0 0 50 0 0 cm BI /W 8 /H 8 /CS /G /BPC 8 ID 0123456789abcdef EI Q\n",
+        vec![],
+    );
+
+    assert_eq!(graphics.image_draws, 1, "inline image not counted");
+    assert!(
+        close(graphics.image_coverage, 0.25),
+        "inline image coverage: {}",
+        graphics.image_coverage
+    );
+}
+
+// --- form xobjects ---------------------------------------------------------
+
+#[test]
+fn a_form_xobject_is_descended_into() {
+    // Real producers wrap page furniture and whole drawings in forms. A walk
+    // that stops at `Do` sees an empty page.
+    let graphics = measure(
+        b"/Fm1 Do\n",
+        vec![("Fm1", form(b"0 0 m 10 10 l 20 20 re\n", None))],
+    );
+
+    assert_eq!(graphics.path_ops, 3, "form contents were not walked");
+}
+
+#[test]
+fn a_forms_own_matrix_scales_what_it_draws() {
+    // /Matrix applies before the CTM in force at the `Do`. The form draws the
+    // image at unit scale; its matrix is the only thing making it a quarter of
+    // the page. The image sits in the page's resource dictionary, which the
+    // form inherits because it declares none of its own.
+    let matrix = vec![50.into(), 0.into(), 0.into(), 50.into(), 0.into(), 0.into()];
+    let graphics = measure(
+        b"/Fm1 Do\n",
+        vec![
+            ("Fm1", form(b"/Im1 Do\n", Some(matrix))),
+            ("Im1", dense_image()),
+        ],
+    );
+
+    assert_eq!(graphics.image_draws, 1, "the form did not reach the image");
+    assert!(
+        close(graphics.image_coverage, 0.25),
+        "the form's /Matrix was ignored: {}",
+        graphics.image_coverage
+    );
+}
+
+#[test]
+fn a_form_that_draws_itself_terminates() {
+    // Forms can reference each other, and a cycle would otherwise recurse
+    // until the stack goes. The depth cap is what makes an adversarial or
+    // merely broken PDF a bounded cost instead of a crashed worker.
+    let graphics = measure(b"/Fm1 Do\n", vec![("Fm1", form(b"0 0 m /Fm1 Do\n", None))]);
+
+    assert!(
+        graphics.path_ops >= 1 && graphics.path_ops <= 16,
+        "a self-referencing form was not bounded: {} paths",
+        graphics.path_ops
+    );
+}
+
+// --- density: area is not ink ----------------------------------------------
+
+#[test]
+fn a_decorative_image_covers_area_but_contributes_no_density() {
+    // The defect this signal exists for: a branding template that covers the
+    // whole sheet and holds a logo, a navy bar and a footer strip. Raw
+    // coverage says 1.000; there is nothing on the page to look at.
+    let graphics = measure(
+        b"q 100 0 0 100 0 0 cm /Im1 Do Q\n",
+        vec![("Im1", decorative_image())],
+    );
+
+    assert!(
+        close(graphics.image_coverage, 1.0),
+        "raw coverage should still see the draw: {}",
+        graphics.image_coverage
+    );
+    assert!(
+        close(graphics.dense_image_coverage, 0.0),
+        "a 0.01 bytes/pixel template was counted as content: {}",
+        graphics.dense_image_coverage
+    );
+    assert!(
+        graphics.max_bpp < MIN_IMAGE_BPP,
+        "fixture is not below the density floor: {}",
+        graphics.max_bpp
+    );
+}
+
+#[test]
+fn a_real_figure_passes_the_density_floor() {
+    // The other side of the same threshold, so the test above cannot pass by
+    // the filter simply rejecting everything.
+    let graphics = measure(
+        b"q 50 0 0 50 0 0 cm /Im1 Do Q\n",
+        vec![("Im1", dense_image())],
+    );
+
+    assert!(
+        close(graphics.dense_image_coverage, 0.25),
+        "a 0.4 bytes/pixel image was filtered out: {}",
+        graphics.dense_image_coverage
+    );
+}
+
+#[test]
+fn an_image_that_declares_no_dimensions_is_kept() {
+    // An unmeasurable image must not be the reason a drawing is dropped, so
+    // it reports infinite density and survives the filter.
+    let graphics = measure(
+        b"q 100 0 0 100 0 0 cm /Im1 Do Q\n",
+        vec![("Im1", image(0, 0, 10))],
+    );
+
+    assert!(
+        close(graphics.dense_image_coverage, 1.0),
+        "an image with no /Width was discarded: {}",
+        graphics.dense_image_coverage
+    );
+}
+
+// --- degradation -----------------------------------------------------------
+
+#[test]
+fn a_page_with_no_readable_content_stream_reports_no_graphics() {
+    // The reachable degradation: /Contents points at an object that is not
+    // there, so `get_page_content` fails. Zero graphics is the answer that
+    // KEEPS the vision call, so an unreadable page degrades towards today's
+    // behaviour and never towards dropping the page from the assessment.
+    let mut doc = Document::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let page_id = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => pages_id,
+        "Contents" => Object::Reference((9_999, 0)),
+        "MediaBox" => vec![0.into(), 0.into(), PAGE.into(), PAGE.into()],
+    });
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => vec![page_id.into()],
+            "Count" => 1,
+        }),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+
+    let graphics = page_graphics(&doc, page_id);
+
+    assert_eq!(graphics, PageGraphics::default());
+    assert!(
+        !graphics.is_visual(),
+        "an unreadable page must not be reported as a figure"
+    );
+}
+
+#[test]
+fn a_garbled_content_stream_yields_no_graphics_rather_than_noise() {
+    // lopdf's `Content::decode` does not error on malformed operators - it
+    // returns Ok with the tokens it could not parse silently dropped. So the
+    // guard that matters for a corrupt page is that nothing is invented from
+    // the wreckage, not that an error is raised.
+    let graphics = measure(b"\x80\x81\x82 nonsense ] ] ] >> >> 5 0 obj\n", vec![]);
+
+    assert_eq!(graphics, PageGraphics::default());
+    assert!(!graphics.is_visual());
+}
+
+#[test]
+fn a_page_takes_its_mediabox_from_the_page_tree_when_it_declares_none() {
+    // /MediaBox is inheritable. A page that declares none and is measured
+    // against the A4 fallback would report the wrong coverage on every A1 and
+    // A2 sheet in the corpus.
+    let mut doc = Document::with_version("1.5");
+    let image_id = doc.add_object(dense_image());
+    let resources_id = doc.add_object(dictionary! {
+        "XObject" => dictionary! { "Im1" => Object::Reference(image_id) },
+    });
+    let content_id = doc.add_object(Stream::new(
+        dictionary! {},
+        b"q 100 0 0 100 0 0 cm /Im1 Do Q\n".to_vec(),
+    ));
+    let pages_id = doc.new_object_id();
+    let page_id = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => pages_id,
+        "Contents" => content_id,
+        "Resources" => resources_id,
+    });
+    doc.objects.insert(
+        pages_id,
+        Object::Dictionary(dictionary! {
+            "Type" => "Pages",
+            "Kids" => vec![page_id.into()],
+            "Count" => 1,
+            "MediaBox" => vec![0.into(), 0.into(), 200.into(), 200.into()],
+        }),
+    );
+    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", catalog_id);
+
+    let graphics = page_graphics(&doc, page_id);
+
+    // 100x100 of ink on an inherited 200x200 sheet is a quarter of it. Against
+    // the A4 fallback the same draw would report 0.02.
+    assert!(
+        close(graphics.image_coverage, 0.25),
+        "the inherited /MediaBox was not used: {}",
+        graphics.image_coverage
+    );
+}
+
+// --- classification --------------------------------------------------------
+
+#[test]
+fn path_volume_alone_makes_a_page_visual() {
+    // 52 of the corpus's 357 visual pages are caught by this signal alone, and
+    // 8 of them hold no image object at all. A rule that required an image
+    // would answer "text" for a CAD sheet.
+    let mut content = Vec::new();
+    for _ in 0..VISUAL_PATH_OPS_MIN {
+        content.extend_from_slice(b"0 0 m ");
+    }
+    let graphics = measure(&content, vec![]);
+
+    assert_eq!(graphics.image_draws, 0, "fixture must carry no image");
+    assert!(
+        graphics.is_visual(),
+        "{} path operators and no image was called text",
+        graphics.path_ops
+    );
+}
+
+#[test]
+fn image_area_alone_makes_a_page_visual() {
+    // The other document family: a photograph or a rendered plan, with almost
+    // no vector ink on the page at all.
+    let graphics = measure(
+        b"q 50 0 0 50 0 0 cm /Im1 Do Q 0 0 m 1 1 l\n",
+        vec![("Im1", dense_image())],
+    );
+
+    assert!(graphics.path_ops < VISUAL_PATH_OPS_MIN);
+    assert!(
+        graphics.is_visual(),
+        "a quarter-page photograph was called text"
+    );
+}
+
+#[test]
+fn a_letterhead_logo_does_not_make_a_page_visual() {
+    // The precision side. A 10x10 point logo is 1% of the sheet, under the
+    // 3% floor, so a page of tables under a letterhead stays text.
+    let graphics = measure(
+        b"q 10 0 0 10 0 0 cm /Im1 Do Q 0 0 m 10 10 l 20 20 re\n",
+        vec![("Im1", dense_image())],
+    );
+
+    assert!(
+        graphics.dense_image_coverage < VISUAL_DENSE_COVERAGE_MIN,
+        "fixture is above the coverage floor: {}",
+        graphics.dense_image_coverage
+    );
+    assert!(
+        !graphics.is_visual(),
+        "a letterhead logo was enough to demand a vision call"
+    );
+}
