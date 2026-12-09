@@ -146,6 +146,15 @@ pub fn figure_reading_block(
     )
 }
 
+/// The portable image link embedded after a captioned page's readings.
+pub fn figure_image_markdown(caption: &str, link: &str) -> String {
+    let caption = caption
+        .replace('\\', "\\\\")
+        .replace('[', "\\[")
+        .replace(']', "\\]");
+    format!("![{caption}]({link})")
+}
+
 #[cfg(test)]
 mod pdf_text_only_tests;
 #[cfg(test)]

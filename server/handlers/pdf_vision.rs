@@ -206,6 +206,60 @@ impl PdfVisionProcessor {
         }
     }
 
+    /// Save the render of a page the reader is sent to, under the directory
+    /// holding the markdown that will reference it, and return the link to
+    /// write into that markdown.
+    ///
+    /// The vision cache under `server/data/temp/vision` is TTL'd: it is
+    /// rebuilt when it expires, so it cannot hold the figures a document is
+    /// read for. Writing beside the markdown keeps the folder portable, and
+    /// the link relative so the markdown still reads after it is moved.
+    ///
+    /// `None` when the image cannot be written. A figure that fails to land
+    /// costs the reader a picture and costs the pipeline nothing else, so the
+    /// caller keeps the page's text and its visual reading and logs this.
+    pub fn save_figure_image(
+        markdown_dir: &Path,
+        document_name: &str,
+        page_num: usize,
+        caption: &str,
+        image_bytes: &[u8],
+    ) -> Option<String> {
+        let doc_prefix = document_name.replace(['/', '\\', ' ', '.'], "_");
+        let dir = markdown_dir.join("images").join(&doc_prefix);
+        if let Err(e) = fs::create_dir_all(&dir) {
+            error!("Failed to create figure directory {}: {}", dir.display(), e);
+            return None;
+        }
+        let mut slug = String::new();
+        for character in caption.chars() {
+            if character.is_ascii_alphanumeric() {
+                slug.push(character.to_ascii_lowercase());
+            } else if !slug.is_empty() && !slug.ends_with('-') {
+                slug.push('-');
+            }
+            if slug.len() >= 80 {
+                break;
+            }
+        }
+        let slug = slug.trim_matches('-');
+        let filename = if slug.is_empty() {
+            format!("page_{page_num}.jpg")
+        } else {
+            format!("{slug}-page-{page_num}.jpg")
+        };
+        let file_path = dir.join(&filename);
+        if let Err(e) = fs::write(&file_path, image_bytes) {
+            error!(
+                "Failed to save figure image {}: {}",
+                file_path.display(),
+                e
+            );
+            return None;
+        }
+        Some(format!("images/{doc_prefix}/{filename}"))
+    }
+
     /// Render one page on demand, cached on disk like the batch path.
     ///
     /// Hybrid mode renders only the pages a text layer cannot carry, so a
@@ -612,3 +666,6 @@ impl PdfVisionProcessor {
         Ok(images)
     }
 }
+
+#[cfg(test)]
+mod pdf_figure_image_tests;

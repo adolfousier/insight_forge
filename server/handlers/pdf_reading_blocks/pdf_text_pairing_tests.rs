@@ -17,7 +17,9 @@
 // Every assertion here was confirmed to go RED when the rule it guards is
 // removed from the module it guards.
 
-use crate::handlers::pdf_reading_blocks::{figure_reading_block, page_reading_block};
+use crate::handlers::pdf_reading_blocks::{
+    figure_image_markdown, figure_reading_block, page_reading_block,
+};
 
 // ---------------------------------------------------------------------------
 // page_reading_block
@@ -116,5 +118,24 @@ fn a_figure_reading_is_numbered_and_subordinate_to_the_text_layer() {
     assert_eq!(
         block,
         "[Page 9 - figure 2 of 3, at the resolution it was embedded with]\n1,600 mm"
+    );
+}
+
+#[test]
+fn a_figure_image_link_keeps_the_caption_and_relative_path() {
+    assert_eq!(
+        figure_image_markdown(
+            "Figure 7 - Three-way adjustment of fixings",
+            "images/bs/figure-7-three-way-adjustment-of-fixings-page-6.jpg"
+        ),
+        "![Figure 7 - Three-way adjustment of fixings](images/bs/figure-7-three-way-adjustment-of-fixings-page-6.jpg)"
+    );
+}
+
+#[test]
+fn brackets_in_a_caption_cannot_break_the_image_alt_text() {
+    assert_eq!(
+        figure_image_markdown("Figure 7 [detail]", "images/bs/figure-7.jpg"),
+        "![Figure 7 \\[detail\\]](images/bs/figure-7.jpg)"
     );
 }

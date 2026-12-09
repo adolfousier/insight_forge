@@ -285,7 +285,7 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         let markdown_path = markdown_dir.join(format!("{}.md", filename));
 
         if !full_path.exists() || !cleaned_path.exists() || !markdown_path.exists() {
-            match scraper::scrape_url(url).await {
+            match scraper::scrape_url(url, &markdown_dir).await {
                 Ok((raw_html, raw_text_cleaned, markdown, _page_count)) => {
                     if let Err(e) = fs::write(&full_path, &raw_html) {
                         scrape_errors

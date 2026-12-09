@@ -271,7 +271,7 @@ async fn main() -> Result<()> {
                 );
 
                 let (full_content, cleaned_content, markdown_content, page_count) =
-                    scraper::scrape_url(url).await?;
+                    scraper::scrape_url(url, &markdown_dir).await?;
 
                 fs::write(&full_path, &full_content)?;
                 fs::write(&cleaned_path, &cleaned_content)?;

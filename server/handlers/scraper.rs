@@ -3,11 +3,13 @@
 use crate::handlers::file_utils;
 use crate::handlers::pdf;
 use crate::handlers::pdf_reading_blocks::{
-    figure_reading_block, page_instruction, page_reading_block, text_only_reading_block,
+    figure_image_markdown, figure_reading_block, page_instruction, page_reading_block,
+    text_only_reading_block,
 };
 use crate::handlers::pdf_vision::PdfVisionProcessor;
 use crate::handlers::vision_client::VisionClient;
 use crate::services::pdf::pdf_page_figures::{page_figures_to_read, render_figure};
+use crate::services::pdf::pdf_page_graphics::figure_caption;
 use crate::services::pdf::pdf_page_reading::PageReading;
 use crate::services::pdf::pdf_text_sandbox::{
     DEFAULT_TIMEOUT, PageFit, PdfReading, PdfTextSandbox, fit_pages,
@@ -25,6 +27,7 @@ use scraper::ElementRef;
 use scraper::{Html, Selector};
 use std::ffi::OsStr;
 use std::future::Future;
+use std::path::Path;
 use std::pin::Pin;
 use tokio::time::{Duration, sleep};
 use url::Url;
@@ -33,7 +36,10 @@ use url::Url;
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 // INFO: Main entry point for scraping URLs, returns all three versions of content plus page count
-pub async fn scrape_url(url: &str) -> Result<(String, String, String, usize)> {
+pub async fn scrape_url(
+    url: &str,
+    markdown_dir: &Path,
+) -> Result<(String, String, String, usize)> {
     let settings = EnvironmentSettings::new();
     let parsed_url = Url::parse(url).context("Failed to parse URL")?;
     let path = parsed_url.path();
@@ -41,7 +47,7 @@ pub async fn scrape_url(url: &str) -> Result<(String, String, String, usize)> {
     if path.ends_with(".pdf") {
         let document_name = file_utils::url_to_filename(url);
         let (extracted_text, page_count) =
-            scrape_pdf_with_name(url, &document_name, &settings).await?;
+            scrape_pdf_with_name(url, &document_name, &settings, markdown_dir).await?;
 
         // INFO: Clean for plain text version
         let clean_config = ContentCleanerConfig {
@@ -630,6 +636,7 @@ async fn scrape_pdf_with_name(
     url: &str,
     document_name: &str,
     settings: &EnvironmentSettings,
+    markdown_dir: &Path,
 ) -> Result<(String, usize)> {
     let pdf_content = if url.starts_with("file://") {
         // Handle local file URLs
@@ -651,7 +658,9 @@ async fn scrape_pdf_with_name(
         settings.pdf_extraction_mode,
     ) {
         PdfPath::Vision => process_pdf_with_vision(&pdf_content, document_name, settings).await,
-        PdfPath::Hybrid => process_pdf_hybrid(&pdf_content, document_name, settings).await,
+        PdfPath::Hybrid => {
+            process_pdf_hybrid(&pdf_content, document_name, settings, markdown_dir).await
+        }
         PdfPath::RawText => {
             let text = pdf::extract_text_from_pdf(&pdf_content)?;
             // For non-vision extraction, estimate page count from PDF
@@ -772,6 +781,7 @@ async fn process_pdf_hybrid(
     pdf_content: &[u8],
     document_name: &str,
     settings: &EnvironmentSettings,
+    markdown_dir: &Path,
 ) -> Result<(String, usize)> {
     info!("🔍 Processing PDF with hybrid extraction (text layer + vision)");
 
@@ -875,6 +885,21 @@ async fn process_pdf_hybrid(
             settings,
             page_num,
         )?;
+        // A caption identifies a figure page even when its graphics counter
+        // cannot see the drawing. Reuse this page's render: the markdown gets
+        // the drawing itself, not just the model's prose about it.
+        let figure_image = reading
+            .and_then(|page| figure_caption(&page.text))
+            .and_then(|caption| {
+                PdfVisionProcessor::save_figure_image(
+                    markdown_dir,
+                    document_name,
+                    page_num,
+                    caption,
+                    &image,
+                )
+                .map(|link| figure_image_markdown(caption, &link))
+            });
         let image_base64 = PdfVisionProcessor::encode_image_to_base64(&image);
         let image_data_url = format!("data:image/jpeg;base64,{}", image_base64);
 
@@ -892,11 +917,16 @@ async fn process_pdf_hybrid(
             .await
         {
             Ok(reply) => {
-                blocks.push(page_reading_block(
+                let mut block = page_reading_block(
                     page_num,
                     reading.map(|page| page.text.as_str()),
                     &reply,
-                ));
+                );
+                if let Some(image) = &figure_image {
+                    block.push_str("\n\n");
+                    block.push_str(image);
+                }
+                blocks.push(block);
 
                 // Embedded figures worth more detail than the page render
                 // gives them are read on their own, at their own resolution.
@@ -961,10 +991,15 @@ async fn process_pdf_hybrid(
             }
             Err(e) => {
                 error!("Failed to process page {}/{}: {}", page_num, total_pages, e);
-                blocks.push(format!(
+                let mut block = format!(
                     "ERROR: Failed to process page {}/{} after all retries",
                     page_num, total_pages
-                ));
+                );
+                if let Some(image) = &figure_image {
+                    block.push_str("\n\n");
+                    block.push_str(image);
+                }
+                blocks.push(block);
             }
         }
 
