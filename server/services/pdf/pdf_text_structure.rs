@@ -1,0 +1,425 @@
+// services/pdf/pdf_text_structure.rs - rebuild a page's structure from where
+// its glyphs sit.
+//
+// `pdf_text_extract` lays glyphs out into lines and keeps nothing but the
+// characters, which is all the vision instruction ever needed: on a page that
+// also gets a visual reading, the model supplies the structure. On a page whose
+// vision call is skipped there is no model in the loop, so the structure has to
+// come out of the file. Measured on `BS_8298-2.md`, split by reading block:
+//
+//   vision reading (20 pages)     100 table lines   15 headings
+//   text only, vision skipped (58)   0 table lines    0 headings
+//
+// Every table and every heading in that document came from a vision reply.
+// 34 of the 58 skipped pages name a `Table` or a `Figure` in their own text.
+//
+// The information is there before the layout pass throws it away. A table row
+// is a set of text runs separated by column-sized gaps, and the gaps line up
+// from row to row; a heading is a line set in a larger size than the body. Once
+// `layout` has joined those runs into one string, both facts are gone: the
+// header of the table on page 20 of BS_8298-2 arrives as
+//
+//   Source of movement Type of structure
+//    Steel framed Concrete Concrete and Fired clay
+//
+// where the column boundaries existed only as glyph x positions. No amount of
+// string work recovers them, and asking a model to try is the digit-corruption
+// risk that `pdf_text_extract` exists to remove.
+//
+// So this module reads the geometry, not the string, and inserts only markdown
+// punctuation: `#`, `|`, `---`, and `- ` for a bullet. Every alphanumeric
+// character of the page survives in the order the file wrote it, which is what
+// `the_markup_never_changes_a_character` pins.
+
+/// One stretch of a line that the document separated from the next by a
+/// column-sized gap, with the x range it occupies.
+///
+/// The gap that starts a cell is much wider than the gap that becomes a space
+/// (`WORD_GAP_RATIO` in `pdf_text_extract`), so a cell boundary is always also
+/// a word boundary and the two never disagree about a character.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cell {
+    /// x of the first glyph, along the line's baseline.
+    pub start: f64,
+    /// x just past the last glyph's advance.
+    pub end: f64,
+    pub text: String,
+}
+
+/// One laid-out line, with the geometry that decides what kind of line it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LaidOutLine {
+    pub text: String,
+    /// The font size carrying most of the line's characters. A stray page
+    /// number on a heading's baseline does not demote the heading.
+    pub font_size: f64,
+    /// A visibly blank gap separated this line from the one above it.
+    pub blank_before: bool,
+    pub cells: Vec<Cell>,
+}
+
+/// A line this many times the body size, or larger, is set as a heading.
+const HEADING_SIZE_RATIO: f64 = 1.05;
+
+/// A heading at this multiple of the body size or above is a chapter-level
+/// heading; anything smaller is a section heading.
+const CHAPTER_SIZE_RATIO: f64 = 1.5;
+
+/// Longest line still read as a heading. A heading is a label, not a sentence,
+/// and a long line set slightly large is a lead-in paragraph.
+const HEADING_MAX_CHARS: usize = 120;
+
+/// Most cells a table group may hold before it is read as prose.
+///
+/// A real table row has a handful of columns, so even a wide schedule stays
+/// two orders under this. A degenerate text layer - a line whose glyphs each
+/// became their own cell because the file's advances collapsed - trips the cap
+/// and falls back to plain text instead of paying for column clustering.
+const TABLE_MAX_CELLS: usize = 400;
+
+/// Two cell starts are the same column when their x positions differ by less
+/// than this, as a fraction of the row's font size.
+const COLUMN_TOLERANCE: f64 = 0.6;
+
+/// Fewest rows before a group of aligned cells is read as a table.
+const TABLE_MIN_ROWS: usize = 2;
+
+/// A column must start a cell in at least this many rows. One row using an x
+/// position makes it a word gap; a column repeats.
+const TABLE_MIN_COLUMN_ROWS: usize = 2;
+
+/// Bullet glyphs a text layer uses in place of a markdown list marker.
+const BULLETS: [char; 7] = ['•', '·', '●', '○', '▪', '◦', '‣'];
+
+/// Render laid-out lines as markdown.
+///
+/// Returns the plain text, one visual line per line and a blank line where the
+/// document left one, when nothing on the page is a heading, a table or a
+/// list. That is the same string `layout` produced before this module existed,
+/// so a page with no recoverable structure is byte for byte unchanged.
+pub fn markdown(lines: &[LaidOutLine]) -> String {
+    let body = body_font_size(lines);
+    markdown_with_body(lines, body)
+}
+
+/// The body size across a whole document.
+///
+/// One page can contain more small table and note text than body copy. Using
+/// that page alone would promote every ordinary paragraph to a heading.
+pub fn document_body_font_size(pages: &[Vec<LaidOutLine>]) -> f64 {
+    body_font_size(pages.iter().flatten())
+}
+
+/// Render a page against a body size established by its document.
+pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
+    // Count non-empty cells once. Re-trimming every cell on every table probe
+    // was a quadratic burn on degenerate text layers.
+    let cell_counts: Vec<usize> = lines
+        .iter()
+        .map(|line| {
+            line.cells
+                .iter()
+                .filter(|cell| !cell.text.trim().is_empty())
+                .count()
+        })
+        .collect();
+    let mut out = String::new();
+    let mut index = 0;
+
+    while index < lines.len() {
+        if cell_counts[index] >= TABLE_MIN_ROWS
+            && let Some((rows, end)) = table_at(lines, &cell_counts, index)
+        {
+            push_blank(&mut out);
+            push_table(&mut out, &rows);
+            index = end;
+            continue;
+        }
+
+        let line = &lines[index];
+        let text = line.text.trim();
+        if text.is_empty() {
+            index += 1;
+            continue;
+        }
+
+        if let Some(level) = heading_level(line, body) {
+            push_blank(&mut out);
+            out.push_str(&"#".repeat(level));
+            out.push(' ');
+            out.push_str(&escape_prose(text));
+            out.push('\n');
+            index += 1;
+            continue;
+        }
+
+        if list_item(text).is_some() {
+            push_blank(&mut out);
+            while index < lines.len()
+                && let Some(item) = list_item(lines[index].text.trim())
+            {
+                out.push_str(&item);
+                out.push('\n');
+                index += 1;
+            }
+            continue;
+        }
+
+        // A prose run stops before the next block. Its first line is emitted
+        // unconditionally: its `blank_before` belongs to the boundary we just
+        // wrote, and testing it again would leave `index` stuck forever.
+        let start = index;
+        push_blank(&mut out);
+        while index < lines.len() {
+            let line = &lines[index];
+            if line.text.trim().is_empty() {
+                index += 1;
+                continue;
+            }
+            let next_block = line.blank_before
+                || heading_level(line, body).is_some()
+                || list_item(line.text.trim()).is_some()
+                || (cell_counts[index] >= TABLE_MIN_ROWS
+                    && table_at(lines, &cell_counts, index).is_some());
+            if index > start && next_block {
+                break;
+            }
+            out.push_str(&escape_prose(line.text.trim()));
+            out.push('\n');
+            index += 1;
+        }
+    }
+
+    out.trim_end().to_string()
+}
+
+/// The table that starts at `index`, rendered into columns, and the index just
+/// past its last multi-cell row.
+///
+/// A blank line ends the candidate block. Single-cell lines inside it remain
+/// in the table when later rows prove the columns: wrapped cells often have
+/// only one populated column on a continuation line. At least two multi-cell
+/// rows and two repeated column starts are required, so an ordinary paragraph
+/// with a wide word gap does not become a table.
+fn table_at(
+    lines: &[LaidOutLine],
+    cell_counts: &[usize],
+    index: usize,
+) -> Option<(Vec<Vec<String>>, usize)> {
+    let mut block_end = index;
+    let mut last_multi_cell = index;
+    let mut multi_cell_rows = 0usize;
+    let mut cells = 0usize;
+    while block_end < lines.len() && (block_end == index || !lines[block_end].blank_before) {
+        cells += cell_counts[block_end];
+        if cells > TABLE_MAX_CELLS {
+            return None;
+        }
+        if cell_counts[block_end] >= TABLE_MIN_ROWS {
+            // Formulas and other absolutely positioned text can contain many
+            // large gaps without being a table. Their cells overlap or arrive
+            // out of x order. Reordering those cells would corrupt the text.
+            if !cells_are_in_reading_order(&lines[block_end]) {
+                return None;
+            }
+            multi_cell_rows += 1;
+            last_multi_cell = block_end;
+        }
+        block_end += 1;
+    }
+    if multi_cell_rows < TABLE_MIN_ROWS {
+        return None;
+    }
+
+    let end = last_multi_cell + 1;
+    let rows = &lines[index..end];
+    let tolerance = COLUMN_TOLERANCE * rows[0].font_size;
+    if columns(rows, tolerance, TABLE_MIN_COLUMN_ROWS).len() < 2 {
+        return None;
+    }
+
+    // Detection uses repeated starts, but rendering uses every start. A cell
+    // that occurs in only one row is still document text and must not vanish.
+    let columns = columns(rows, tolerance, 1);
+    let rendered = rows
+        .iter()
+        .map(|row| {
+            let mut rendered = vec![String::new(); columns.len()];
+            for cell in row.cells.iter().filter(|cell| !cell.text.trim().is_empty()) {
+                let nearest = columns.iter().enumerate().min_by(|(_, left), (_, right)| {
+                    (cell.start - **left)
+                        .abs()
+                        .partial_cmp(&(cell.start - **right).abs())
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                });
+                if let Some((column, _)) = nearest {
+                    if !rendered[column].is_empty() {
+                        rendered[column].push(' ');
+                    }
+                    rendered[column].push_str(&escape_cell(cell.text.trim()));
+                }
+            }
+            rendered
+        })
+        .collect();
+
+    Some((rendered, end))
+}
+
+/// Whether non-empty cells can be rendered without changing their text order.
+fn cells_are_in_reading_order(line: &LaidOutLine) -> bool {
+    let mut previous_end = f64::NEG_INFINITY;
+    line.cells
+        .iter()
+        .filter(|cell| !cell.text.trim().is_empty())
+        .all(|cell| {
+            let ordered = cell.start >= previous_end;
+            previous_end = cell.end;
+            ordered
+        })
+}
+
+/// The size that carries the most characters on the page.
+///
+/// A drawing sheet is one body size plus a title block, so this is the body
+/// size. A page of nothing but headings falls back to its smallest size, which
+/// keeps every line at or above the body and none of them a heading.
+fn body_font_size<'a>(lines: impl IntoIterator<Item = &'a LaidOutLine>) -> f64 {
+    let mut buckets: Vec<(i64, usize)> = Vec::new();
+    for line in lines {
+        let chars = line.text.trim().chars().count();
+        if chars == 0 {
+            continue;
+        }
+        let key = (line.font_size * 10.0).round() as i64;
+        match buckets.iter_mut().find(|(size, _)| *size == key) {
+            Some((_, total)) => *total += chars,
+            None => buckets.push((key, chars)),
+        }
+    }
+    buckets
+        .into_iter()
+        // Ties break on the smaller size, so a page split evenly between two
+        // sizes reads the smaller one as body and the larger as a heading.
+        .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+        .map(|(size, _)| size as f64 / 10.0)
+        .unwrap_or(0.0)
+}
+
+/// `##` for a chapter heading, `###` for a section heading, `None` for body.
+fn heading_level(line: &LaidOutLine, body: f64) -> Option<usize> {
+    let text = line.text.trim();
+    if text.is_empty() || text.chars().count() > HEADING_MAX_CHARS {
+        return None;
+    }
+    // A body size of zero means every line was blank, and no line is a
+    // heading against nothing.
+    if body <= 0.0 {
+        return None;
+    }
+    let ratio = line.font_size / body;
+    if ratio >= CHAPTER_SIZE_RATIO {
+        Some(2)
+    } else if ratio >= HEADING_SIZE_RATIO {
+        Some(3)
+    } else {
+        None
+    }
+}
+
+/// Cell-start x positions, clustered by tolerance and present in at least
+/// `minimum_rows` rows. Whitespace-only cells carry no column evidence.
+fn columns(rows: &[LaidOutLine], tolerance: f64, minimum_rows: usize) -> Vec<f64> {
+    let mut starts: Vec<f64> = rows
+        .iter()
+        .flat_map(|row| row.cells.iter())
+        .filter(|cell| !cell.text.trim().is_empty())
+        .map(|cell| cell.start)
+        .collect();
+    starts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+
+    let mut clusters: Vec<f64> = Vec::new();
+    for start in starts {
+        match clusters.last() {
+            Some(last) if (start - last).abs() <= tolerance => {}
+            _ => clusters.push(start),
+        }
+    }
+
+    clusters.retain(|column| {
+        rows.iter()
+            .filter(|row| {
+                row.cells.iter().any(|cell| {
+                    !cell.text.trim().is_empty() && (cell.start - column).abs() <= tolerance
+                })
+            })
+            .count()
+            >= minimum_rows
+    });
+    clusters
+}
+
+fn push_table(out: &mut String, rows: &[Vec<String>]) {
+    for (index, row) in rows.iter().enumerate() {
+        out.push('|');
+        for cell in row {
+            out.push(' ');
+            out.push_str(cell);
+            out.push_str(" |");
+        }
+        out.push('\n');
+        if index == 0 {
+            out.push('|');
+            for _ in row {
+                out.push_str(" --- |");
+            }
+            out.push('\n');
+        }
+    }
+}
+
+/// The markdown list item for a line that starts with a bullet or a dash, or
+/// `None` when the line is not a list item.
+///
+/// Only bullets and dashes are converted. A numbered clause already reads as a
+/// markdown list (`1. Scope`), and a clause number (`6.1.2 The wall`) does not,
+/// because markdown wants a space straight after the full stop.
+fn list_item(text: &str) -> Option<String> {
+    let mut chars = text.chars();
+    let first = chars.next()?;
+    let marker = BULLETS.contains(&first)
+        || (matches!(first, '-' | '\u{2013}' | '\u{2014}') && chars.as_str().starts_with(' '));
+    if !marker {
+        return None;
+    }
+    let rest = chars.as_str().trim_start();
+    (!rest.is_empty()).then(|| format!("- {rest}"))
+}
+
+/// A paragraph line, with a leading `#` escaped so it cannot open a heading.
+fn escape_prose(text: &str) -> String {
+    if text.starts_with('#') {
+        format!("\\{text}")
+    } else {
+        text.to_string()
+    }
+}
+
+/// A table cell, with `|` escaped so it cannot end the cell.
+fn escape_cell(text: &str) -> String {
+    text.replace('|', "\\|")
+}
+
+/// A blank line before a block, unless the output already ends on one.
+fn push_blank(out: &mut String) {
+    if out.is_empty() || out.ends_with("\n\n") {
+        return;
+    }
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push('\n');
+}
+
+#[cfg(test)]
+mod tests;

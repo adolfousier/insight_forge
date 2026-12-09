@@ -69,7 +69,7 @@ fn a_large_watermark_does_not_interleave_with_body_text() {
 
     assert_eq!(
         lines,
-        vec!["And technical submission", "INFORMATION"],
+        vec!["And technical submission", "", "## INFORMATION"],
         "a large-font watermark must get its own line, not share the body baseline"
     );
 }

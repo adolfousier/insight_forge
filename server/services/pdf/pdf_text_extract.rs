@@ -43,6 +43,9 @@
 // and turns an abort, a hang or a blow-up into a "fall back to the raster
 // path" answer instead of a dead API.
 
+use crate::services::pdf::pdf_text_structure::{
+    Cell, LaidOutLine, document_body_font_size, markdown, markdown_with_body,
+};
 use anyhow::{Result, anyhow};
 use log::warn;
 use pdf_extract::{Document, MediaBox, OutputDev, OutputError, Transform};
@@ -63,6 +66,13 @@ const LINE_CROSS_TOLERANCE: f64 = 0.5;
 
 /// Along-axis gap, as a fraction of the font size, that becomes a space.
 const WORD_GAP_RATIO: f64 = 0.25;
+
+/// Along-axis gap, as a fraction of the font size, that separates two cells of
+/// a table row rather than two words of one cell.
+///
+/// Six times `WORD_GAP_RATIO`, so a cell boundary is always already a word
+/// boundary and splitting on it can never weld two words or cut one in half.
+const CELL_GAP_RATIO: f64 = 1.5;
 
 /// How far behind the previous run a new run may start and still be treated as
 /// kerning rather than a column boundary, as a fraction of the font size.
@@ -226,13 +236,24 @@ fn group_into_runs(glyphs: Vec<Glyph>) -> Vec<Run> {
     runs
 }
 
-/// Reconstruct reading-order text from positioned glyphs.
+/// Reconstruct the text layer of a page, as markdown.
+///
+/// The characters are the document's own, in the order it wrote them; the
+/// markup is `pdf_text_structure` reading the glyph positions. A page with no
+/// heading, table or list comes back as plain text, byte for byte what this
+/// function returned before structure existed.
+pub fn layout(glyphs: Vec<Glyph>) -> String {
+    markdown(&layout_lines(glyphs))
+}
+
+/// The page's lines, each with the geometry that decides what kind of line it
+/// is.
 ///
 /// Exposed so tests can drive the layout rules directly, without needing a PDF
 /// that produces the exact glyph geometry under test.
-pub fn layout(glyphs: Vec<Glyph>) -> String {
+pub fn layout_lines(glyphs: Vec<Glyph>) -> Vec<LaidOutLine> {
     if glyphs.is_empty() {
-        return String::new();
+        return Vec::new();
     }
 
     let mut runs = group_into_runs(glyphs);
@@ -264,7 +285,7 @@ pub fn layout(glyphs: Vec<Glyph>) -> String {
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    let mut blocks: Vec<String> = Vec::new();
+    let mut laid_out: Vec<LaidOutLine> = Vec::new();
     for (_, bucket) in ordered_buckets {
         let mut lines: Vec<Line> = Vec::new();
 
@@ -311,28 +332,57 @@ pub fn layout(glyphs: Vec<Glyph>) -> String {
 
         let mut previous_line: Option<(f64, f64)> = None;
         for line in &mut lines {
-            if let Some((previous_cross, previous_font_size)) = previous_line {
-                let gap = line.cross - previous_cross;
-                if gap > PARAGRAPH_GAP_RATIO * line.font_size.min(previous_font_size) {
-                    // An empty rendered line becomes the single blank line
-                    // between paragraphs when the blocks are joined below.
-                    blocks.push(String::new());
-                }
-            }
-            blocks.push(render_line(&mut line.runs));
+            let blank_before = previous_line.is_some_and(|(previous_cross, previous_font_size)| {
+                line.cross - previous_cross
+                    > PARAGRAPH_GAP_RATIO * line.font_size.min(previous_font_size)
+            });
+            let (text, cells) = render_line(&mut line.runs);
+            laid_out.push(LaidOutLine {
+                font_size: dominant_font_size(&line.runs),
+                text,
+                blank_before,
+                cells,
+            });
             previous_line = Some((line.cross, line.font_size));
         }
     }
 
-    blocks.join("\n")
+    laid_out
 }
 
-/// Order one line's content along its own baseline and insert spaces on gaps.
+/// The font size carrying most of a line's characters.
+///
+/// A heading's baseline often also carries a page number set at body size, and
+/// taking the first or the largest run would let that page number decide
+/// whether the line is a heading.
+fn dominant_font_size(runs: &[Run]) -> f64 {
+    let mut buckets: Vec<(i64, usize)> = Vec::new();
+    for run in runs {
+        let chars: usize = run
+            .glyphs
+            .iter()
+            .map(|glyph| glyph.text.trim().chars().count())
+            .sum();
+        let key = (run.font_size * 10.0).round() as i64;
+        match buckets.iter_mut().find(|(size, _)| *size == key) {
+            Some((_, total)) => *total += chars,
+            None => buckets.push((key, chars)),
+        }
+    }
+    buckets
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+        .map(|(size, _)| size as f64 / 10.0)
+        .unwrap_or(0.0)
+}
+
+/// Order one line's content along its own baseline, insert spaces on gaps, and
+/// report where the column boundaries fell.
 ///
 /// Runs are first welded into segments in DRAWING order - a segment ends only
 /// where the pen jumps backwards - and then the segments, not the runs, are
 /// sorted by position. Property (3).
-fn render_line(runs: &mut [Run]) -> String {
+fn render_line(runs: &mut [Run]) -> (String, Vec<Cell>) {
     runs.sort_by_key(|run| run.glyphs[0].run);
 
     let mut segments: Vec<Vec<&Run>> = Vec::new();
@@ -355,6 +405,9 @@ fn render_line(runs: &mut [Run]) -> String {
     });
 
     let mut out = String::new();
+    // A cell open at `out.len()`, holding the x range it has covered so far.
+    let mut open_cell: Option<(f64, f64, usize)> = None;
+    let mut cells: Vec<Cell> = Vec::new();
     let mut pen = f64::NEG_INFINITY;
     for (index, segment) in segments.iter().enumerate() {
         let mut first_in_segment = index > 0;
@@ -365,6 +418,19 @@ fn render_line(runs: &mut [Run]) -> String {
                 let gap = glyph.along - pen;
                 let separated =
                     first_in_segment || (pen.is_finite() && gap > WORD_GAP_RATIO * glyph.font_size);
+                let new_cell =
+                    first_in_segment || (pen.is_finite() && gap > CELL_GAP_RATIO * glyph.font_size);
+
+                if new_cell
+                    && let Some((start, end, start_byte)) = open_cell.take()
+                {
+                    cells.push(Cell {
+                        start,
+                        end,
+                        text: out[start_byte..].to_string(),
+                    });
+                }
+
                 if separated
                     && !out.is_empty()
                     && !out.ends_with(char::is_whitespace)
@@ -372,13 +438,26 @@ fn render_line(runs: &mut [Run]) -> String {
                 {
                     out.push(' ');
                 }
+                let advance = glyph.along + glyph.advance;
+                match open_cell.as_mut() {
+                    Some((_, end, _)) => *end = advance,
+                    None => open_cell = Some((glyph.along, advance, out.len())),
+                }
                 out.push_str(&glyph.text);
-                pen = glyph.along + glyph.advance;
+                pen = advance;
                 first_in_segment = false;
             }
         }
     }
-    out.trim_end().to_string()
+    if let Some((start, end, start_byte)) = open_cell {
+        cells.push(Cell {
+            start,
+            end,
+            text: out[start_byte..].to_string(),
+        });
+    }
+
+    (out.trim_end().to_string(), cells)
 }
 
 /// Extract the text layer of every page, in the page order `lopdf` reports.
@@ -392,22 +471,32 @@ pub fn extract_page_text(pdf_bytes: &[u8]) -> Result<Vec<PageText>> {
         .map_err(|e| anyhow!("Failed to parse PDF for text extraction: {}", e))?;
 
     let page_numbers: Vec<u32> = document.get_pages().keys().copied().collect();
-    let mut pages = Vec::with_capacity(page_numbers.len());
+    let mut laid_out_pages = Vec::with_capacity(page_numbers.len());
 
-    for page_number in page_numbers {
+    for &page_number in &page_numbers {
         let mut collector = GlyphCollector::default();
-        let text = match pdf_extract::output_doc_page(&document, &mut collector, page_number) {
-            Ok(()) => layout(std::mem::take(&mut collector.glyphs)),
+        let lines = match pdf_extract::output_doc_page(&document, &mut collector, page_number) {
+            Ok(()) => layout_lines(std::mem::take(&mut collector.glyphs)),
             Err(e) => {
                 warn!(
                     "[PDF Text] Page {} could not be processed, treating as image-only: {}",
                     page_number, e
                 );
-                String::new()
+                Vec::new()
             }
         };
-        pages.push(PageText { page_number, text });
+        laid_out_pages.push(lines);
     }
+
+    let body = document_body_font_size(&laid_out_pages);
+    let pages = page_numbers
+        .into_iter()
+        .zip(laid_out_pages)
+        .map(|(page_number, lines)| PageText {
+            page_number,
+            text: markdown_with_body(&lines, body),
+        })
+        .collect();
 
     Ok(pages)
 }

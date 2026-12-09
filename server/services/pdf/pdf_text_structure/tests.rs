@@ -1,0 +1,465 @@
+// Real-code tests for the structure rules in `pdf_text_structure`.
+//
+// Geometry here is the shape a text layer actually produces, not invented
+// column positions: a table cell starts where the previous cell's text ends
+// plus a column gap, and the same x starts every row. Each rule has a test
+// that goes RED when the rule is removed, because a structure test that passes
+// against a module that emits plain text is worse than no test.
+
+use super::{Cell, LaidOutLine, document_body_font_size, markdown, markdown_with_body};
+
+/// One laid-out line whose cells are given as `(start, end, text)`.
+fn line(text: &str, font_size: f64, cells: &[(f64, f64, &str)]) -> LaidOutLine {
+    LaidOutLine {
+        text: text.to_string(),
+        font_size,
+        blank_before: false,
+        cells: cells
+            .iter()
+            .map(|(start, end, text)| Cell {
+                start: *start,
+                end: *end,
+                text: text.to_string(),
+            })
+            .collect(),
+    }
+}
+
+/// A line of prose: one cell covering the whole line.
+fn prose(text: &str, font_size: f64) -> LaidOutLine {
+    let width = text.chars().count() as f64 * 4.0;
+    line(text, font_size, &[(50.0, 50.0 + width, text)])
+}
+
+/// The alphanumeric characters of `text`, in order.
+fn letters(text: &str) -> String {
+    text.chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+// --- tables ----------------------------------------------------------------
+
+#[test]
+fn a_table_of_aligned_cells_becomes_a_markdown_table() {
+    // Three rows, two columns, the second column starting at the same x in
+    // every row. This is the shape of the "Source of movement / Type of
+    // structure" table on page 20 of BS_8298-2.
+    let lines = vec![
+        line(
+            "Source of movement Type of structure",
+            8.0,
+            &[
+                (50.0, 145.0, "Source of movement"),
+                (200.0, 290.0, "Type of structure"),
+            ],
+        ),
+        line(
+            "Deflection Concrete",
+            8.0,
+            &[(50.0, 105.0, "Deflection"), (200.0, 245.0, "Concrete")],
+        ),
+        line(
+            "Wind load Steel",
+            8.0,
+            &[(50.0, 90.0, "Wind load"), (200.0, 230.0, "Steel")],
+        ),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "| Source of movement | Type of structure |\n\
+         | --- | --- |\n\
+         | Deflection | Concrete |\n\
+         | Wind load | Steel |"
+    );
+}
+
+#[test]
+fn unicode_cells_and_a_single_cell_continuation_stay_in_one_table() {
+    // Measured glyph geometry from Table 3 on page 20 of BS_8298-2. The check
+    // mark is the private-use character produced by the PDF's symbol font.
+    let check = "\u{f0fc}";
+    let lines = vec![
+        line(
+            "Source of movement Type of structure",
+            9.0,
+            &[(122.74, 206.65, "Source of movement"), (255.55, 326.65, "Type of structure")],
+        ),
+        line(
+            " Steel framed Concrete Concrete and Fired clay",
+            9.0,
+            &[
+                (122.74, 124.72, " "),
+                (255.55, 357.33, "Steel framed Concrete "),
+                (388.23, 444.42, "Concrete and "),
+                (476.66, 518.88, "Fired clay "),
+            ],
+        ),
+        line("masonry", 9.0, &[(388.23, 424.67, "masonry")]),
+        line(
+            "Elastic deformation \u{f0fc} \u{f0fc} \u{f0fc} \u{f0fc}",
+            9.0,
+            &[
+                (122.74, 197.84, "Elastic deformation"),
+                (255.55, 262.62, check),
+                (318.74, 325.81, check),
+                (388.23, 395.30, check),
+                (476.66, 483.73, check),
+            ],
+        ),
+        line(
+            "Thermal movement \u{f0fc} \u{f0fc} \u{f0fc} \u{f0fc}",
+            9.0,
+            &[
+                (122.74, 198.28, "Thermal movement"),
+                (255.55, 262.62, check),
+                (318.74, 325.81, check),
+                (388.23, 395.30, check),
+                (476.66, 483.73, check),
+            ],
+        ),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "| Source of movement | Type of structure |  |  |  |\n\
+         | --- | --- | --- | --- | --- |\n\
+         |  | Steel framed Concrete |  | Concrete and | Fired clay |\n\
+         |  |  |  | masonry |  |\n\
+         | Elastic deformation | \u{f0fc} | \u{f0fc} | \u{f0fc} | \u{f0fc} |\n\
+         | Thermal movement | \u{f0fc} | \u{f0fc} | \u{f0fc} | \u{f0fc} |"
+    );
+}
+
+#[test]
+fn a_paragraph_with_one_wide_word_gap_is_not_a_table() {
+    // Two lines, two cells each, but the second cell starts at a different x
+    // on each line, so no column repeats. This is a paragraph whose lines
+    // happen to contain a stretched space, and reading it as a table would put
+    // a `|` between two words of one sentence.
+    let lines = vec![
+        line(
+            "The wall must achieve sixty minutes fire resistance",
+            8.0,
+            &[
+                (50.0, 240.0, "The wall must achieve"),
+                (330.0, 420.0, "sixty minutes fire resistance"),
+            ],
+        ),
+        line(
+            "and be protected on every exposed face",
+            8.0,
+            &[
+                (50.0, 190.0, "and be protected"),
+                (260.0, 360.0, "on every exposed face"),
+            ],
+        ),
+    ];
+
+    let out = markdown(&lines);
+    assert!(!out.contains('|'), "prose read as a table: {out}");
+}
+
+#[test]
+fn overlapping_out_of_order_formula_cells_stay_plain_text() {
+    // Measured on page 64 of BS_8298-2. Superscripts and symbols are separate
+    // runs, so their cell ranges overlap and their starts are not monotonic.
+    // Treating this as a table reordered `per °C` and moved numeric tokens.
+    let lines = vec![
+        line(
+            "if per C: α = × ° c 5 10",
+            10.0,
+            &[
+                (152.14, 157.98, "if"),
+                (213.67, 244.53, "per C:"),
+                (159.11, 190.85, "α = ×"),
+                (230.58, 234.58, "°"),
+                (166.48, 170.01, "c"),
+                (179.95, 201.93, "5 10"),
+            ],
+        ),
+        line(
+            "M= − × − − × 1000 30 40 13 10 50 20 5 10 [( ) ( ) ]",
+            10.0,
+            &[
+                (171.54, 186.50, "M="),
+                (232.39, 237.88, "−"),
+                (267.48, 272.97, "×"),
+                (297.45, 302.94, "−"),
+                (321.82, 327.31, "−"),
+                (352.63, 358.12, "×"),
+                (188.38, 285.54, "1000 30 40 13 10"),
+                (308.66, 370.70, "50 20 5 10"),
+            ],
+        ),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "if per C: α = × ° c 5 10\n\
+         M= − × − − × 1000 30 40 13 10 50 20 5 10 [( ) ( ) ]"
+    );
+}
+
+#[test]
+fn a_single_row_of_aligned_cells_is_not_a_table() {
+    // One row cannot show that a column repeats.
+    let lines = vec![line(
+        "Pit Depth 4475",
+        8.0,
+        &[(50.0, 110.0, "Pit Depth"), (200.0, 240.0, "4475")],
+    )];
+
+    let out = markdown(&lines);
+    assert_eq!(out, "Pit Depth 4475");
+}
+
+#[test]
+fn a_pipe_inside_a_cell_cannot_end_the_cell() {
+    let lines = vec![
+        line(
+            "A | B Value",
+            8.0,
+            &[(50.0, 100.0, "A | B"), (200.0, 260.0, "Value")],
+        ),
+        line(
+            "C D Second",
+            8.0,
+            &[(50.0, 90.0, "C D"), (200.0, 270.0, "Second")],
+        ),
+    ];
+
+    let out = markdown(&lines);
+    assert!(out.contains("A \\| B"), "pipe not escaped: {out}");
+    // An escaped pipe must not read as a cell boundary. Unescaped pipes here:
+    // 3 per row for 2 rows, plus 3 in the separator row.
+    assert_eq!(
+        out.matches('|').count() - out.matches("\\|").count(),
+        2 * 3 + 3,
+        "an escaped pipe was counted as a cell boundary: {out}"
+    );
+}
+
+// --- headings --------------------------------------------------------------
+
+#[test]
+fn a_line_set_larger_than_the_body_is_a_heading() {
+    let lines = vec![
+        prose("6 Fire resistance", 12.0),
+        prose("6.1 General", 10.0),
+        prose(
+            "The building shall be designed so that fire resistance is",
+            8.0,
+        ),
+        prose("achieved for the required period.", 8.0),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "## 6 Fire resistance\n\n\
+         ### 6.1 General\n\n\
+         The building shall be designed so that fire resistance is\n\
+         achieved for the required period."
+    );
+}
+
+#[test]
+fn small_measured_size_differences_still_identify_headings() {
+    // BS_8298-2 uses 11pt sections and 10.5pt subsections over 10pt body.
+    let mut section = prose(" 5.3 Deflection limits", 11.0);
+    section.blank_before = true;
+    let mut subsection = prose(" 5.4.1 Wind loads", 10.5);
+    subsection.blank_before = true;
+    let lines = vec![
+        section,
+        prose("The detailing of the stone fixing supports shall allow movement.", 10.0),
+        prose("The deflection shall not exceed the permitted limit.", 10.0),
+        subsection,
+        prose("Cladding shall be designed to resist wind loads.", 10.0),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "### 5.3 Deflection limits\n\n\
+         The detailing of the stone fixing supports shall allow movement.\n\
+         The deflection shall not exceed the permitted limit.\n\n\
+         ### 5.4.1 Wind loads\n\n\
+         Cladding shall be designed to resist wind loads."
+    );
+}
+
+#[test]
+fn a_note_heavy_page_uses_the_documents_body_size() {
+    // Page 20 of BS_8298-2 has more 9pt table and note characters than 10pt
+    // body characters. The rest of the document establishes 10pt as body.
+    let page = vec![
+        prose("5.3 Deflection limits", 11.0),
+        prose(
+            "The detailing of the stone fixing supports should be such that the deflection is limited.",
+            10.0,
+        ),
+        prose(
+            "The deflection of any supporting structure should not exceed the permitted limit.",
+            10.0,
+        ),
+        prose(
+            "NOTE 1 The assessment of movement is complex and includes the supporting structure and cladding.",
+            9.0,
+        ),
+        prose(
+            "NOTE 2 The magnitude of such forces in combination can only be estimated approximately here.",
+            9.0,
+        ),
+        prose(
+            "NOTE 3 Annex B gives a worked example of the calculation of thermal movement in the cladding.",
+            9.0,
+        ),
+    ];
+    let other_page = (0..8)
+        .map(|_| {
+            prose(
+                "Cladding should be designed to resist wind loads with project specific values derived for the building.",
+                10.0,
+            )
+        })
+        .collect();
+    let pages = vec![page, other_page];
+
+    let body = document_body_font_size(&pages);
+    assert_eq!(body, 10.0);
+    let out = markdown_with_body(&pages[0], body);
+    assert!(out.starts_with("### 5.3 Deflection limits"), "{out}");
+    assert!(!out.contains("### The detailing"), "{out}");
+    assert!(!out.contains("### The deflection"), "{out}");
+}
+
+#[test]
+fn body_text_of_one_size_is_never_a_heading() {
+    let lines = vec![
+        prose("The building shall be designed so that fire resistance", 9.0),
+        prose("is achieved for the required period.", 9.0),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "The building shall be designed so that fire resistance\n\
+         is achieved for the required period."
+    );
+}
+
+#[test]
+fn a_page_number_on_the_heading_baseline_does_not_demote_the_heading() {
+    // The heading carries most of the characters, so the line is 12pt even
+    // though the page number on the same baseline is 8pt.
+    let lines = vec![
+        line(
+            "6 Fire resistance 34",
+            12.0,
+            &[(50.0, 140.0, "6 Fire resistance"), (520.0, 540.0, "34")],
+        ),
+        prose("The building shall be designed so that fire", 8.0),
+        prose("resistance is achieved for the required period.", 8.0),
+    ];
+
+    let out = markdown(&lines);
+    assert!(
+        out.starts_with("## 6 Fire resistance 34"),
+        "a 12pt heading was demoted by its page number: {out}"
+    );
+}
+
+// --- lists -----------------------------------------------------------------
+
+#[test]
+fn a_bullet_glyph_becomes_a_markdown_list_item() {
+    let lines = vec![
+        prose("The following applies:", 8.0),
+        prose("• Fire doors shall be self-closing", 8.0),
+        prose("• Frames shall be bedded in intumescent", 8.0),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "The following applies:\n\n\
+         - Fire doors shall be self-closing\n\
+         - Frames shall be bedded in intumescent"
+    );
+}
+
+#[test]
+fn a_clause_number_is_not_a_list_marker() {
+    // `6.1.2` is a clause number. Markdown only reads `1.` as a list when a
+    // space follows the full stop, so this must stay prose.
+    let lines = vec![prose("6.1.2 The wall shall be of class A1.", 8.0)];
+
+    assert_eq!(markdown(&lines), "6.1.2 The wall shall be of class A1.");
+}
+
+// --- the character contract ------------------------------------------------
+
+#[test]
+fn the_markup_never_changes_a_character() {
+    // The page's own characters must survive the markup in the order the file
+    // wrote them. `#`, `|`, `---` and the list dash are ours; everything else
+    // is the document's.
+    let lines = vec![
+        prose("6 Fire resistance", 12.0),
+        prose("The building shall be designed so that", 8.0),
+        line(
+            "Source of movement Type of structure Unique",
+            8.0,
+            &[
+                (50.0, 145.0, "Source of movement"),
+                (200.0, 290.0, "Type of structure"),
+                (400.0, 430.0, "Unique"),
+            ],
+        ),
+        line(
+            "Deflection Concrete",
+            8.0,
+            &[(50.0, 105.0, "Deflection"), (200.0, 245.0, "Concrete")],
+        ),
+        prose("• Fire doors shall be self-closing", 8.0),
+        prose("4475 3075 5845", 8.0),
+    ];
+
+    let out = markdown(&lines);
+    let expected: String = lines.iter().map(|line| letters(&line.text)).collect();
+
+    assert_eq!(
+        letters(&out),
+        expected,
+        "markup changed the document's characters: {out}"
+    );
+}
+
+#[test]
+fn a_page_with_no_structure_is_byte_for_byte_the_plain_text() {
+    let mut lines = vec![
+        prose(
+            "The building shall be designed so that fire resistance",
+            9.0,
+        ),
+        prose("is achieved for the required period.", 9.0),
+        prose("Vehicle access must be within eighteen metres.", 9.0),
+    ];
+    lines[2].blank_before = true;
+
+    assert_eq!(
+        markdown(&lines),
+        "The building shall be designed so that fire resistance\n\
+         is achieved for the required period.\n\n\
+         Vehicle access must be within eighteen metres."
+    );
+}
+
+#[test]
+fn a_paragraph_line_that_starts_with_a_hash_cannot_open_a_heading() {
+    let lines = vec![prose("#4 mesh at 200 centres", 8.0)];
+
+    assert_eq!(markdown(&lines), "\\#4 mesh at 200 centres");
+}
+
+#[test]
+fn an_empty_page_is_empty() {
+    assert_eq!(markdown(&[]), "");
+}
