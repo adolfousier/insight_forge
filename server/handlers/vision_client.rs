@@ -233,7 +233,7 @@ impl VisionClient {
                     ]
                 }
             ],
-            "max_tokens": 4000,
+            "max_tokens": self.settings.openai_compatible_max_tokens,
             "temperature": 0.1
         });
 
@@ -345,6 +345,8 @@ impl VisionClient {
 
     fn process_streaming_response(&self, response: String, page_num: usize) -> Result<String> {
         let mut content = String::new();
+        let mut reasoning = String::new();
+        let mut reasoning_chunks = 0usize;
 
         for line in response.lines() {
             if line.starts_with("data: ") {
@@ -355,20 +357,40 @@ impl VisionClient {
                 }
 
                 if let Ok(json_chunk) = serde_json::from_str::<Value>(data) {
-                    if let Some(delta_content) = json_chunk
+                    let delta = json_chunk
                         .get("choices")
                         .and_then(|choices| choices.get(0))
-                        .and_then(|choice| choice.get("delta"))
-                        .and_then(|delta| delta.get("content"))
-                        .and_then(|content| content.as_str())
+                        .and_then(|choice| choice.get("delta"));
+
+                    if let Some(delta_content) = delta
+                        .and_then(|d| d.get("content"))
+                        .and_then(|c| c.as_str())
                     {
                         content.push_str(delta_content);
+                    }
+
+                    if let Some(delta_reasoning) = delta
+                        .and_then(|d| d.get("reasoning"))
+                        .and_then(|r| r.as_str())
+                    {
+                        if !delta_reasoning.is_empty() {
+                            reasoning_chunks += 1;
+                            reasoning.push_str(delta_reasoning);
+                        }
                     }
                 }
             }
         }
 
         if content.is_empty() {
+            if !reasoning.is_empty() {
+                warn!(
+                    "Page {} produced no content but {} reasoning chunks ({} chars). \
+                     Likely a blank page or reasoning-only stream; returning reasoning text.",
+                    page_num, reasoning_chunks, reasoning.len()
+                );
+                return Ok(reasoning);
+            }
             error!(
                 "No content extracted from streaming response for page {}",
                 page_num

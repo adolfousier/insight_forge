@@ -16,6 +16,7 @@ pub struct EnvironmentSettings {
     pub vision_extraction_enabled: bool,
     pub openai_compatible_model: String,
     pub openai_compatible_model_fallback: String,
+    pub openai_compatible_max_tokens: u32,
     pub vision_prompt: String,
     pub openai_compatible_stream_enabled: bool,
     pub vision_pdf_to_img_ttl: u64,
@@ -51,9 +52,13 @@ impl EnvironmentSettings {
             .to_lowercase()
             == "true";
         let openai_compatible_model = env::var("OPENAI_COMPATIBLE_MODEL")
-            .unwrap_or_else(|_| "openrouter/moonshotai/kimi-vl-a3b-thinking:free".to_string());
+            .unwrap_or_else(|_| "openrouter/xiaomi/mimo-v2.5".to_string());
         let openai_compatible_model_fallback = env::var("OPENAI_COMPATIBLE_MODEL_FALLBACK")
-            .unwrap_or_else(|_| "openrouter/moonshotai/kimi-vl-a3b-thinking".to_string());
+            .unwrap_or_else(|_| "openrouter/openai/gpt-5.4-nano".to_string());
+        let openai_compatible_max_tokens = env::var("OPENAI_COMPATIBLE_MODEL_MAX_TOKENS")
+            .ok()
+            .and_then(|v| v.parse::<u32>().ok())
+            .unwrap_or(65000);
         let vision_prompt = env::var("VISION_PROMPT").unwrap_or_else(|_| "Extract ALL content from this page in well-structured markdown format:- Include ALL text, tables, diagrams, and visual elements- Do not add any final remarks or 'here is the analysis' or any additional text that are not verbatim- Preserve document structure with proper headings, lists, and formatting- For tables, use proper markdown table syntax with aligned columns- For diagrams and figures, describe them in detail with their labels and annotations- Maintain ALL page numbers, references, and citations exactly as shown- Keep all regulatory codes, standards (BS EN, REI, FD, etc.) exactly as written- Preserve all measurements, dimensions, and technical specifications- Include any footnotes, notes, or annotations- DO NOT add any introductory text, explanations, or closing remarks- DO NOT include phrases like 'Let me know' or 'Hope this helps'- Output ONLY the extracted content in markdown format".to_string());
         let openai_compatible_stream_enabled = env::var("OPENAI_COMPATIBLE_STREAM_ENABLED")
             .unwrap_or_else(|_| "true".to_string())
@@ -80,6 +85,7 @@ impl EnvironmentSettings {
             vision_extraction_enabled,
             openai_compatible_model,
             openai_compatible_model_fallback,
+            openai_compatible_max_tokens,
             vision_prompt,
             openai_compatible_stream_enabled,
             vision_pdf_to_img_ttl,
