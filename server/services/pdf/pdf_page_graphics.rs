@@ -210,10 +210,11 @@ pub fn figure_caption(page_text: &str) -> Option<&str> {
     (others < MAX_FIGURE_CAPTIONS).then_some(first)
 }
 
-/// Return a caption on a plain line or inside a markdown table cell. Counting
-/// both keeps structured contents pages subject to the same list cap.
+/// Return a caption on a plain line, a markdown list item or inside a table
+/// cell. Standalone bold captions lose their decoration. Counting every shape
+/// keeps structured contents pages subject to the same list cap.
 fn figure_caption_line(line: &str) -> Option<&str> {
-    let line = line.trim();
+    let line = caption_text(line);
     if is_figure_caption(line) {
         return Some(line);
     }
@@ -221,8 +222,18 @@ fn figure_caption_line(line: &str) -> Option<&str> {
         return None;
     }
     line.split('|')
-        .map(str::trim)
+        .map(caption_text)
         .find(|cell| is_figure_caption(cell))
+}
+
+/// Text inside the markdown decoration a structurer may put around a caption.
+fn caption_text(line: &str) -> &str {
+    let line = line.trim();
+    let line = line.strip_prefix("- ").unwrap_or(line).trim_start();
+    line.strip_prefix("**")
+        .and_then(|bold| bold.strip_suffix("**"))
+        .map(str::trim)
+        .unwrap_or(line)
 }
 
 /// Is this line the caption of a figure, rather than prose that names one?

@@ -20,7 +20,7 @@
 use crate::handlers::pdf_reading_blocks::text_only_reading_block;
 use crate::services::pdf::pdf_page_graphics::{
     MAX_FIGURE_CAPTIONS, PageGraphics, TEXT_ONLY_MAX_IMAGE_COVERAGE, TEXT_ONLY_MIN_CHARS,
-    VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN,
+    VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN, figure_caption,
 };
 use crate::services::pdf::pdf_page_reading::read_pages;
 use crate::services::pdf::pdf_text_sandbox::{PageFit, fit_pages};
@@ -466,6 +466,30 @@ fn a_page_that_caps_a_figure_is_never_read_as_text_only() {
         .expect("a caption needs a vision call");
     assert!(reason.contains("captions a figure"), "{reason}");
     assert!(reason.contains("Figure 4 —"), "{reason}");
+}
+
+#[test]
+fn markdown_emphasis_cannot_hide_a_figure_caption_from_the_router() {
+    let caption = "Figure 7 — Three-way adjustment of fixings";
+    let page = text_with(&[&format!("**{caption}**")]);
+
+    assert_eq!(figure_caption(&page), Some(caption));
+    assert!(!blank().carries_only_text(&page));
+
+    let contents_entry = text_with(&[&format!("- {caption}")]);
+    assert_eq!(figure_caption(&contents_entry), Some(caption));
+}
+
+#[test]
+fn a_markdown_contents_list_keeps_the_figure_caption_cap() {
+    let entries: Vec<String> = (1..=MAX_FIGURE_CAPTIONS + 1)
+        .map(|number| format!("- Figure {number} — A contents entry"))
+        .collect();
+    let lines: Vec<&str> = entries.iter().map(String::as_str).collect();
+    let page = text_with(&lines);
+
+    assert_eq!(figure_caption(&page), None);
+    assert!(blank().carries_only_text(&page));
 }
 
 /// The caption rules in the module are the ones the corpus needed, and the
