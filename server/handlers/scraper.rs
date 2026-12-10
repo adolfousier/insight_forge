@@ -4,7 +4,6 @@ use crate::handlers::file_utils;
 use crate::handlers::pdf;
 use crate::handlers::pdf_reading_blocks::{
     figure_reading_block, page_instruction, page_reading_block, text_only_reading_block,
-    with_figure_image,
 };
 use crate::handlers::pdf_vision::PdfVisionProcessor;
 use crate::handlers::vision_client::VisionClient;
@@ -883,18 +882,17 @@ async fn process_pdf_hybrid(
             page_num,
         )?;
         // A caption identifies a figure page even when its graphics counter
-        // cannot see the drawing. Reuse this page's render: the markdown gets
-        // the drawing itself, not just the model's prose about it.
-        let caption = reading.and_then(|page| figure_caption(&page.text));
-        let figure_image_link = caption.and_then(|caption| {
+        // cannot see the drawing. Keep the render for inspection beside the
+        // markdown; only the model's visual reading enters the chunkable text.
+        if let Some(caption) = reading.and_then(|page| figure_caption(&page.text)) {
             PdfVisionProcessor::save_figure_image(
                 markdown_dir,
                 document_name,
                 page_num,
                 caption,
                 &image,
-            )
-        });
+            );
+        }
         let image_base64 = PdfVisionProcessor::encode_image_to_base64(&image);
         let image_data_url = format!("data:image/jpeg;base64,{}", image_base64);
 
@@ -912,12 +910,11 @@ async fn process_pdf_hybrid(
             .await
         {
             Ok(reply) => {
-                let block = with_figure_image(
-                    page_reading_block(page_num, reading.map(|page| page.text.as_str()), &reply),
-                    caption,
-                    figure_image_link.as_deref(),
-                );
-                blocks.push(block);
+                blocks.push(page_reading_block(
+                    page_num,
+                    reading.map(|page| page.text.as_str()),
+                    &reply,
+                ));
 
                 // Embedded figures worth more detail than the page render
                 // gives them are read on their own, at their own resolution.
@@ -982,15 +979,10 @@ async fn process_pdf_hybrid(
             }
             Err(e) => {
                 error!("Failed to process page {}/{}: {}", page_num, total_pages, e);
-                let block = with_figure_image(
-                    format!(
-                        "ERROR: Failed to process page {}/{} after all retries",
-                        page_num, total_pages
-                    ),
-                    caption,
-                    figure_image_link.as_deref(),
-                );
-                blocks.push(block);
+                blocks.push(format!(
+                    "ERROR: Failed to process page {}/{} after all retries",
+                    page_num, total_pages
+                ));
             }
         }
 

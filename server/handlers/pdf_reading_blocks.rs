@@ -146,26 +146,6 @@ pub fn figure_reading_block(
     )
 }
 
-/// The portable image link embedded after a captioned page's readings.
-pub fn figure_image_markdown(caption: &str, link: &str) -> String {
-    let caption = caption
-        .replace('\\', "\\\\")
-        .replace('[', "\\[")
-        .replace(']', "\\]");
-    format!("![{caption}]({link})")
-}
-
-/// Append a figure image only when the page supplied both a caption and a
-/// successfully saved render. A captionless page keeps its reading unchanged.
-pub fn with_figure_image(mut block: String, caption: Option<&str>, link: Option<&str>) -> String {
-    let (Some(caption), Some(link)) = (caption, link) else {
-        return block;
-    };
-    block.push_str("\n\n");
-    block.push_str(&figure_image_markdown(caption, link));
-    block
-}
-
 #[cfg(test)]
 mod pdf_text_only_tests;
 #[cfg(test)]

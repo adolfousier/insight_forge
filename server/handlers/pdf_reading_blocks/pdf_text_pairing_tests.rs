@@ -17,9 +17,7 @@
 // Every assertion here was confirmed to go RED when the rule it guards is
 // removed from the module it guards.
 
-use crate::handlers::pdf_reading_blocks::{
-    figure_image_markdown, figure_reading_block, page_reading_block, with_figure_image,
-};
+use crate::handlers::pdf_reading_blocks::{figure_reading_block, page_reading_block};
 
 // ---------------------------------------------------------------------------
 // page_reading_block
@@ -122,42 +120,16 @@ fn a_figure_reading_is_numbered_and_subordinate_to_the_text_layer() {
 }
 
 #[test]
-fn a_figure_image_link_keeps_the_caption_and_relative_path() {
-    assert_eq!(
-        figure_image_markdown(
-            "Figure 7 - Three-way adjustment of fixings",
-            "images/bs/figure-7-three-way-adjustment-of-fixings-page-6.jpg"
-        ),
-        "![Figure 7 - Three-way adjustment of fixings](images/bs/figure-7-three-way-adjustment-of-fixings-page-6.jpg)"
-    );
-}
-
-#[test]
-fn brackets_in_a_caption_cannot_break_the_image_alt_text() {
-    assert_eq!(
-        figure_image_markdown("Figure 7 [detail]", "images/bs/figure-7.jpg"),
-        "![Figure 7 \\[detail\\]](images/bs/figure-7.jpg)"
-    );
-}
-
-#[test]
-fn a_figure_page_block_carries_its_captioned_image() {
-    let block = with_figure_image(
-        "page reading".to_string(),
-        Some("Figure 7 - Three-way adjustment"),
-        Some("images/bs/figure-7-page-6.jpg"),
+fn chunkable_text_contains_the_figure_reading_not_an_image_attachment() {
+    let block = page_reading_block(
+        12,
+        Some("Figure 1 - Birdsmouth joint"),
+        "Birdsmouth joint: the horizontal seating cut rests on the supporting member; the inclined cut follows the rafter slope.",
     );
 
-    assert!(block.starts_with("page reading\n\n"));
-    assert!(block.contains("![Figure 7 - Three-way adjustment]"));
-    assert!(block.contains("(images/bs/figure-7-page-6.jpg)"));
-}
-
-#[test]
-fn a_page_without_a_caption_carries_no_image_reference() {
-    for link in [None, Some("images/bs/orphaned-page-6.jpg")] {
-        let block = with_figure_image("page reading".to_string(), None, link);
-        assert_eq!(block, "page reading");
-        assert!(!block.contains("!["));
-    }
+    assert!(block.contains("Figure 1 - Birdsmouth joint"));
+    assert!(block.contains("horizontal seating cut rests on the supporting member"));
+    assert!(!block.contains("!["));
+    assert!(!block.contains("]("));
+    assert!(!block.contains("images/"));
 }
