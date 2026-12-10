@@ -9,11 +9,13 @@ A powerful tool for automatically scraping websites, processing PDFs, and genera
 - [System Requirements](#system-requirements)
 - [Usage](#usage)
   - [Running with Docker](#running-with-docker)
+  - [Release Binaries](#release-binaries)
   - [Interactive Usage](#interactive-usage)
   - [Output Files](#output-files)
 - [Technical Details](#technical-details)
   - [Scraping Process](#scraping-process)
   - [PDF Processing](#pdf-processing)
+  - [Hybrid PDF Extraction (VAR)](#hybrid-pdf-extraction-var)
   - [FAQ Generation](#faq-generation)
   - [Data Persistence](#data-persistence)
   - [Error Handling](#error-handling)
@@ -28,11 +30,12 @@ A powerful tool for automatically scraping websites, processing PDFs, and genera
 - [Tech Stack and Dependencies](#tech-stack-and-dependencies)
 
 ## Overview
-Insight Forge is a Rust-based application that automates the process of scraping web content, processing PDFs, and generating FAQs. It uses headless Chrome for reliable web scraping, OCR capabilities for PDF text extraction, and AI APIs for intelligent FAQ generation.
+Insight Forge is a Rust-based application that automates web scraping, PDF processing, and FAQ generation. It uses headless Chrome for web scraping, exact PDF text extraction with selective vision reading for documents, and AI APIs for FAQ generation.
 
 ## Features
 - 🌐 Automated website scraping with JavaScript rendering support
-- 📄 PDF processing with OCR capabilities
+- 📄 Vision-Augmented Reading (VAR) for structured PDF text and visual content
+- 🧾 Exact text layers preserved for chunking and embeddings
 - 📝 Conversion of HTML content to Markdown
 - ❓ AI-powered FAQ generation using GROQ
 - 🔄 Intelligent content processing and cleaning
@@ -41,10 +44,10 @@ Insight Forge is a Rust-based application that automates the process of scraping
 
 ## Prerequisites
 - Docker and Docker Compose
-- Chrome WebDriver (running on port 9515)
+- Chrome WebDriver running on port 9515 for web scraping
 - GROQ API key
-- Tesseract OCR (for PDF processing)
-- poppler-utils (for PDF to image conversion)
+- Tesseract and Leptonica development libraries for native builds
+- Poppler utilities for PDF page and figure rendering
 
 ## Configuration
 Copy `.env.example` to `.env` and fill in your values:
@@ -56,8 +59,7 @@ cp .env.example .env
 | Variable | Description |
 |----------|-------------|
 | `API_KEY` | Secret key for authenticating API requests to Insight Forge |
-| `OPENAI_COMPATIBLE_API_URL` | Base URL for your OpenAI-compatible API endpoint (e.g. `https://api.openai.com/v1/chat/completions`) |
-| `OPENAI_COMPATIBLE_API_URL` | Router endpoint for parallel/batched LLM requests |
+| `OPENAI_COMPATIBLE_API_URL` | Base URL for your OpenAI-compatible API endpoint, including the chat completions path |
 | `GROQ_API_KEY` | Groq API key for FAQ generation |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `LANGFUSE_PUBLIC_KEY` | Langfuse public key for observability |
@@ -70,11 +72,14 @@ cp .env.example .env
 | `MODE` | `cli` | Run mode: `cli` or `api` |
 | `APP_PORT` | `11111` | Server port |
 | `IF_UI_BASE_URL` | `http://localhost:3000` | UI base URL for CORS |
-| `OPENAI_COMPATIBLE_MODEL` | `openrouter/qwen/qwen3.6-plus` | Primary model for AI tasks |
-| `OPENAI_COMPATIBLE_MODEL_FALLBACK` | `openrouter/qwen/qwen3.5-plus-02-15` | Fallback model |
+| `OPENAI_COMPATIBLE_MODEL` | `openrouter/xiaomi/mimo-v2.5` | Primary model for AI tasks |
+| `OPENAI_COMPATIBLE_MODEL_FALLBACK` | `openrouter/openai/gpt-5.4-nano` | Fallback model |
+| `OPENAI_COMPATIBLE_MODEL_MAX_TOKENS` | `65000` | Maximum tokens requested from the model |
 | `OPENAI_COMPATIBLE_STREAM_ENABLED` | `true` | Enable streaming responses |
-| `VISION_EXTRACTION_ENABLED` | `false` | Enable vision-based PDF extraction |
-| `VISION_PDF_TO_IMG_TTL` | `1440000` | Cache TTL for PDF-to-image conversion (ms) |
+| `VISION_EXTRACTION_ENABLED` | `false` | Enable the `vision` or `hybrid` PDF path |
+| `PDF_EXTRACTION_MODE` | `vision` | PDF extraction mode: `vision` or `hybrid`; unknown values fall back to `vision` with a warning |
+| `VISION_PROMPT` | Built-in extraction prompt | Override the prompt used for full-page vision reading |
+| `VISION_PDF_TO_IMG_TTL` | `3600` | PDF image and vision-result cache TTL in seconds |
 | `FAQ_ENABLED` | `true` | Enable FAQ generation |
 | `CONTAINER_NAME` | `insight-forge-server:v0.3.4` | Docker container image name |
 
@@ -91,6 +96,19 @@ The Docker container is configured with the following resource limits:
 docker-compose up -d
 ```
 
+### Release Binaries
+Tagged releases include the `insight_forge` binary in platform-specific archives:
+
+| Target | Archive |
+|--------|---------|
+| Linux x86_64 | `insight_forge-x86_64-unknown-linux-gnu.tar.gz` |
+| Linux ARM64 | `insight_forge-aarch64-unknown-linux-gnu.tar.gz` |
+| macOS Intel | `insight_forge-x86_64-apple-darwin.tar.gz` |
+| macOS Apple Silicon | `insight_forge-aarch64-apple-darwin.tar.gz` |
+| Windows x86_64 | `insight_forge-x86_64-pc-windows-msvc.zip` |
+
+Download the matching archive from [GitHub Releases](https://github.com/adolfousier/insight_forge/releases), extract it, and run `insight_forge` or `insight_forge.exe`. The archive contains the application binary. Chrome WebDriver, Poppler, Tesseract, PostgreSQL, configuration, and API credentials remain external requirements.
+
 ### Interactive Usage
 When running the application, you'll be prompted to:
 1. Specify the number of FAQs you want per page
@@ -102,7 +120,10 @@ For each scraped URL or processed PDF, the system generates files with sanitized
 - `raw_html/{sanitized_filename}.md`: Complete raw HTML content or PDF text
 - `raw_text_cleaned/{sanitized_filename}.md`: Cleaned HTML content or processed PDF text
 - `structured_markdown/{sanitized_filename}.md`: Converted Markdown content
+- `structured_markdown/images/<document>/`: Selected figure-page renders kept for human validation in hybrid mode
 - `faq/faq_{sanitized_filename}.md`: Generated FAQs
+
+Figure renders stay inside their document's image directory. They are not attached or linked in the chunkable Markdown. Hybrid Markdown contains the exact PDF text layer and the vision model's textual reading, so downstream chunks and embeddings receive visual information as text.
 
 **Note**: Filenames are automatically sanitized to remove special characters and replace spaces with underscores for cross-platform compatibility.
 
@@ -115,9 +136,26 @@ For each scraped URL or processed PDF, the system generates files with sanitized
 4. Processes and cleans HTML content
 
 ### PDF Processing
-1. Extracts embedded text from PDF using lopdf
-2. Performs OCR on PDF content using Tesseract
-3. Combines extracted text and OCR results
+`VISION_EXTRACTION_ENABLED` and `PDF_EXTRACTION_MODE` select one of three paths:
+
+| Configuration | Behavior |
+|---------------|----------|
+| `VISION_EXTRACTION_ENABLED=false` | Extract the embedded text layer with lopdf. Vision is not used. |
+| Vision enabled with `PDF_EXTRACTION_MODE=vision` | Render every page and read it with the configured vision model. This is the default when vision is enabled. |
+| Vision enabled with `PDF_EXTRACTION_MODE=hybrid` | Use Vision-Augmented Reading: exact text first, with vision only where it adds visual information. |
+
+An unset or unknown extraction mode remains on `vision`. Hybrid mode must be selected explicitly. The raw text path does not perform OCR on image-only PDFs.
+
+### Hybrid PDF Extraction (VAR)
+Vision-Augmented Reading (VAR) prepares PDF content for downstream chunking and embeddings without letting a model replace the document's exact characters.
+
+1. **Read the PDF itself.** A child process extracts positioned glyphs and measures page graphics. Glyph geometry and document-wide font sizing produce structured Markdown for headings, paragraphs, lists, tables, captions, and notes. The model does not rewrite this text layer.
+2. **Route each page.** Text length, figure captions, vector path operators, image coverage, and image density decide whether a vision call can add information. Text-only pages skip vision. A figure caption keeps the vision call even when graphics counters cannot see the drawing.
+3. **Read selected pages visually.** Selected pages are rendered on demand. The model receives the exact text layer and is asked only for information that the text cannot carry. Pages without a usable text layer use the full vision prompt. An unavailable, empty, or page-mismatched text layer falls back to vision reading rather than dropping the document.
+4. **Recover figure detail.** An embedded figure that can provide substantially more detail than the page render is cropped, rendered at higher useful resolution, and read in a separate vision call.
+5. **Write text for ingestion.** The output labels exact text-layer and visual-reading blocks. Only textual visual readings enter the Markdown. Figure images remain under `structured_markdown/images/<document>/` for inspection and are never inserted as image attachments.
+
+VAR prepares content for chunking and embeddings. Those downstream stages are not performed by this PDF extraction pipeline.
 
 ### FAQ Generation
 - Utilizes GROQ API for intelligent FAQ generation
@@ -137,10 +175,12 @@ For each scraped URL or processed PDF, the system generates files with sanitized
 ## Development
 
 ### Key Components
-- `main.rs`: Application entry point and orchestration
-- `scraper.rs`: Web scraping functionality
-- `pdf_handler.rs`: PDF processing and OCR
-- `faq_writer.rs`: FAQ file management
+- `server/main.rs`: Application entry point and extraction child commands
+- `server/handlers/scraper.rs`: Web scraping and PDF path orchestration
+- `server/handlers/pdf_reading_blocks.rs`: Vision instructions and ingestion text blocks
+- `server/handlers/pdf_vision.rs`: Page rendering and document-scoped figure storage
+- `server/services/pdf/`: Glyph extraction, page graphics, text structure, and process isolation
+- `server/handlers/faq_writer.rs`: FAQ file management
 - `compose.yml`: Docker configuration
 
 ### Building from Source
@@ -212,8 +252,8 @@ The application is configured to restart automatically (`restart: always`) and i
 3. **lopdf**: A Rust library for parsing and manipulating PDF files.
    - Used for extracting embedded text from PDFs.
 
-4. **Tesseract**: An OCR engine used for extracting text from images in PDFs.
-   - Enables text extraction from scanned documents or image-based PDFs.
+4. **pdf-extract and Poppler**: Positioned glyph extraction and page rendering for the hybrid pipeline.
+   - Preserves exact text and supplies selected pages and figures to the vision model.
 
 5. **GROQ API**: Used for generating FAQs from the extracted content.
    - Provides AI-powered question generation and answering capabilities.
@@ -239,4 +279,4 @@ The application is configured to restart automatically (`restart: always`) and i
 12. **Docker**: Used for containerization and deployment.
     - Ensures consistent runtime environment across different systems.
 
-This tech stack combines powerful libraries and tools to create a robust, efficient, and versatile web scraping and FAQ generation system, now with added support for PDF processing and OCR capabilities.
+This stack supports web scraping, structured PDF extraction, selective vision reading, and FAQ generation while keeping exact document text available for downstream ingestion.
