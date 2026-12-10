@@ -5,12 +5,14 @@ use std::fs;
 use std::path::Path;
 
 #[test]
-fn a_captioned_figure_is_written_beside_the_markdown() {
-    let markdown = tempfile::tempdir().expect("temporary markdown directory");
+fn a_captioned_figure_is_written_under_the_scrape_images_directory() {
+    let scrape = tempfile::tempdir().expect("temporary scrape directory");
+    let markdown = scrape.path().join("structured_markdown");
+    fs::create_dir(&markdown).expect("create markdown directory");
     let caption = "Figure 7 - Three-way adjustment of fixings";
 
     let link = PdfVisionProcessor::save_figure_image(
-        markdown.path(),
+        &markdown,
         "BS_8298-2.pdf",
         6,
         caption,
@@ -20,44 +22,49 @@ fn a_captioned_figure_is_written_beside_the_markdown() {
 
     assert_eq!(
         link,
-        "images/BS_8298-2_pdf/figure-7-three-way-adjustment-of-fixings-page-6.jpg"
+        "../images/BS_8298-2_pdf/figure-7-three-way-adjustment-of-fixings-page-6.jpg"
     );
     assert!(!Path::new(&link).is_absolute(), "link must be portable");
     assert_eq!(
-        fs::read(markdown.path().join(&link)).expect("read saved figure"),
+        fs::read(markdown.join(&link)).expect("read saved figure"),
         b"rendered page bytes"
     );
+    assert!(!markdown.join("images").exists());
 }
 
 #[test]
 fn repeated_captions_on_different_pages_do_not_overwrite_each_other() {
-    let markdown = tempfile::tempdir().expect("temporary markdown directory");
+    let scrape = tempfile::tempdir().expect("temporary scrape directory");
+    let markdown = scrape.path().join("structured_markdown");
+    fs::create_dir(&markdown).expect("create markdown directory");
     let caption = "Figure 7 - Three-way adjustment of fixings";
 
     let first =
-        PdfVisionProcessor::save_figure_image(markdown.path(), "detail.pdf", 6, caption, b"first")
+        PdfVisionProcessor::save_figure_image(&markdown, "detail.pdf", 6, caption, b"first")
             .expect("first figure");
     let second =
-        PdfVisionProcessor::save_figure_image(markdown.path(), "detail.pdf", 7, caption, b"second")
+        PdfVisionProcessor::save_figure_image(&markdown, "detail.pdf", 7, caption, b"second")
             .expect("second figure");
 
     assert_ne!(first, second);
     assert_eq!(
-        fs::read(markdown.path().join(first)).expect("first figure"),
+        fs::read(markdown.join(first)).expect("first figure"),
         b"first"
     );
     assert_eq!(
-        fs::read(markdown.path().join(second)).expect("second figure"),
+        fs::read(markdown.join(second)).expect("second figure"),
         b"second"
     );
 }
 
 #[test]
 fn a_caption_cannot_escape_the_figures_directory() {
-    let markdown = tempfile::tempdir().expect("temporary markdown directory");
+    let scrape = tempfile::tempdir().expect("temporary scrape directory");
+    let markdown = scrape.path().join("structured_markdown");
+    fs::create_dir(&markdown).expect("create markdown directory");
 
     let link = PdfVisionProcessor::save_figure_image(
-        markdown.path(),
+        &markdown,
         "detail.pdf",
         6,
         "../../../Figure 7: Birdsmouth joint",
@@ -67,7 +74,7 @@ fn a_caption_cannot_escape_the_figures_directory() {
 
     assert_eq!(
         link,
-        "images/detail_pdf/figure-7-birdsmouth-joint-page-6.jpg"
+        "../images/detail_pdf/figure-7-birdsmouth-joint-page-6.jpg"
     );
-    assert!(markdown.path().join(link).is_file());
+    assert!(markdown.join(link).is_file());
 }

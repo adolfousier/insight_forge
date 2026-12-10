@@ -206,14 +206,14 @@ impl PdfVisionProcessor {
         }
     }
 
-    /// Save the render of a page the reader is sent to, under the directory
-    /// holding the markdown that will reference it, and return the link to
-    /// write into that markdown.
+    /// Save the render of a page the reader is sent to, under the scrape
+    /// folder's `images` directory, and return the relative link to write into
+    /// its `structured_markdown` output.
     ///
     /// The vision cache under `server/data/temp/vision` is TTL'd: it is
     /// rebuilt when it expires, so it cannot hold the figures a document is
-    /// read for. Writing beside the markdown keeps the folder portable, and
-    /// the link relative so the markdown still reads after it is moved.
+    /// read for. Keeping figures at the scrape root makes missing images easy
+    /// to inspect, and the relative link keeps the whole folder portable.
     ///
     /// `None` when the image cannot be written. A figure that fails to land
     /// costs the reader a picture and costs the pipeline nothing else, so the
@@ -226,7 +226,8 @@ impl PdfVisionProcessor {
         image_bytes: &[u8],
     ) -> Option<String> {
         let doc_prefix = document_name.replace(['/', '\\', ' ', '.'], "_");
-        let dir = markdown_dir.join("images").join(&doc_prefix);
+        let scrape_dir = markdown_dir.parent()?;
+        let dir = scrape_dir.join("images").join(&doc_prefix);
         if let Err(e) = fs::create_dir_all(&dir) {
             error!("Failed to create figure directory {}: {}", dir.display(), e);
             return None;
@@ -253,7 +254,7 @@ impl PdfVisionProcessor {
             error!("Failed to save figure image {}: {}", file_path.display(), e);
             return None;
         }
-        Some(format!("images/{doc_prefix}/{filename}"))
+        Some(format!("../images/{doc_prefix}/{filename}"))
     }
 
     /// Render one page on demand, cached on disk like the batch path.
