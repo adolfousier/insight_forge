@@ -119,23 +119,15 @@ pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
     let mut index = 0;
 
     while index < lines.len() {
-        if cell_counts[index] >= TABLE_MIN_ROWS
-            && let Some((rows, end)) = table_at(lines, &cell_counts, index)
-        {
-            push_blank(&mut out);
-            push_table(&mut out, &rows);
-            index = end;
-            continue;
-        }
-
-        let line = &lines[index];
-        let text = line.text.trim();
+        let text = lines[index].text.trim();
         if text.is_empty() {
             index += 1;
             continue;
         }
 
-        if let Some(level) = heading_level(line, body) {
+        // A large heading keeps its page number when a document puts both on
+        // one baseline. Same-size contents entries become list items below.
+        if let Some(level) = heading_level(&lines[index], body) {
             push_blank(&mut out);
             out.push_str(&"#".repeat(level));
             out.push(' ');
@@ -145,15 +137,86 @@ pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
             continue;
         }
 
-        if list_item(text).is_some() {
+        if contents_entry(&lines[index]).is_some() {
             push_blank(&mut out);
-            while index < lines.len()
-                && let Some(item) = list_item(lines[index].text.trim())
-            {
-                out.push_str(&item);
+            while index < lines.len() && contents_entry(&lines[index]).is_some() {
+                out.push_str("- ");
+                out.push_str(&escape_prose(lines[index].text.trim()));
                 out.push('\n');
                 index += 1;
             }
+            continue;
+        }
+
+        if cell_counts[index] >= TABLE_MIN_ROWS
+            && let Some((rows, end)) = table_at(lines, &cell_counts, index)
+        {
+            push_blank(&mut out);
+            push_table(&mut out, &rows);
+            index = end;
+            continue;
+        }
+
+        if is_caption(text) {
+            push_blank(&mut out);
+            out.push_str("**");
+            out.push_str(&escape_prose(text));
+            out.push_str("**\n");
+            index += 1;
+            continue;
+        }
+
+        if let Some(note) = note_start(text) {
+            push_blank(&mut out);
+            out.push_str("> **");
+            out.push_str(note.0);
+            out.push_str("**");
+            if !note.1.is_empty() {
+                out.push(' ');
+                out.push_str(note.1);
+            }
+            out.push('\n');
+            index += 1;
+            while index < lines.len()
+                && !lines[index].blank_before
+                && !starts_new_block(lines, &cell_counts, index, body)
+            {
+                out.push_str("> ");
+                out.push_str(&escape_prose(lines[index].text.trim()));
+                out.push('\n');
+                index += 1;
+            }
+            continue;
+        }
+
+        if list_item(text).is_some() {
+            push_blank(&mut out);
+            while index < lines.len() {
+                let Some(item) = list_item(lines[index].text.trim()) else {
+                    break;
+                };
+                out.push_str(&item);
+                out.push('\n');
+                index += 1;
+                while index < lines.len()
+                    && !lines[index].blank_before
+                    && !starts_new_block(lines, &cell_counts, index, body)
+                {
+                    out.push_str("  ");
+                    out.push_str(&escape_prose(lines[index].text.trim()));
+                    out.push('\n');
+                    index += 1;
+                }
+            }
+            continue;
+        }
+
+        if standalone_heading(lines, index) {
+            push_blank(&mut out);
+            out.push_str("### ");
+            out.push_str(&escape_prose(text));
+            out.push('\n');
+            index += 1;
             continue;
         }
 
@@ -168,12 +231,7 @@ pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
                 index += 1;
                 continue;
             }
-            let next_block = line.blank_before
-                || heading_level(line, body).is_some()
-                || list_item(line.text.trim()).is_some()
-                || (cell_counts[index] >= TABLE_MIN_ROWS
-                    && table_at(lines, &cell_counts, index).is_some());
-            if index > start && next_block {
+            if index > start && starts_new_block(lines, &cell_counts, index, body) {
                 break;
             }
             out.push_str(&escape_prose(line.text.trim()));
@@ -183,6 +241,128 @@ pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
     }
 
     out.trim_end().to_string()
+}
+
+/// Whether this line opens a block instead of continuing a paragraph, list,
+/// contents entry or note.
+fn starts_new_block(lines: &[LaidOutLine], cell_counts: &[usize], index: usize, body: f64) -> bool {
+    let line = &lines[index];
+    let text = line.text.trim();
+    line.blank_before
+        || heading_level(line, body).is_some()
+        || contents_entry(line).is_some()
+        || is_caption(text)
+        || note_start(text).is_some()
+        || list_item(text).is_some()
+        || standalone_heading(lines, index)
+        || (cell_counts[index] >= TABLE_MIN_ROWS && table_at(lines, cell_counts, index).is_some())
+}
+
+/// A contents row has a section, figure or table label in one cell and a
+/// printed page number in a later cell. Keeping it out of the table detector
+/// prevents different indentation levels from becoming empty table columns.
+fn contents_entry(line: &LaidOutLine) -> Option<()> {
+    let cells: Vec<&Cell> = line
+        .cells
+        .iter()
+        .filter(|cell| !cell.text.trim().is_empty())
+        .collect();
+    if cells.len() < 2 || !is_page_number(cells.last()?.text.trim()) {
+        return None;
+    }
+    let text = line.text.trim();
+    let first = text.split_whitespace().next()?;
+    let numbered_clause = first.chars().next()?.is_ascii_digit()
+        && first
+            .chars()
+            .all(|character| character.is_ascii_digit() || character == '.');
+    let labelled = [
+        "Figure",
+        "Table",
+        "Annex",
+        "Foreword",
+        "Bibliography",
+        "Index",
+    ]
+    .iter()
+    .any(|label| text.starts_with(label));
+    ((numbered_clause || labelled) && text.chars().any(char::is_alphabetic)).then_some(())
+}
+
+fn is_page_number(text: &str) -> bool {
+    !text.is_empty()
+        && (text.chars().all(|character| character.is_ascii_digit())
+            || text
+                .chars()
+                .all(|character| matches!(character, 'i' | 'v' | 'x' | 'l' | 'c' | 'd' | 'm')))
+}
+
+/// Figure and table captions use a number followed by a visible separator.
+/// A sentence such as `Figure 7 shows...` stays ordinary prose.
+fn is_caption(text: &str) -> bool {
+    ["Figure", "Table"].iter().any(|label| {
+        let Some(rest) = text.strip_prefix(label) else {
+            return false;
+        };
+        let rest = rest.trim_start();
+        let number_end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+        let number = &rest[..number_end];
+        !number.is_empty()
+            && number.chars().any(|character| character.is_ascii_digit())
+            && number
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || character == '.')
+            && rest[number_end..]
+                .trim_start()
+                .chars()
+                .next()
+                .is_some_and(|character| matches!(character, '-' | '–' | '—' | ':'))
+    })
+}
+
+/// The note label and its remaining first-line text.
+fn note_start(text: &str) -> Option<(&str, &str)> {
+    let rest = text.strip_prefix("NOTE")?;
+    if !rest.starts_with(char::is_whitespace) {
+        return None;
+    }
+    let rest = rest.trim_start();
+    let number_end = rest
+        .find(|character: char| !character.is_ascii_digit())
+        .unwrap_or(rest.len());
+    if number_end > 0 {
+        let body = &rest[number_end..];
+        let number_start = text.len() - rest.len();
+        return Some((&text[..number_start + number_end], body.trim_start()));
+    }
+    Some(("NOTE", rest))
+}
+
+/// Same-size document headings are standalone short labels, not a wrapped
+/// sentence promoted merely because it is short. A following uppercase block
+/// or blank boundary distinguishes a label from a sentence whose next line
+/// continues in lowercase.
+fn standalone_heading(lines: &[LaidOutLine], index: usize) -> bool {
+    let line = &lines[index];
+    let text = line.text.trim();
+    let followed_by_new_block = lines.get(index + 1).is_some_and(|next| {
+        next.blank_before
+            || next
+                .text
+                .trim()
+                .chars()
+                .next()
+                .is_some_and(char::is_uppercase)
+    });
+    line.blank_before
+        && followed_by_new_block
+        && !text.is_empty()
+        && text.chars().count() <= 80
+        && text.split_whitespace().count() <= 12
+        && text.chars().next().is_some_and(char::is_uppercase)
+        && !text.ends_with(['.', ',', ';', ':'])
+        && !text.starts_with("Copyright ")
+        && !text.starts_with("©")
 }
 
 /// The table that starts at `index`, rendered into columns, and the index just
@@ -370,22 +550,28 @@ fn push_table(out: &mut String, rows: &[Vec<String>]) {
     }
 }
 
-/// The markdown list item for a line that starts with a bullet or a dash, or
-/// `None` when the line is not a list item.
-///
-/// Only bullets and dashes are converted. A numbered clause already reads as a
-/// markdown list (`1. Scope`), and a clause number (`6.1.2 The wall`) does not,
-/// because markdown wants a space straight after the full stop.
+/// The markdown list item for a bullet, dash, lettered or numbered marker.
+/// The document's `a)` and `1)` markers stay intact after the markdown dash.
 fn list_item(text: &str) -> Option<String> {
     let mut chars = text.chars();
     let first = chars.next()?;
     let marker = BULLETS.contains(&first)
         || (matches!(first, '-' | '\u{2013}' | '\u{2014}') && chars.as_str().starts_with(' '));
-    if !marker {
-        return None;
+    if marker {
+        let rest = chars.as_str().trim_start();
+        return (!rest.is_empty()).then(|| format!("- {rest}"));
     }
-    let rest = chars.as_str().trim_start();
-    (!rest.is_empty()).then(|| format!("- {rest}"))
+
+    let marker_end = text.find(char::is_whitespace)?;
+    let marker = &text[..marker_end];
+    let enumerator = marker.strip_suffix(')')?;
+    let enumerated = (!enumerator.is_empty())
+        && (enumerator
+            .chars()
+            .all(|character| character.is_ascii_digit())
+            || (enumerator.chars().count() == 1
+                && enumerator.chars().next()?.is_ascii_alphabetic()));
+    (enumerated && !text[marker_end..].trim().is_empty()).then(|| format!("- {text}"))
 }
 
 /// A paragraph line, with a leading `#` escaped so it cannot open a heading.

@@ -345,18 +345,27 @@ fn a_note_heavy_page_uses_the_documents_body_size() {
 
 #[test]
 fn body_text_of_one_size_is_never_a_heading() {
+    let mut access = prose(
+        "Vehicle access must be within eighteen metres of the entrance. The",
+        9.0,
+    );
+    access.blank_before = true;
     let lines = vec![
         prose(
             "The building shall be designed so that fire resistance",
             9.0,
         ),
         prose("is achieved for the required period.", 9.0),
+        access,
+        prose("gate must remain unobstructed.", 9.0),
     ];
 
     assert_eq!(
         markdown(&lines),
         "The building shall be designed so that fire resistance\n\
-         is achieved for the required period."
+         is achieved for the required period.\n\n\
+         Vehicle access must be within eighteen metres of the entrance. The\n\
+         gate must remain unobstructed."
     );
 }
 
@@ -476,4 +485,152 @@ fn a_paragraph_line_that_starts_with_a_hash_cannot_open_a_heading() {
 #[test]
 fn an_empty_page_is_empty() {
     assert_eq!(markdown(&[]), "");
+}
+
+#[test]
+fn same_size_labels_and_captions_keep_their_document_structure() {
+    let mut publishing = prose("Publishing and copyright information", 10.0);
+    publishing.blank_before = true;
+    let mut amendments = prose("Amendments/corrigenda issued since publication", 10.0);
+    amendments.blank_before = true;
+    let mut caption = prose("Table 3 — Origins of movement in structures", 10.0);
+    caption.blank_before = true;
+    let lines = vec![
+        publishing,
+        prose("Published by BSI Standards Limited 2020", 10.0),
+        amendments,
+        prose("Date Text affected", 10.0),
+        caption,
+        prose("Source of movement", 9.0),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "### Publishing and copyright information\n\n\
+         Published by BSI Standards Limited 2020\n\n\
+         ### Amendments/corrigenda issued since publication\n\n\
+         Date Text affected\n\n\
+         **Table 3 — Origins of movement in structures**\n\n\
+         Source of movement"
+    );
+}
+
+#[test]
+fn lettered_and_numbered_lists_keep_their_markers_and_continuations() {
+    let lines = vec![
+        prose("It covers:", 10.0),
+        prose(
+            "a) the sampling of stone for testing and production control",
+            10.0,
+        ),
+        prose("testing (PCT);", 10.0),
+        prose(
+            "b) the provisions necessary for the cladding to perform",
+            10.0,
+        ),
+        prose("its function satisfactorily;", 10.0),
+        prose("1) the stone to be used;", 10.0),
+        prose("2) the thickness and face area of the stone units.", 10.0),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        concat!(
+            "It covers:\n\n",
+            "- a) the sampling of stone for testing and production control\n",
+            "  testing (PCT);\n",
+            "- b) the provisions necessary for the cladding to perform\n",
+            "  its function satisfactorily;\n",
+            "- 1) the stone to be used;\n",
+            "- 2) the thickness and face area of the stone units."
+        )
+    );
+}
+
+#[test]
+fn notes_become_blockquotes_without_losing_the_note_number() {
+    let mut note = prose("NOTE 1 If, for whatever reason, a project-specific", 9.0);
+    note.blank_before = true;
+    let lines = vec![
+        prose("Cladding should be designed to resist wind loads.", 10.0),
+        note,
+        prose(
+            "wind load calculation cannot be completed, the indicative",
+            9.0,
+        ),
+        prose("wind loading presented in Table D.1 may be used.", 9.0),
+    ];
+
+    assert_eq!(
+        markdown_with_body(&lines, 10.0),
+        "Cladding should be designed to resist wind loads.\n\n\
+         > **NOTE 1** If, for whatever reason, a project-specific\n\
+         > wind load calculation cannot be completed, the indicative\n\
+         > wind loading presented in Table D.1 may be used."
+    );
+}
+
+#[test]
+fn contents_entries_become_a_list_not_a_sparse_table() {
+    let lines = vec![
+        line(
+            "5.12 Methods of attachment and support 26",
+            10.0,
+            &[
+                (50.0, 300.0, "5.12 Methods of attachment and support"),
+                (520.0, 535.0, "26"),
+            ],
+        ),
+        line(
+            "Figure 3 — Loadbearing fixing 27",
+            10.0,
+            &[
+                (100.0, 330.0, "Figure 3 — Loadbearing fixing"),
+                (520.0, 535.0, "27"),
+            ],
+        ),
+        line(
+            "Figure 4 — Restraint fixing at compression joint 29",
+            10.0,
+            &[
+                (
+                    100.0,
+                    390.0,
+                    "Figure 4 — Restraint fixing at compression joint",
+                ),
+                (520.0, 535.0, "29"),
+            ],
+        ),
+        line(
+            "5.13 Jointing and pointing 44",
+            10.0,
+            &[
+                (50.0, 250.0, "5.13 Jointing and pointing"),
+                (520.0, 535.0, "44"),
+            ],
+        ),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "- 5.12 Methods of attachment and support 26\n\
+         - Figure 3 — Loadbearing fixing 27\n\
+         - Figure 4 — Restraint fixing at compression joint 29\n\
+         - 5.13 Jointing and pointing 44"
+    );
+}
+
+#[test]
+fn numeric_dimension_callouts_are_not_contents_entries() {
+    let lines = vec![line(
+        "4475 3075 5845",
+        8.0,
+        &[
+            (100.0, 120.0, "4475"),
+            (400.0, 420.0, "3075"),
+            (700.0, 720.0, "5845"),
+        ],
+    )];
+
+    assert_eq!(markdown(&lines), "4475 3075 5845");
 }
