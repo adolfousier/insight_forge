@@ -10,43 +10,97 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  verify:
+    name: Verify Rust
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang libclang-dev pkg-config libssl-dev libtesseract-dev libleptonica-dev poppler-utils
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: Linux-cargo-verify-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy
+        run: cargo clippy --locked --all-targets --all-features
+
+      - name: Run tests
+        run: cargo test --locked --all-features
+
   build:
     name: Build ${{ matrix.target }}
+    needs: verify
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             artifact: insight_forge
-          - os: ubuntu-latest
+            archive: insight_forge-x86_64-unknown-linux-gnu.tar.gz
+          - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             artifact: insight_forge
-          - os: macos-latest
+            archive: insight_forge-aarch64-unknown-linux-gnu.tar.gz
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             artifact: insight_forge
-          - os: macos-latest
+            archive: insight_forge-x86_64-apple-darwin.tar.gz
+          - os: macos-15
             target: aarch64-apple-darwin
             artifact: insight_forge
+            archive: insight_forge-aarch64-apple-darwin.tar.gz
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             artifact: insight_forge.exe
+            archive: insight_forge-x86_64-pc-windows-msvc.zip
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang libclang-dev pkg-config libssl-dev libtesseract-dev libleptonica-dev
+
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install pkg-config tesseract
+
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          vcpkg install tesseract:x64-windows-static-md
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed with exit code $LASTEXITCODE" }
+          Add-Content -Path $env:GITHUB_ENV -Value "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" -Encoding utf8
+          $llvmBin = Join-Path $env:ProgramFiles "LLVM\bin"
+          if (-not (Test-Path -LiteralPath (Join-Path $llvmBin "libclang.dll") -PathType Leaf)) { throw "Missing libclang.dll in $llvmBin" }
+          Add-Content -Path $env:GITHUB_ENV -Value "LIBCLANG_PATH=$llvmBin" -Encoding utf8
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-
-      - name: Install cross-compilation tools (Linux ARM)
-        if: matrix.target == 'aarch64-unknown-linux-gnu'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu
-          echo "[target.aarch64-unknown-linux-gnu]" >> ~/.cargo/config.toml
-          echo 'linker = "aarch64-linux-gnu-gcc"' >> ~/.cargo/config.toml
 
       - name: Cache cargo
         uses: actions/cache@v4
@@ -58,30 +112,37 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ matrix.target }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build release
-        run: cargo build --release --target ${{ matrix.target }}
+        run: cargo build --locked --release --target ${{ matrix.target }}
 
-      - name: Package artifact
+      - name: Package archive (Linux and macOS)
+        if: runner.os != 'Windows'
         shell: bash
         run: |
-          mkdir -p dist
-          if [ "${{ runner.os }}" == "Windows" ]; then
-            cp target/${{ matrix.target }}/release/${{ matrix.artifact }} dist/
-            cd dist && 7z a ../insight_forge-${{ matrix.target }}.zip *
-          else
-            cp target/${{ matrix.target }}/release/${{ matrix.artifact }} dist/
-            cd dist && tar czf ../insight_forge-${{ matrix.target }}.tar.gz *
-          fi
+          test -x "target/${{ matrix.target }}/release/${{ matrix.artifact }}"
+          tar -czf "${{ matrix.archive }}" -C "target/${{ matrix.target }}/release" "${{ matrix.artifact }}"
+          tar -tzf "${{ matrix.archive }}"
+
+      - name: Package archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $binary = "target/${{ matrix.target }}/release/${{ matrix.artifact }}"
+          if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) { throw "Missing release binary: $binary" }
+          Compress-Archive -LiteralPath $binary -DestinationPath "${{ matrix.archive }}" -Force
+          tar -tf "${{ matrix.archive }}"
+          if ($LASTEXITCODE -ne 0) { throw "Archive validation failed with exit code $LASTEXITCODE" }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: insight_forge-${{ matrix.target }}
-          path: insight_forge-${{ matrix.target }}.*
+          path: ${{ matrix.archive }}
+          if-no-files-found: error
 
   release:
     name: Create Release
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
       contents: write
@@ -94,9 +155,37 @@ jobs:
         with:
           path: artifacts
 
+      - name: Verify release archives
+        shell: bash
+        run: |
+          targets=(
+            x86_64-unknown-linux-gnu
+            aarch64-unknown-linux-gnu
+            x86_64-apple-darwin
+            aarch64-apple-darwin
+            x86_64-pc-windows-msvc
+          )
+          for target in "${targets[@]}"; do
+            extension=tar.gz
+            if [[ "$target" == *-windows-* ]]; then
+              extension=zip
+            fi
+            archive="artifacts/insight_forge-${target}/insight_forge-${target}.${extension}"
+            if [[ ! -s "$archive" ]]; then
+              echo "Missing or empty release archive: $archive" >&2
+              exit 1
+            fi
+            printf 'Verified %s\n' "$archive"
+          done
+
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/**/*
+          files: |
+            artifacts/insight_forge-x86_64-unknown-linux-gnu/insight_forge-x86_64-unknown-linux-gnu.tar.gz
+            artifacts/insight_forge-aarch64-unknown-linux-gnu/insight_forge-aarch64-unknown-linux-gnu.tar.gz
+            artifacts/insight_forge-x86_64-apple-darwin/insight_forge-x86_64-apple-darwin.tar.gz
+            artifacts/insight_forge-aarch64-apple-darwin/insight_forge-aarch64-apple-darwin.tar.gz
+            artifacts/insight_forge-x86_64-pc-windows-msvc/insight_forge-x86_64-pc-windows-msvc.zip
           draft: true
           generate_release_notes: true
