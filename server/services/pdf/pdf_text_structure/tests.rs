@@ -488,27 +488,31 @@ fn an_empty_page_is_empty() {
 }
 
 #[test]
-fn same_size_labels_and_captions_keep_their_document_structure() {
+fn captions_survive_without_promoting_same_size_prose_to_headings() {
     let mut publishing = prose("Publishing and copyright information", 10.0);
     publishing.blank_before = true;
+    let mut published = prose("Published by BSI Standards Limited 2020", 10.0);
+    published.blank_before = true;
     let mut amendments = prose("Amendments/corrigenda issued since publication", 10.0);
     amendments.blank_before = true;
+    let mut date = prose("Date Text affected", 10.0);
+    date.blank_before = true;
     let mut caption = prose("Table 3 — Origins of movement in structures", 10.0);
     caption.blank_before = true;
     let lines = vec![
         publishing,
-        prose("Published by BSI Standards Limited 2020", 10.0),
+        published,
         amendments,
-        prose("Date Text affected", 10.0),
+        date,
         caption,
         prose("Source of movement", 9.0),
     ];
 
     assert_eq!(
         markdown(&lines),
-        "### Publishing and copyright information\n\n\
+        "Publishing and copyright information\n\n\
          Published by BSI Standards Limited 2020\n\n\
-         ### Amendments/corrigenda issued since publication\n\n\
+         Amendments/corrigenda issued since publication\n\n\
          Date Text affected\n\n\
          **Table 3 — Origins of movement in structures**\n\n\
          Source of movement"
@@ -523,14 +527,23 @@ fn lettered_and_numbered_lists_keep_their_markers_and_continuations() {
             "a) the sampling of stone for testing and production control",
             10.0,
         ),
-        prose("testing (PCT);", 10.0),
+        line("testing (PCT);", 10.0, &[(70.0, 140.0, "testing (PCT);")]),
         prose(
             "b) the provisions necessary for the cladding to perform",
             10.0,
         ),
-        prose("its function satisfactorily;", 10.0),
+        line(
+            "its function satisfactorily;",
+            10.0,
+            &[(70.0, 190.0, "its function satisfactorily;")],
+        ),
         prose("1) the stone to be used;", 10.0),
         prose("2) the thickness and face area of the stone units.", 10.0),
+        prose(
+            "Wherever anchor slots are cast into concrete, show them",
+            10.0,
+        ),
+        prose("on a builder's work drawing.", 10.0),
     ];
 
     assert_eq!(
@@ -542,7 +555,9 @@ fn lettered_and_numbered_lists_keep_their_markers_and_continuations() {
             "- b) the provisions necessary for the cladding to perform\n",
             "  its function satisfactorily;\n",
             "- 1) the stone to be used;\n",
-            "- 2) the thickness and face area of the stone units."
+            "- 2) the thickness and face area of the stone units.\n\n",
+            "Wherever anchor slots are cast into concrete, show them\n",
+            "on a builder's work drawing."
         )
     );
 }

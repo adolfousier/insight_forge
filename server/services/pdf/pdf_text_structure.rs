@@ -195,12 +195,12 @@ pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
                 let Some(item) = list_item(lines[index].text.trim()) else {
                     break;
                 };
+                let item_start = line_start(&lines[index]);
                 out.push_str(&item);
                 out.push('\n');
                 index += 1;
                 while index < lines.len()
-                    && !lines[index].blank_before
-                    && !starts_new_block(lines, &cell_counts, index, body)
+                    && continues_list_item(lines, &cell_counts, index, item_start, body)
                 {
                     out.push_str("  ");
                     out.push_str(&escape_prose(lines[index].text.trim()));
@@ -208,15 +208,6 @@ pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
                     index += 1;
                 }
             }
-            continue;
-        }
-
-        if standalone_heading(lines, index) {
-            push_blank(&mut out);
-            out.push_str("### ");
-            out.push_str(&escape_prose(text));
-            out.push('\n');
-            index += 1;
             continue;
         }
 
@@ -254,8 +245,35 @@ fn starts_new_block(lines: &[LaidOutLine], cell_counts: &[usize], index: usize, 
         || is_caption(text)
         || note_start(text).is_some()
         || list_item(text).is_some()
-        || standalone_heading(lines, index)
         || (cell_counts[index] >= TABLE_MIN_ROWS && table_at(lines, cell_counts, index).is_some())
+}
+
+/// The left edge of a line's first non-empty cell.
+fn line_start(line: &LaidOutLine) -> Option<f64> {
+    line.cells
+        .iter()
+        .find(|cell| !cell.text.trim().is_empty())
+        .map(|cell| cell.start)
+}
+
+/// A wrapped list line is indented beyond its marker. An outdented line after
+/// the last item is ordinary prose, even when the PDF left no blank boundary.
+fn continues_list_item(
+    lines: &[LaidOutLine],
+    cell_counts: &[usize],
+    index: usize,
+    item_start: Option<f64>,
+    body: f64,
+) -> bool {
+    let Some(item_start) = item_start else {
+        return false;
+    };
+    let Some(continuation_start) = line_start(&lines[index]) else {
+        return false;
+    };
+    continuation_start > item_start + 1.0
+        && !lines[index].blank_before
+        && !starts_new_block(lines, cell_counts, index, body)
 }
 
 /// A contents row has a section, figure or table label in one cell and a
@@ -336,33 +354,6 @@ fn note_start(text: &str) -> Option<(&str, &str)> {
         return Some((&text[..number_start + number_end], body.trim_start()));
     }
     Some(("NOTE", rest))
-}
-
-/// Same-size document headings are standalone short labels, not a wrapped
-/// sentence promoted merely because it is short. A following uppercase block
-/// or blank boundary distinguishes a label from a sentence whose next line
-/// continues in lowercase.
-fn standalone_heading(lines: &[LaidOutLine], index: usize) -> bool {
-    let line = &lines[index];
-    let text = line.text.trim();
-    let followed_by_new_block = lines.get(index + 1).is_some_and(|next| {
-        next.blank_before
-            || next
-                .text
-                .trim()
-                .chars()
-                .next()
-                .is_some_and(char::is_uppercase)
-    });
-    line.blank_before
-        && followed_by_new_block
-        && !text.is_empty()
-        && text.chars().count() <= 80
-        && text.split_whitespace().count() <= 12
-        && text.chars().next().is_some_and(char::is_uppercase)
-        && !text.ends_with(['.', ',', ';', ':'])
-        && !text.starts_with("Copyright ")
-        && !text.starts_with("©")
 }
 
 /// The table that starts at `index`, rendered into columns, and the index just
