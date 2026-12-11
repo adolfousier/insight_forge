@@ -255,6 +255,7 @@ async fn main() -> Result<()> {
         let mut scraped_count = 0;
         let mut skipped_count = 0;
         let mut total_pages_processed: usize = 0;
+        let mut failed_urls: Vec<(String, String)> = Vec::new();
 
         for (index, url) in urls_to_scrape.iter().enumerate() {
             let filename = file_utils::url_to_filename(url);
@@ -270,23 +271,37 @@ async fn main() -> Result<()> {
                     url
                 );
 
-                let (full_content, cleaned_content, markdown_content, page_count) =
-                    scraper::scrape_url(url, &markdown_dir).await?;
+                match scraper::scrape_url(url, &markdown_dir).await {
+                    Ok((full_content, cleaned_content, markdown_content, page_count)) => {
+                        fs::write(&full_path, &full_content)?;
+                        fs::write(&cleaned_path, &cleaned_content)?;
+                        fs::write(&markdown_path, &markdown_content)?;
 
-                fs::write(&full_path, &full_content)?;
-                fs::write(&cleaned_path, &cleaned_content)?;
-                fs::write(&markdown_path, &markdown_content)?;
+                        println!(
+                            "Saved content for URL {} to {:?}, {:?}, and {:?}",
+                            index + 1,
+                            full_path,
+                            cleaned_path,
+                            markdown_path
+                        );
 
-                println!(
-                    "Saved content for URL {} to {:?}, {:?}, and {:?}",
-                    index + 1,
-                    full_path,
-                    cleaned_path,
-                    markdown_path
-                );
-
-                scraped_count += 1;
-                total_pages_processed += page_count;
+                        scraped_count += 1;
+                        total_pages_processed += page_count;
+                    }
+                    Err(e) => {
+                        // One unreadable URL must not eat the rest of the
+                        // batch: log it with the full cause chain, collect
+                        // it, and move on (issue #3).
+                        error!(
+                            "Failed to scrape URL {}/{} ({}): {:#}",
+                            index + 1,
+                            urls_to_scrape.len(),
+                            url,
+                            e
+                        );
+                        failed_urls.push((url.clone(), format!("{e:#}")));
+                    }
+                }
             } else {
                 info!(
                     "Files already exist for URL {}/{}: {}",
@@ -306,9 +321,29 @@ async fn main() -> Result<()> {
         info!("Total URLs: {}", urls_to_scrape.len());
         info!("Scraped: {}", scraped_count);
         info!("Skipped (already existed): {}", skipped_count);
+        info!("Failed: {}", failed_urls.len());
         info!("📄 Total pages processed: {}", total_pages_processed);
         info!("Total scraping time: {}", formatted_duration);
         info!("---------------------------\n");
+
+        // The batch survived, but the failures must not disappear either:
+        // list every lost URL with its cause, then exit nonzero so a rerun
+        // can target exactly what is missing.
+        if !failed_urls.is_empty() {
+            error!(
+                "----- Failed URLs ({} of {}) -----",
+                failed_urls.len(),
+                urls_to_scrape.len()
+            );
+            for (url, cause) in &failed_urls {
+                error!("{}: {}", url, cause);
+            }
+            return Err(anyhow::anyhow!(
+                "{} of {} URLs failed to scrape; see the failed URL list above",
+                failed_urls.len(),
+                urls_to_scrape.len()
+            ));
+        }
 
         // Generate FAQs only if enabled.
         if env_settings.faq_enabled {
