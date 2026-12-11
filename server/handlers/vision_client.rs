@@ -404,10 +404,11 @@ impl VisionClient {
         let preview = cleaned_content.chars().take(200).collect::<String>();
         info!("Page {} content after cleaning: {}", page_num, preview);
         info!(
-            "Successfully processed page {} ({} characters, {} after cleaning)",
+            "Successfully processed page {} ({} characters, {} after cleaning, {} reasoning chars)",
             page_num,
             content.len(),
-            cleaned_content.len()
+            cleaned_content.len(),
+            reasoning.map(str::len).unwrap_or(0)
         );
         Ok(cleaned_content)
     }
@@ -520,10 +521,11 @@ impl VisionClient {
             page_num, preview
         );
         info!(
-            "Successfully processed streaming page {} ({} characters, {} after cleaning)",
+            "Successfully processed streaming page {} ({} characters, {} after cleaning, {} reasoning chars)",
             page_num,
             content.len(),
-            cleaned_content.len()
+            cleaned_content.len(),
+            reasoning.len()
         );
         Ok(cleaned_content)
     }
