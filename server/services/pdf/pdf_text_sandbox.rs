@@ -105,23 +105,6 @@ pub enum PdfReading {
     Unavailable(String),
 }
 
-impl PdfReading {
-    /// The pages, or an empty slice when the document could not be read. For
-    /// call sites that route on page count and do not care why.
-    ///
-    /// Test-only today: the regression tests for #432 exercise it through the
-    /// `#[path]` test crates. The bin's own test build has no caller for it,
-    /// hence the allow; the bin-only crate cannot expose it any other way.
-    #[cfg(test)]
-    #[allow(dead_code)]
-    pub fn pages(&self) -> &[PageReading] {
-        match self {
-            PdfReading::Read(pages) => pages,
-            PdfReading::Unavailable(_) => &[],
-        }
-    }
-}
-
 /// Whether an extracted text layer can be paired with the pages the raster
 /// path rendered.
 ///
@@ -214,24 +197,8 @@ impl PdfTextSandbox {
         }
     }
 
-    /// Measure what every page draws, with no text extraction at all.
-    ///
-    /// For a document whose text layer exists but died in extraction
-    /// (`extract` returned `Unavailable`): the drawing register files sheets
-    /// from per-page graphics, and oversized sheets read in sections from the
-    /// same measurement, so a document that cannot yield its text still
-    /// yields its drawings (#432).
-    /// Test-only today: the regression tests for #432 exercise it through the
-    /// `#[path]` test crates. The bin's own test build has no caller for it,
-    /// hence the allow; the bin-only crate cannot expose it any other way.
-    #[cfg(test)]
-    #[allow(dead_code)]
-    pub async fn extract_graphics(&self, pdf_bytes: &[u8]) -> PdfReading {
-        self.run_child(EXTRACT_GRAPHICS_ARG, pdf_bytes).await
-    }
-
     /// One child, one mode. Never fails; every outcome is a `PdfReading`.
-    async fn run_child(&self, arg: &str, pdf_bytes: &[u8]) -> PdfReading {
+    pub(crate) async fn run_child(&self, arg: &str, pdf_bytes: &[u8]) -> PdfReading {
         let mut child = match Command::new(&self.exe)
             .arg(arg)
             .stdin(Stdio::piped())

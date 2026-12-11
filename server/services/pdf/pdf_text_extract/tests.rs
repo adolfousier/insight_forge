@@ -43,7 +43,6 @@ fn run(
 }
 
 /// Same, but on a different baseline direction.
-#[allow(dead_code)]
 fn rotated_run(
     run_id: usize,
     text: &str,

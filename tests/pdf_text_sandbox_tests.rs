@@ -35,7 +35,7 @@ mod pdf_text_sandbox {
     use super::services::pdf::pdf_page_graphics::{PageGraphics, PageLayout};
     use super::services::pdf::pdf_page_reading::PageReading;
     use super::services::pdf::pdf_text_sandbox::{
-        DEFAULT_TIMEOUT, PageFit, PdfReading, PdfTextSandbox, fit_pages,
+        DEFAULT_TIMEOUT, EXTRACT_GRAPHICS_ARG, PageFit, PdfReading, PdfTextSandbox, fit_pages,
     };
     use lopdf::{Document, Object, Stream, dictionary};
     use std::time::Duration;
@@ -283,17 +283,6 @@ mod pdf_text_sandbox {
         }
     }
 
-    #[test]
-    fn unavailable_reports_no_pages() {
-        // `pages()` is what a caller routing on page count uses; it must not make
-        // an unavailable text layer look like a document with no text.
-        assert!(
-            PdfReading::Unavailable("whatever".into())
-                .pages()
-                .is_empty()
-        );
-    }
-
     // --- #432: the incident shape and the graphics-only child -------------------
 
     /// The same one-page document, with a Form XObject declared in resources and
@@ -398,7 +387,7 @@ mod pdf_text_sandbox {
             .expect("the healthy pdf reads")
             .len();
 
-        match sandbox().extract_graphics(&pdf).await {
+        match sandbox().run_child(EXTRACT_GRAPHICS_ARG, &pdf).await {
             PdfReading::Read(pages) => {
                 assert_eq!(pages.len(), rendered);
                 for page in pages {
@@ -421,7 +410,10 @@ mod pdf_text_sandbox {
     /// register needs measured.
     #[tokio::test]
     async fn the_graphics_child_tolerates_the_dangling_xobject() {
-        match sandbox().extract_graphics(&dangling_xobject_pdf()).await {
+        match sandbox()
+            .run_child(EXTRACT_GRAPHICS_ARG, &dangling_xobject_pdf())
+            .await
+        {
             PdfReading::Read(pages) => {
                 assert_eq!(pages.len(), 1);
                 assert_eq!(pages[0].page_number, 1);
