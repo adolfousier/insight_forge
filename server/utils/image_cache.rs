@@ -24,25 +24,20 @@ pub fn get_cached_page_image(
     let mut best_match: Option<(String, u64)> = None;
 
     for entry in entries {
-        if let Ok(entry) = entry {
-            if let Some(filename) = entry.file_name().to_str() {
-                if filename.starts_with(&format!("page_{}_t", page_num))
-                    && filename.ends_with(".jpg")
-                {
-                    // Extract timestamp from filename
-                    if let Some(timestamp_str) = filename.split("_t").nth(1) {
-                        if let Ok(file_timestamp) = timestamp_str.replace(".jpg", "").parse::<u64>()
-                        {
-                            // Check if file is within TTL
-                            if current_time - file_timestamp <= ttl_seconds {
-                                // Keep track of the most recent valid cache file
-                                if best_match.is_none()
-                                    || file_timestamp > best_match.as_ref().unwrap().1
-                                {
-                                    best_match = Some((filename.to_string(), file_timestamp));
-                                }
-                            }
-                        }
+        if let Ok(entry) = entry
+            && let Some(filename) = entry.file_name().to_str()
+            && filename.starts_with(&format!("page_{}_t", page_num))
+            && filename.ends_with(".jpg")
+        {
+            // Extract timestamp from filename
+            if let Some(timestamp_str) = filename.split("_t").nth(1)
+                && let Ok(file_timestamp) = timestamp_str.replace(".jpg", "").parse::<u64>()
+            {
+                // Check if file is within TTL
+                if current_time - file_timestamp <= ttl_seconds {
+                    // Keep track of the most recent valid cache file
+                    if best_match.is_none() || file_timestamp > best_match.as_ref().unwrap().1 {
+                        best_match = Some((filename.to_string(), file_timestamp));
                     }
                 }
             }

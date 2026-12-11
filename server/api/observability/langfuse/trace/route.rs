@@ -6,19 +6,38 @@ use log::{debug, error};
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
 use serde_json::json;
 
+/// One Langfuse trace event. Named fields replaced eleven positional
+/// arguments that were easy to swap silently at call sites.
+pub struct InteractionParams<'a> {
+    pub request_id: &'a str,
+    pub user_id: Option<&'a str>,
+    pub session_id: Option<&'a str>,
+    pub input: &'a str,
+    pub output: &'a str,
+    pub raw_response: Option<&'a str>,
+    pub processing_time_ms: u128,
+    pub is_error: bool,
+    pub model_name: Option<&'a str>,
+    pub tokens_used: Option<u32>,
+    pub trace_name: Option<&'a str>,
+}
+
 pub async fn track_interaction(
-    request_id: &str,
-    user_id: Option<&str>,
-    session_id: Option<&str>,
-    input: &str,
-    output: &str,
-    raw_response: Option<&str>,
-    processing_time_ms: u128,
-    is_error: bool,
-    model_name: Option<&str>,
-    tokens_used: Option<u32>,
-    trace_name: Option<&str>, // New parameter for configurable trace name
+    params: InteractionParams<'_>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let InteractionParams {
+        request_id,
+        user_id,
+        session_id,
+        input,
+        output,
+        raw_response,
+        processing_time_ms,
+        is_error,
+        model_name,
+        tokens_used,
+        trace_name,
+    } = params;
     let environment_settings = EnvironmentSettings::new();
     let client = reqwest::Client::new();
     let mut headers = HeaderMap::new();

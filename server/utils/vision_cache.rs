@@ -20,25 +20,24 @@ pub fn get_cached_vision_result(
     }
 
     // Check TTL
-    if let Ok(metadata) = fs::metadata(&cache_file) {
-        if let Ok(modified) = metadata.modified() {
-            if let Ok(duration) = modified.duration_since(SystemTime::UNIX_EPOCH) {
-                let current_time = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap()
-                    .as_secs();
+    if let Ok(metadata) = fs::metadata(&cache_file)
+        && let Ok(modified) = metadata.modified()
+        && let Ok(duration) = modified.duration_since(SystemTime::UNIX_EPOCH)
+    {
+        let current_time = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
 
-                if current_time - duration.as_secs() > ttl_seconds {
-                    info!(
-                        "Vision cache expired for page {} of {}",
-                        page_num, document_name
-                    );
-                    if let Err(e) = fs::remove_file(&cache_file) {
-                        error!("Failed to remove expired cache file {}: {}", cache_file, e);
-                    }
-                    return None;
-                }
+        if current_time - duration.as_secs() > ttl_seconds {
+            info!(
+                "Vision cache expired for page {} of {}",
+                page_num, document_name
+            );
+            if let Err(e) = fs::remove_file(&cache_file) {
+                error!("Failed to remove expired cache file {}: {}", cache_file, e);
             }
+            return None;
         }
     }
 
@@ -106,26 +105,18 @@ pub fn cleanup_expired_vision_cache(ttl_seconds: u64) -> Result<()> {
     let entries = fs::read_dir(cache_dir).context("Failed to read vision cache directory")?;
 
     for entry in entries {
-        if let Ok(entry) = entry {
-            if let Some(filename) = entry.file_name().to_str() {
-                if filename.ends_with(".md") {
-                    if let Ok(metadata) = entry.metadata() {
-                        if let Ok(modified) = metadata.modified() {
-                            if let Ok(duration) = modified.duration_since(SystemTime::UNIX_EPOCH) {
-                                if current_time - duration.as_secs() > ttl_seconds {
-                                    if let Err(e) = fs::remove_file(entry.path()) {
-                                        error!(
-                                            "Failed to remove expired vision cache {}: {}",
-                                            filename, e
-                                        );
-                                    } else {
-                                        info!("Removed expired vision cache: {}", filename);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+        if let Ok(entry) = entry
+            && let Some(filename) = entry.file_name().to_str()
+            && filename.ends_with(".md")
+            && let Ok(metadata) = entry.metadata()
+            && let Ok(modified) = metadata.modified()
+            && let Ok(duration) = modified.duration_since(SystemTime::UNIX_EPOCH)
+            && current_time - duration.as_secs() > ttl_seconds
+        {
+            if let Err(e) = fs::remove_file(entry.path()) {
+                error!("Failed to remove expired vision cache {}: {}", filename, e);
+            } else {
+                info!("Removed expired vision cache: {}", filename);
             }
         }
     }

@@ -289,7 +289,7 @@ mod pdf_page_figures {
         assert_eq!(crop.dpi, 142);
         let long = crop.width.max(crop.height);
         assert!(
-            long <= PROVIDER_LONG_EDGE_CEILING_PX && long >= PROVIDER_LONG_EDGE_CEILING_PX - 5,
+            (PROVIDER_LONG_EDGE_CEILING_PX - 5..=PROVIDER_LONG_EDGE_CEILING_PX).contains(&long),
             "crop long edge {long} should sit just under the ceiling"
         );
         assert_eq!((crop.x, crop.y), (70, 210));

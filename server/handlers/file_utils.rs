@@ -29,15 +29,15 @@ pub fn url_to_filename(url: &str) -> String {
         let decoded_path = urlencoding::decode(file_path).unwrap_or_else(|_| file_path.into());
 
         // Extract just the filename from the path
-        if let Some(filename) = std::path::Path::new(&*decoded_path).file_name() {
-            if let Some(filename_str) = filename.to_str() {
-                // Remove file extension for cleaner names
-                let base_name = filename_str
-                    .trim_end_matches(".pdf")
-                    .trim_end_matches(".html")
-                    .trim_end_matches(".htm");
-                return sanitize_filename(base_name);
-            }
+        if let Some(filename) = std::path::Path::new(&*decoded_path).file_name()
+            && let Some(filename_str) = filename.to_str()
+        {
+            // Remove file extension for cleaner names
+            let base_name = filename_str
+                .trim_end_matches(".pdf")
+                .trim_end_matches(".html")
+                .trim_end_matches(".htm");
+            return sanitize_filename(base_name);
         }
 
         // Fallback if we can't extract filename
@@ -66,13 +66,7 @@ pub fn url_to_filename(url: &str) -> String {
         }
         Err(e) => {
             error!("Failed to parse URL '{}': {}", url, e);
-            let filename = url
-                .replace('/', "_")
-                .replace(':', "_")
-                .replace('.', "_")
-                .replace('?', "_")
-                .replace('&', "_")
-                .replace('=', "_");
+            let filename = url.replace(['/', ':', '.', '?', '&', '='], "_");
             sanitize_filename(&filename)
         }
     }

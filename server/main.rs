@@ -52,7 +52,7 @@ async fn main() -> Result<()> {
     let log_dir = Path::new("server/data/logs");
     std::fs::create_dir_all(log_dir)?;
     log4rs::init_file("server/log4rs.yaml", Default::default())
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
 
     // Initialize our centralized environment settings.
     let env_settings = EnvironmentSettings::new();
@@ -173,10 +173,9 @@ async fn main() -> Result<()> {
 
         if raw_urls.len() == 1 {
             let url = raw_urls[0].trim().to_string();
-            if url.starts_with("sitemap:") {
-                let sitemap_url = url[8..].to_string();
+            if let Some(sitemap_url) = url.strip_prefix("sitemap:") {
                 info!("Processing sitemap URL: {}", sitemap_url);
-                match scraper::extract_urls_from_sitemap(&sitemap_url).await {
+                match scraper::extract_urls_from_sitemap(sitemap_url).await {
                     Ok(sitemap_urls) => {
                         info!("Extracted {} URLs from sitemap", sitemap_urls.len());
                         urls_to_scrape.extend(sitemap_urls);
@@ -229,10 +228,9 @@ async fn main() -> Result<()> {
         } else {
             // Multiple URLs: process normally
             for url in raw_urls {
-                if url.trim().starts_with("sitemap:") {
-                    let sitemap_url = url.trim()[8..].to_string();
+                if let Some(sitemap_url) = url.trim().strip_prefix("sitemap:") {
                     info!("Processing sitemap URL: {}", sitemap_url);
-                    match scraper::extract_urls_from_sitemap(&sitemap_url).await {
+                    match scraper::extract_urls_from_sitemap(sitemap_url).await {
                         Ok(sitemap_urls) => {
                             info!("Extracted {} URLs from sitemap", sitemap_urls.len());
                             urls_to_scrape.extend(sitemap_urls);

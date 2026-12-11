@@ -108,6 +108,12 @@ pub enum PdfReading {
 impl PdfReading {
     /// The pages, or an empty slice when the document could not be read. For
     /// call sites that route on page count and do not care why.
+    ///
+    /// Test-only today: the regression tests for #432 exercise it through the
+    /// `#[path]` test crates. The bin's own test build has no caller for it,
+    /// hence the allow; the bin-only crate cannot expose it any other way.
+    #[cfg(test)]
+    #[allow(dead_code)]
     pub fn pages(&self) -> &[PageReading] {
         match self {
             PdfReading::Read(pages) => pages,
@@ -215,6 +221,11 @@ impl PdfTextSandbox {
     /// from per-page graphics, and oversized sheets read in sections from the
     /// same measurement, so a document that cannot yield its text still
     /// yields its drawings (#432).
+    /// Test-only today: the regression tests for #432 exercise it through the
+    /// `#[path]` test crates. The bin's own test build has no caller for it,
+    /// hence the allow; the bin-only crate cannot expose it any other way.
+    #[cfg(test)]
+    #[allow(dead_code)]
     pub async fn extract_graphics(&self, pdf_bytes: &[u8]) -> PdfReading {
         self.run_child(EXTRACT_GRAPHICS_ARG, pdf_bytes).await
     }

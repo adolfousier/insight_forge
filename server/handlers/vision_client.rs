@@ -57,17 +57,17 @@ impl VisionClient {
         );
 
         // Check cache first if we have a current document
-        if let Some(ref document_name) = self.current_document {
-            if let Some(cached_result) = get_cached_vision_result(
+        if let Some(ref document_name) = self.current_document
+            && let Some(cached_result) = get_cached_vision_result(
                 document_name,
                 page_num,
                 self.settings.vision_pdf_to_img_ttl,
-            ) {
-                let page_duration = page_start.elapsed();
-                self.stats
-                    .record_page_result(page_num, page_duration, &cached_result);
-                return Ok(cached_result);
-            }
+            )
+        {
+            let page_duration = page_start.elapsed();
+            self.stats
+                .record_page_result(page_num, page_duration, &cached_result);
+            return Ok(cached_result);
         }
 
         // Get document name for page marker (trim trailing dots)
@@ -101,11 +101,10 @@ impl VisionClient {
                     );
 
                     // Store result in cache
-                    if let Some(ref doc_name) = self.current_document {
-                        if let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker)
-                        {
-                            error!("Failed to cache vision result: {}", e);
-                        }
+                    if let Some(ref doc_name) = self.current_document
+                        && let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker)
+                    {
+                        error!("Failed to cache vision result: {}", e);
                     }
                     let page_duration = page_start.elapsed();
                     self.stats
@@ -159,11 +158,10 @@ impl VisionClient {
                     );
 
                     // Store fallback result in cache
-                    if let Some(ref doc_name) = self.current_document {
-                        if let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker)
-                        {
-                            error!("Failed to cache fallback vision result: {}", e);
-                        }
+                    if let Some(ref doc_name) = self.current_document
+                        && let Err(e) = store_vision_result(doc_name, page_num, &result_with_marker)
+                    {
+                        error!("Failed to cache fallback vision result: {}", e);
                     }
                     let page_duration = page_start.elapsed();
                     self.stats
@@ -423,8 +421,8 @@ impl VisionClient {
         let mut finish_reason: Option<String> = None;
 
         for line in response.lines() {
-            if line.starts_with("data: ") {
-                let data = &line[6..]; // Remove "data: " prefix
+            if let Some(data) = line.strip_prefix("data: ") {
+                // Remove "data: " prefix
 
                 if data == "[DONE]" {
                     break;

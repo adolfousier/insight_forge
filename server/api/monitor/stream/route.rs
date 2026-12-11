@@ -101,14 +101,13 @@ pub async fn stream_logs(
                             let mut reader = BufReader::new(file);
 
                             // Seek to the last position
-                            if last_position > 0 {
-                                if let Err(e) = reader.seek(SeekFrom::Start(last_position)).await {
+                            if last_position > 0
+                                && let Err(e) = reader.seek(SeekFrom::Start(last_position)).await {
                                     messages.push(format!("data: {{\"timestamp\":\"{}\",\"level\":\"ERROR\",\"message\":\"Failed to seek in file: {}\",\"request_id\":null}}\n\n",
                                         chrono::Utc::now().to_rfc3339(),
                                         e
                                     ));
                                 }
-                            }
 
                             // Read new lines
                             let mut line = String::new();
@@ -123,9 +122,9 @@ pub async fn stream_logs(
                                     let log_entry = parse_log_line(&line);
 
                                     // Filter by request_id if specified
-                                    let should_send = if let Some(ref filter) = request_id_filter.as_ref() {
+                                    let should_send = if let Some(filter) = request_id_filter.as_ref() {
                                         if let Some(ref id) = log_entry.request_id {
-                                            id == *filter
+                                            id == filter
                                         } else {
                                             false
                                         }

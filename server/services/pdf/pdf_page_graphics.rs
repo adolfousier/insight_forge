@@ -669,6 +669,9 @@ fn walk(
 /// error on malformed operators: it returns `Ok` with whatever it could not
 /// parse silently dropped, so its error arm is defensive against a future
 /// change in that contract rather than a path corrupt PDFs take today.
+/// Only the test modules reach this thin wrapper; production measures pages
+/// directly through `measure_page`.
+#[cfg(test)]
 pub fn page_graphics(document: &Document, page_id: ObjectId) -> PageGraphics {
     measure_page(document, page_id).0
 }

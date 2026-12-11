@@ -332,30 +332,29 @@ impl PdfVisionProcessor {
                 .or_else(|_| Pdfium::bind_to_system_library())
                 .map(Pdfium::new)
                 .context("Failed to bind to Pdfium library")
+            && let Ok(document) = pdfium.load_pdf_from_byte_slice(pdf_content, None)
         {
-            if let Ok(document) = pdfium.load_pdf_from_byte_slice(pdf_content, None) {
-                let page_count = document.pages().len();
-                if page_num >= 1 && page_num <= page_count as usize {
-                    let page = document
-                        .pages()
-                        .get((page_num as u16) - 1)
-                        .context(format!("Failed to open page {} with pdfium", page_num))?;
-                    let render_config = PdfRenderConfig::new()
-                        .set_target_width(1600)
-                        .set_maximum_height(2400);
-                    let bitmap = page
-                        .render_with_config(&render_config)
-                        .context(format!("Failed to render page {} with pdfium", page_num))?;
-                    let dynamic_image = bitmap.as_image();
-                    let image_bytes = Self::image_to_bytes(&dynamic_image)?;
-                    Self::save_page_image(&image_bytes, &storage_path, page_num);
-                    info!(
-                        "Rendered page {} with pdfium ({} bytes)",
-                        page_num,
-                        image_bytes.len()
-                    );
-                    return Ok(image_bytes);
-                }
+            let page_count = document.pages().len();
+            if page_num >= 1 && page_num <= page_count as usize {
+                let page = document
+                    .pages()
+                    .get((page_num as u16) - 1)
+                    .context(format!("Failed to open page {} with pdfium", page_num))?;
+                let render_config = PdfRenderConfig::new()
+                    .set_target_width(1600)
+                    .set_maximum_height(2400);
+                let bitmap = page
+                    .render_with_config(&render_config)
+                    .context(format!("Failed to render page {} with pdfium", page_num))?;
+                let dynamic_image = bitmap.as_image();
+                let image_bytes = Self::image_to_bytes(&dynamic_image)?;
+                Self::save_page_image(&image_bytes, &storage_path, page_num);
+                info!(
+                    "Rendered page {} with pdfium ({} bytes)",
+                    page_num,
+                    image_bytes.len()
+                );
+                return Ok(image_bytes);
             }
         }
 
@@ -596,23 +595,17 @@ impl PdfVisionProcessor {
         };
 
         for entry in entries {
-            if let Ok(entry) = entry {
-                if let Some(filename) = entry.file_name().to_str() {
-                    if filename.ends_with(".jpg") {
-                        if let Some(timestamp_str) = filename.split("_t").nth(1) {
-                            if let Ok(file_timestamp) =
-                                timestamp_str.replace(".jpg", "").parse::<u64>()
-                            {
-                                if current_time - file_timestamp > ttl_seconds {
-                                    if let Err(e) = fs::remove_file(entry.path()) {
-                                        error!("Failed to remove old image {}: {}", filename, e);
-                                    } else {
-                                        info!("Removed old image: {}", filename);
-                                    }
-                                }
-                            }
-                        }
-                    }
+            if let Ok(entry) = entry
+                && let Some(filename) = entry.file_name().to_str()
+                && filename.ends_with(".jpg")
+                && let Some(timestamp_str) = filename.split("_t").nth(1)
+                && let Ok(file_timestamp) = timestamp_str.replace(".jpg", "").parse::<u64>()
+                && current_time - file_timestamp > ttl_seconds
+            {
+                if let Err(e) = fs::remove_file(entry.path()) {
+                    error!("Failed to remove old image {}: {}", filename, e);
+                } else {
+                    info!("Removed old image: {}", filename);
                 }
             }
         }

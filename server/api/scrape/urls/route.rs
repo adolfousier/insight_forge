@@ -21,7 +21,7 @@ use uuid::Uuid;
 // import it directly from where it's defined in the root
 // If it's not imported properly, check your project structure to find the correct location
 
-use crate::api::observability::langfuse::trace::route::track_interaction;
+use crate::api::observability::langfuse::trace::route::{InteractionParams, track_interaction};
 use crate::utils::url_validator;
 
 static REQUEST_QUEUE: Lazy<Arc<Semaphore>> = Lazy::new(|| {
@@ -118,28 +118,28 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     for url in &raw_urls {
         let trimmed = url.trim();
         // Skip sitemap-prefixed URLs, validate the rest
-        if !trimmed.starts_with("sitemap:") {
-            if let Err(e) = url_validator::validate_url(trimmed) {
-                return HttpResponse::BadRequest()
-                    .json(format!("Unsafe URL rejected: {} - {}", trimmed, e));
-            }
+        if !trimmed.starts_with("sitemap:")
+            && let Err(e) = url_validator::validate_url(trimmed)
+        {
+            return HttpResponse::BadRequest()
+                .json(format!("Unsafe URL rejected: {} - {}", trimmed, e));
         }
     }
 
     // Track the initiation of the scrape process
-    if let Err(e) = track_interaction(
-        &request_id,
-        None,
-        None,
-        &format!("{:?}", raw_urls),
-        "Starting scrape process",
-        None,
-        0,
-        true,
-        None,
-        None,
-        Some("scrape_url_starting_scrape_process"),
-    )
+    if let Err(e) = track_interaction(InteractionParams {
+        request_id: &request_id,
+        user_id: None,
+        session_id: None,
+        input: &format!("{:?}", raw_urls),
+        output: "Starting scrape process",
+        raw_response: None,
+        processing_time_ms: 0,
+        is_error: true,
+        model_name: None,
+        tokens_used: None,
+        trace_name: Some("scrape_url_starting_scrape_process"),
+    })
     .await
     {
         error!(" Failed to track initiation: {}", e);
@@ -169,19 +169,19 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     }
 
     // Track directory creation
-    if let Err(e) = track_interaction(
-        &request_id,
-        None,
-        None,
-        &format!("{:?}", required_dirs),
-        "Creating directories",
-        None,
-        0,
-        true,
-        None,
-        None,
-        Some("scrape_url_directory_creation_started"),
-    )
+    if let Err(e) = track_interaction(InteractionParams {
+        request_id: &request_id,
+        user_id: None,
+        session_id: None,
+        input: &format!("{:?}", required_dirs),
+        output: "Creating directories",
+        raw_response: None,
+        processing_time_ms: 0,
+        is_error: true,
+        model_name: None,
+        tokens_used: None,
+        trace_name: Some("scrape_url_directory_creation_started"),
+    })
     .await
     {
         error!(" Failed to track directory creation: {}", e);
@@ -196,19 +196,19 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     }
 
     // Track successful directory creation
-    if let Err(e) = track_interaction(
-        &request_id,
-        None,
-        None,
-        &format!("{:?}", required_dirs),
-        "Directories created successfully",
-        None,
-        0,
-        true,
-        None,
-        None,
-        Some("scrape_url_successful_directory_creation"),
-    )
+    if let Err(e) = track_interaction(InteractionParams {
+        request_id: &request_id,
+        user_id: None,
+        session_id: None,
+        input: &format!("{:?}", required_dirs),
+        output: "Directories created successfully",
+        raw_response: None,
+        processing_time_ms: 0,
+        is_error: true,
+        model_name: None,
+        tokens_used: None,
+        trace_name: Some("scrape_url_successful_directory_creation"),
+    })
     .await
     {
         error!(" Failed to track successful directory creation: {}", e);
@@ -220,9 +220,8 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         let trimmed_url = url.trim();
 
         // Check if it's explicitly marked as a sitemap with the prefix
-        if trimmed_url.starts_with("sitemap:") {
-            let sitemap_url = trimmed_url[8..].to_string(); // Remove the "sitemap:" prefix
-            match scraper::extract_urls_from_sitemap(&sitemap_url).await {
+        if let Some(sitemap_url) = trimmed_url.strip_prefix("sitemap:") {
+            match scraper::extract_urls_from_sitemap(sitemap_url).await {
                 Ok(sitemap_urls) => {
                     urls_to_scrape.extend(sitemap_urls);
                 }
@@ -256,19 +255,19 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     let scraping_start = Instant::now();
 
     // Track the start of URL processing
-    if let Err(e) = track_interaction(
-        &request_id,
-        None,
-        None,
-        &format!("{:?}", urls_to_scrape),
-        "Starting URL processing",
-        None,
-        0,
-        true,
-        None,
-        None,
-        Some("scrape_url_starting_url_processing"),
-    )
+    if let Err(e) = track_interaction(InteractionParams {
+        request_id: &request_id,
+        user_id: None,
+        session_id: None,
+        input: &format!("{:?}", urls_to_scrape),
+        output: "Starting URL processing",
+        raw_response: None,
+        processing_time_ms: 0,
+        is_error: true,
+        model_name: None,
+        tokens_used: None,
+        trace_name: Some("scrape_url_starting_url_processing"),
+    })
     .await
     {
         error!(" Failed to track URL processing start: {}", e);
@@ -318,24 +317,24 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     }
 
     // Track the completion of URL scraping
-    if let Err(e) = track_interaction(
-        &request_id,
-        None,
-        None,
-        &format!("{:?}", urls_to_scrape),
-        &format!(
+    if let Err(e) = track_interaction(InteractionParams {
+        request_id: &request_id,
+        user_id: None,
+        session_id: None,
+        input: &format!("{:?}", urls_to_scrape),
+        output: &format!(
             "Scraped: {}, Skipped: {}, Errors: {}",
             scraped_count,
             skipped_count,
             scrape_errors.len()
         ),
-        None,
-        scraping_start.elapsed().as_millis() as u128,
-        scrape_errors.is_empty(),
-        None,
-        None,
-        Some("scrape_url_completion_of_urls_scraping"),
-    )
+        raw_response: None,
+        processing_time_ms: scraping_start.elapsed().as_millis(),
+        is_error: scrape_errors.is_empty(),
+        model_name: None,
+        tokens_used: None,
+        trace_name: Some("scrape_url_completion_of_urls_scraping"),
+    })
     .await
     {
         error!(" Failed to track URL scraping completion: {}", e);
@@ -351,19 +350,19 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
         let faq_start = Instant::now();
 
         // Track FAQ generation start - fixed Option<usize> formatting
-        if let Err(e) = track_interaction(
-            &request_id,
-            None,
-            None,
-            &format!("FAQ count: {}", faq_count.unwrap_or(faq_count_value)),
-            "Starting FAQ generation",
-            None,
-            0,
-            true,
-            None,
-            None,
-            Some("scrape_url_starting_faq_generation"),
-        )
+        if let Err(e) = track_interaction(InteractionParams {
+            request_id: &request_id,
+            user_id: None,
+            session_id: None,
+            input: &format!("FAQ count: {}", faq_count.unwrap_or(faq_count_value)),
+            output: "Starting FAQ generation",
+            raw_response: None,
+            processing_time_ms: 0,
+            is_error: true,
+            model_name: None,
+            tokens_used: None,
+            trace_name: Some("scrape_url_starting_faq_generation"),
+        })
         .await
         {
             error!(" Failed to track FAQ generation start: {}", e);
@@ -408,19 +407,19 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
                                             processed_files += 1;
 
                                             // Track successful FAQ generation for this file
-                                            if let Err(e) = track_interaction(
-                                                &request_id,
-                                                None,
-                                                None,
-                                                &format!("File: {}", filename_without_ext),
-                                                "FAQ generated successfully",
-                                                None,
-                                                0,
-                                                true,
-                                                None,
-                                                None,
-                                                Some("scrape_url_faq_file_generated"),
-                                            )
+                                            if let Err(e) = track_interaction(InteractionParams {
+                                                request_id: &request_id,
+                                                user_id: None,
+                                                session_id: None,
+                                                input: &format!("File: {}", filename_without_ext),
+                                                output: "FAQ generated successfully",
+                                                raw_response: None,
+                                                processing_time_ms: 0,
+                                                is_error: true,
+                                                model_name: None,
+                                                tokens_used: None,
+                                                trace_name: Some("scrape_url_faq_file_generated"),
+                                            })
                                             .await
                                             {
                                                 error!(
@@ -448,22 +447,22 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
 
                 // Track FAQ generation completion
                 let faq_duration = faq_start.elapsed();
-                if let Err(e) = track_interaction(
-                    &request_id,
-                    None,
-                    None,
-                    &format!("Processed: {}/{}", processed_files, total_files),
-                    &format!(
+                if let Err(e) = track_interaction(InteractionParams {
+                    request_id: &request_id,
+                    user_id: None,
+                    session_id: None,
+                    input: &format!("Processed: {}/{}", processed_files, total_files),
+                    output: &format!(
                         "FAQ generation completed in {}",
                         format_duration(faq_duration)
                     ),
-                    None,
-                    faq_duration.as_millis() as u128,
-                    faq_generated,
-                    None,
-                    None,
-                    Some("scrape_url_faq_generation_completed"),
-                )
+                    raw_response: None,
+                    processing_time_ms: faq_duration.as_millis(),
+                    is_error: faq_generated,
+                    model_name: None,
+                    tokens_used: None,
+                    trace_name: Some("scrape_url_faq_generation_completed"),
+                })
                 .await
                 {
                     error!(" Failed to track FAQ generation completion: {}", e);
@@ -477,15 +476,13 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
 
     // Prepare response paths.
     let result_paths = ScrapeResultPaths {
-        content_base_path: file_utils::normalize_path(
-            &content_base_path.to_string_lossy().to_string(),
-        ),
-        markdown: file_utils::normalize_path(&markdown_dir.to_string_lossy().to_string()),
-        raw_text_cleaned: file_utils::normalize_path(&cleaned_dir.to_string_lossy().to_string()),
-        raw_html: file_utils::normalize_path(&full_dir.to_string_lossy().to_string()),
+        content_base_path: file_utils::normalize_path(content_base_path.to_string_lossy().as_ref()),
+        markdown: file_utils::normalize_path(markdown_dir.to_string_lossy().as_ref()),
+        raw_text_cleaned: file_utils::normalize_path(cleaned_dir.to_string_lossy().as_ref()),
+        raw_html: file_utils::normalize_path(full_dir.to_string_lossy().as_ref()),
         faq_generated: if faq_enabled {
             Some(file_utils::normalize_path(
-                &faq_dir.to_string_lossy().to_string(),
+                faq_dir.to_string_lossy().as_ref(),
             ))
         } else {
             None
@@ -496,19 +493,19 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     let mut scraped_content = Vec::new();
 
     // Track content collection start
-    if let Err(e) = track_interaction(
-        &request_id,
-        None,
-        None,
-        &format!("{:?}", urls_to_scrape),
-        "Starting to collect file contents",
-        None,
-        0,
-        true,
-        None,
-        None,
-        Some("scrape_url_content_collection_started"),
-    )
+    if let Err(e) = track_interaction(InteractionParams {
+        request_id: &request_id,
+        user_id: None,
+        session_id: None,
+        input: &format!("{:?}", urls_to_scrape),
+        output: "Starting to collect file contents",
+        raw_response: None,
+        processing_time_ms: 0,
+        is_error: true,
+        model_name: None,
+        tokens_used: None,
+        trace_name: Some("scrape_url_content_collection_started"),
+    })
     .await
     {
         error!(" Failed to track content collection start: {}", e);
@@ -578,19 +575,19 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
             });
 
             // Track successful content collection for this URL
-            if let Err(e) = track_interaction(
-                &request_id,
-                None,
-                None,
-                &format!("URL: {}", url),
-                "Content collected successfully",
-                None,
-                0,
-                true,
-                None,
-                None,
-                Some("scrape_url_content_collected"),
-            )
+            if let Err(e) = track_interaction(InteractionParams {
+                request_id: &request_id,
+                user_id: None,
+                session_id: None,
+                input: &format!("URL: {}", url),
+                output: "Content collected successfully",
+                raw_response: None,
+                processing_time_ms: 0,
+                is_error: true,
+                model_name: None,
+                tokens_used: None,
+                trace_name: Some("scrape_url_content_collected"),
+            })
             .await
             {
                 error!(" Failed to track content collection: {}", e);
@@ -599,19 +596,19 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
     }
 
     // Track content collection completion
-    if let Err(e) = track_interaction(
-        &request_id,
-        None,
-        None,
-        &format!("Total files processed: {}", scraped_content.len()),
-        "Content collection completed",
-        None,
-        0,
-        true,
-        None,
-        None,
-        Some("scrape_url_content_collection_completed"),
-    )
+    if let Err(e) = track_interaction(InteractionParams {
+        request_id: &request_id,
+        user_id: None,
+        session_id: None,
+        input: &format!("Total files processed: {}", scraped_content.len()),
+        output: "Content collection completed",
+        raw_response: None,
+        processing_time_ms: 0,
+        is_error: true,
+        model_name: None,
+        tokens_used: None,
+        trace_name: Some("scrape_url_content_collection_completed"),
+    })
     .await
     {
         error!(" Failed to track content collection completion: {}", e);
@@ -635,19 +632,19 @@ pub async fn scrape_urls(request: web::Json<ScrapeRequest>) -> impl Responder {
 
     // Track the final completion of the scrape process
     let total_duration = scraping_start.elapsed();
-    if let Err(e) = track_interaction(
-        &request_id,
-        None,
-        None,
-        &format!("{:?}", raw_urls),
-        "Scrape process completed",
-        None,
-        total_duration.as_millis() as u128,
-        scrape_errors.is_empty(),
-        None,
-        None,
-        Some("scrape_url_process_completed"),
-    )
+    if let Err(e) = track_interaction(InteractionParams {
+        request_id: &request_id,
+        user_id: None,
+        session_id: None,
+        input: &format!("{:?}", raw_urls),
+        output: "Scrape process completed",
+        raw_response: None,
+        processing_time_ms: total_duration.as_millis(),
+        is_error: scrape_errors.is_empty(),
+        model_name: None,
+        tokens_used: None,
+        trace_name: Some("scrape_url_process_completed"),
+    })
     .await
     {
         error!(" Failed to track final completion: {}", e);

@@ -106,29 +106,29 @@ pub async fn discover_sitemap_url(root_url: &str) -> Option<String> {
     // Try 1: /sitemap.xml
     let sitemap_xml = format!("{}/sitemap.xml", base);
     info!(" Checking for sitemap at: {}", sitemap_xml);
-    if let Ok(resp) = client.get(&sitemap_xml).send().await {
-        if resp.status().is_success() {
-            let content = resp.text().await.unwrap_or_default();
-            if content.contains("<urlset") || content.contains("<sitemapindex") {
-                info!(" Found sitemap at: {}", sitemap_xml);
-                return Some(sitemap_xml);
-            }
+    if let Ok(resp) = client.get(&sitemap_xml).send().await
+        && resp.status().is_success()
+    {
+        let content = resp.text().await.unwrap_or_default();
+        if content.contains("<urlset") || content.contains("<sitemapindex") {
+            info!(" Found sitemap at: {}", sitemap_xml);
+            return Some(sitemap_xml);
         }
     }
 
     // Try 2: /robots.txt -> parse Sitemap: directives
     let robots_url = format!("{}/robots.txt", base);
     info!(" Checking robots.txt at: {}", robots_url);
-    if let Ok(resp) = client.get(&robots_url).send().await {
-        if resp.status().is_success() {
-            let content = resp.text().await.unwrap_or_default();
-            for line in content.lines() {
-                let trimmed = line.trim();
-                if trimmed.to_lowercase().starts_with("sitemap:") {
-                    let sitemap_url = trimmed[8..].trim().to_string();
-                    info!(" Found sitemap in robots.txt: {}", sitemap_url);
-                    return Some(sitemap_url);
-                }
+    if let Ok(resp) = client.get(&robots_url).send().await
+        && resp.status().is_success()
+    {
+        let content = resp.text().await.unwrap_or_default();
+        for line in content.lines() {
+            let trimmed = line.trim();
+            if trimmed.to_lowercase().starts_with("sitemap:") {
+                let sitemap_url = trimmed[8..].trim().to_string();
+                info!(" Found sitemap in robots.txt: {}", sitemap_url);
+                return Some(sitemap_url);
             }
         }
     }
@@ -142,13 +142,13 @@ pub async fn discover_sitemap_url(root_url: &str) -> Option<String> {
     ];
     for alt in &alternatives {
         let alt_url = format!("{}{}", base, alt);
-        if let Ok(resp) = client.get(&alt_url).send().await {
-            if resp.status().is_success() {
-                let content = resp.text().await.unwrap_or_default();
-                if content.contains("<urlset") || content.contains("<sitemapindex") {
-                    info!(" Found sitemap at: {}", alt_url);
-                    return Some(alt_url);
-                }
+        if let Ok(resp) = client.get(&alt_url).send().await
+            && resp.status().is_success()
+        {
+            let content = resp.text().await.unwrap_or_default();
+            if content.contains("<urlset") || content.contains("<sitemapindex") {
+                info!(" Found sitemap at: {}", alt_url);
+                return Some(alt_url);
             }
         }
     }
@@ -199,36 +199,35 @@ async fn extract_urls_from_sitemap_index(content: &str, base_url: &str) -> Resul
         if node.has_tag_name("loc")
             && node
                 .first_child()
-                .map_or(false, |n| n.node_type() == NodeType::Text)
+                .is_some_and(|n| n.node_type() == NodeType::Text)
+            && let Some(sitemap_url) = node.text()
         {
-            if let Some(sitemap_url) = node.text() {
-                let sitemap_url = if let Some(base) = &base_parsed {
-                    if !sitemap_url.starts_with("http") {
-                        match base.join(sitemap_url) {
-                            Ok(full_url) => full_url.as_str().to_string(),
-                            Err(_) => sitemap_url.to_string(),
-                        }
-                    } else {
-                        sitemap_url.to_string()
+            let sitemap_url = if let Some(base) = &base_parsed {
+                if !sitemap_url.starts_with("http") {
+                    match base.join(sitemap_url) {
+                        Ok(full_url) => full_url.as_str().to_string(),
+                        Err(_) => sitemap_url.to_string(),
                     }
                 } else {
                     sitemap_url.to_string()
-                };
-
-                info!("Processing nested sitemap: {}", sitemap_url);
-                match extract_urls_from_sitemap_boxed(&sitemap_url).await {
-                    Ok(urls) => {
-                        info!("  - Found {} URLs in nested sitemap", urls.len());
-                        all_urls.extend(urls);
-                    }
-                    Err(e) => {
-                        eprintln!("  - Error processing nested sitemap {}: {}", sitemap_url, e);
-                    }
                 }
+            } else {
+                sitemap_url.to_string()
+            };
 
-                // Add a small delay to avoid overloading the server
-                sleep(Duration::from_millis(500)).await;
+            info!("Processing nested sitemap: {}", sitemap_url);
+            match extract_urls_from_sitemap_boxed(&sitemap_url).await {
+                Ok(urls) => {
+                    info!("  - Found {} URLs in nested sitemap", urls.len());
+                    all_urls.extend(urls);
+                }
+                Err(e) => {
+                    eprintln!("  - Error processing nested sitemap {}: {}", sitemap_url, e);
+                }
             }
+
+            // Add a small delay to avoid overloading the server
+            sleep(Duration::from_millis(500)).await;
         }
     }
 
@@ -245,13 +244,12 @@ fn extract_urls_from_sitemap_content(content: &str) -> Result<Vec<String>> {
         if node.has_tag_name("loc")
             && node
                 .first_child()
-                .map_or(false, |n| n.node_type() == NodeType::Text)
+                .is_some_and(|n| n.node_type() == NodeType::Text)
+            && let Some(url) = node.text()
         {
-            if let Some(url) = node.text() {
-                // Optional: Filter URLs based on criteria
-                if !url.ends_with(".xml") && !url.ends_with(".jpg") && !url.ends_with(".png") {
-                    urls.push(url.to_string());
-                }
+            // Optional: Filter URLs based on criteria
+            if !url.ends_with(".xml") && !url.ends_with(".jpg") && !url.ends_with(".png") {
+                urls.push(url.to_string());
             }
         }
     }
@@ -378,10 +376,10 @@ fn should_remove_element(element: &ElementRef) -> bool {
     ];
 
     // Check if element has unwanted classes
-    if let Some(class_attr) = element.value().attr("class") {
-        if unwanted_classes.iter().any(|&c| class_attr.contains(c)) {
-            return true;
-        }
+    if let Some(class_attr) = element.value().attr("class")
+        && unwanted_classes.iter().any(|&c| class_attr.contains(c))
+    {
+        return true;
     }
 
     // Check if element contains unwanted text patterns
@@ -437,36 +435,36 @@ fn extract_main_content(html: &str) -> Result<String> {
 
     // INFO: First try to find a specific content container
     for selector in main_selectors.iter() {
-        if let Ok(sel) = Selector::parse(selector) {
-            if let Some(element) = document.select(&sel).next() {
-                let content = element.html();
-                if content.trim().len() > 100 {
-                    return Ok(content);
-                }
+        if let Ok(sel) = Selector::parse(selector)
+            && let Some(element) = document.select(&sel).next()
+        {
+            let content = element.html();
+            if content.trim().len() > 100 {
+                return Ok(content);
             }
         }
     }
 
     // INFO: If no specific container found, try to extract from body
     // but remove obvious non-content elements first
-    if let Ok(body_sel) = Selector::parse("body") {
-        if let Some(body) = document.select(&body_sel).next() {
-            let mut content = body.html();
+    if let Ok(body_sel) = Selector::parse("body")
+        && let Some(body) = document.select(&body_sel).next()
+    {
+        let mut content = body.html();
 
-            // Remove obvious non-content elements
-            let elements_to_remove = ["header", "footer", "nav", ".sidebar", "#sidebar", ".widget"];
+        // Remove obvious non-content elements
+        let elements_to_remove = ["header", "footer", "nav", ".sidebar", "#sidebar", ".widget"];
 
-            for selector in elements_to_remove.iter() {
-                if let Ok(sel) = Selector::parse(selector) {
-                    for element in document.select(&sel) {
-                        content = content.replace(&element.html(), "");
-                    }
+        for selector in elements_to_remove.iter() {
+            if let Ok(sel) = Selector::parse(selector) {
+                for element in document.select(&sel) {
+                    content = content.replace(&element.html(), "");
                 }
             }
+        }
 
-            if content.trim().len() > 100 {
-                return Ok(content);
-            }
+        if content.trim().len() > 100 {
+            return Ok(content);
         }
     }
 
