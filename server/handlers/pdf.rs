@@ -104,7 +104,7 @@ fn pdfium_page_count(pdf_content: &[u8]) -> Result<usize> {
     let document = pdfium
         .load_pdf_from_byte_slice(pdf_content, None)
         .context("Failed to load PDF with pdfium")?;
-    Ok(document.pages().len())
+    Ok(document.pages().len() as usize)
 }
 
 fn pdfinfo_page_count(pdf_content: &[u8]) -> Result<usize> {
