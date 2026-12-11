@@ -782,9 +782,10 @@ async fn process_pdf_hybrid(
     info!("🔍 Processing PDF with hybrid extraction (text layer + vision)");
 
     // The page count the renderer would produce, so the sandbox's page
-    // numbers can be trusted to line up with vision's page numbers.
-    let total_pages = pdf::get_pdf_page_count(pdf_content)
-        .map_err(|e| anyhow::anyhow!("Failed to count PDF pages: {}", e))?;
+    // numbers can be trusted to line up with vision's page numbers. lopdf
+    // refuses some real PDFs that render fine, so the count falls back to
+    // pdfium and pdfinfo instead of killing the document (issue #3).
+    let total_pages = pdf::get_pdf_page_count_with_fallback(pdf_content)?;
 
     // Text layer first, in the sandbox. A dead or mismatched layer degrades
     // to vision-only for the whole document, never to a hard error.
