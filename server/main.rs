@@ -253,6 +253,7 @@ async fn main() -> Result<()> {
         let mut scraped_count = 0;
         let mut skipped_count = 0;
         let mut total_pages_processed: usize = 0;
+        let mut total_vision_pages: usize = 0;
         let mut failed_urls: Vec<(String, String)> = Vec::new();
 
         for (index, url) in urls_to_scrape.iter().enumerate() {
@@ -270,7 +271,13 @@ async fn main() -> Result<()> {
                 );
 
                 match scraper::scrape_url(url, &markdown_dir).await {
-                    Ok((full_content, cleaned_content, markdown_content, page_count)) => {
+                    Ok((
+                        full_content,
+                        cleaned_content,
+                        markdown_content,
+                        page_count,
+                        vision_page_count,
+                    )) => {
                         fs::write(&full_path, &full_content)?;
                         fs::write(&cleaned_path, &cleaned_content)?;
                         fs::write(&markdown_path, &markdown_content)?;
@@ -285,6 +292,7 @@ async fn main() -> Result<()> {
 
                         scraped_count += 1;
                         total_pages_processed += page_count;
+                        total_vision_pages += vision_page_count;
                     }
                     Err(e) => {
                         // One unreadable URL must not eat the rest of the
@@ -321,6 +329,11 @@ async fn main() -> Result<()> {
         info!("Skipped (already existed): {}", skipped_count);
         info!("Failed: {}", failed_urls.len());
         info!("📄 Total pages processed: {}", total_pages_processed);
+        info!("👁️ Pages via vision: {}", total_vision_pages);
+        info!(
+            "📝 Pages text-only (vision skipped): {}",
+            total_pages_processed.saturating_sub(total_vision_pages)
+        );
         info!("Total scraping time: {}", formatted_duration);
         info!("---------------------------\n");
 

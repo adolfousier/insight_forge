@@ -34,15 +34,19 @@ use url::Url;
 // Type alias for the boxed future
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-// INFO: Main entry point for scraping URLs, returns all three versions of content plus page count
-pub async fn scrape_url(url: &str, markdown_dir: &Path) -> Result<(String, String, String, usize)> {
+// INFO: Main entry point for scraping URLs, returns all three versions of content plus page and
+// vision page counts (pages sent through the vision path; the rest were text-only)
+pub async fn scrape_url(
+    url: &str,
+    markdown_dir: &Path,
+) -> Result<(String, String, String, usize, usize)> {
     let settings = EnvironmentSettings::new();
     let parsed_url = Url::parse(url).context("Failed to parse URL")?;
     let path = parsed_url.path();
 
     if path.ends_with(".pdf") {
         let document_name = file_utils::url_to_filename(url);
-        let (extracted_text, page_count) =
+        let (extracted_text, page_count, vision_page_count) =
             scrape_pdf_with_name(url, &document_name, &settings, markdown_dir).await?;
 
         // INFO: Clean for plain text version
@@ -64,6 +68,7 @@ pub async fn scrape_url(url: &str, markdown_dir: &Path) -> Result<(String, Strin
             cleaned_content,
             markdown_content,
             page_count,
+            vision_page_count,
         ))
     } else {
         // INFO: Get the raw HTML first
@@ -91,8 +96,8 @@ pub async fn scrape_url(url: &str, markdown_dir: &Path) -> Result<(String, Strin
         let cleaned_content = clean_content(&text_base, &clean_config);
         let markdown_content = html_to_md::convert_html_to_markdown(&markdown_base);
 
-        // HTML pages count as 1 page
-        Ok((main_content, cleaned_content, markdown_content, 1))
+        // HTML pages count as 1 page, and no vision is involved
+        Ok((main_content, cleaned_content, markdown_content, 1, 0))
     }
 }
 
@@ -625,13 +630,13 @@ fn pdf_path(vision_enabled: bool, mode: PdfExtractionMode) -> PdfPath {
     }
 }
 
-// INFO: Handles PDF content extraction and cleaning, returns (content, page_count)
+// INFO: Handles PDF content extraction and cleaning, returns (content, page_count, vision_page_count)
 async fn scrape_pdf_with_name(
     url: &str,
     document_name: &str,
     settings: &EnvironmentSettings,
     markdown_dir: &Path,
-) -> Result<(String, usize)> {
+) -> Result<(String, usize, usize)> {
     let pdf_content = if url.starts_with("file://") {
         // Handle local file URLs
         let file_path = url.strip_prefix("file://").unwrap();
@@ -659,17 +664,19 @@ async fn scrape_pdf_with_name(
             let text = pdf::extract_text_from_pdf(&pdf_content)?;
             // For non-vision extraction, estimate page count from PDF
             let page_count = pdf::get_pdf_page_count(&pdf_content).unwrap_or(1);
-            Ok((text, page_count))
+            // No vision runs on this path: every page is text-only
+            Ok((text, page_count, 0))
         }
     }
 }
 
-// INFO: Process PDF using vision extraction, returns (content, page_count)
+// INFO: Process PDF using vision extraction, returns (content, page_count, vision_page_count);
+// every page goes through vision on this path
 async fn process_pdf_with_vision(
     pdf_content: &[u8],
     document_name: &str,
     settings: &EnvironmentSettings,
-) -> Result<(String, usize)> {
+) -> Result<(String, usize, usize)> {
     info!("🔍 Processing PDF with vision extraction");
 
     // Convert PDF pages to images with storage, with fallback handling
@@ -766,17 +773,19 @@ async fn process_pdf_with_vision(
     // Print final summary
     vision_client.stats.print_final_summary();
 
-    Ok((combined_result, total_pages))
+    // Vision mode sends every page through the vision path
+    Ok((combined_result, total_pages, total_pages))
 }
 
 // INFO: Hybrid extraction: the text layer carries the words, vision reads
 // only what the text layer cannot carry. Unset flag never reaches here.
+// Returns (content, total_pages, vision_pages).
 async fn process_pdf_hybrid(
     pdf_content: &[u8],
     document_name: &str,
     settings: &EnvironmentSettings,
     markdown_dir: &Path,
-) -> Result<(String, usize)> {
+) -> Result<(String, usize, usize)> {
     info!("🔍 Processing PDF with hybrid extraction (text layer + vision)");
 
     // The page count the renderer would produce, so the sandbox's page
@@ -842,6 +851,7 @@ async fn process_pdf_hybrid(
 
     let mut blocks: Vec<String> = Vec::new();
     let mut skipped = 0usize;
+    let mut vision_pages = 0usize;
 
     for page_num in 1..=total_pages {
         let reading = readings.as_ref().and_then(|pages| pages.get(page_num - 1));
@@ -862,6 +872,10 @@ async fn process_pdf_hybrid(
             blocks.push(text_only_reading_block(page_num, &page.text));
             continue;
         }
+
+        // Everything past the text-only gate goes through the vision path,
+        // even when the call later fails: it still burned the attempt.
+        vision_pages += 1;
 
         // Why the page goes to vision, logged on every page that does.
         if let Some(page) = reading
@@ -1000,7 +1014,7 @@ async fn process_pdf_hybrid(
         total_pages
     );
 
-    Ok((combined, total_pages))
+    Ok((combined, total_pages, vision_pages))
 }
 
 #[cfg(test)]
