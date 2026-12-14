@@ -3,7 +3,7 @@
 use crate::handlers::file_utils;
 use crate::handlers::pdf;
 use crate::handlers::pdf_reading_blocks::{
-    figure_reading_block, hybrid_vision_plan, page_reading_block, text_only_reading_block,
+    figure_reading_block, page_reading_block, text_layer_authoritative, text_only_reading_block,
 };
 use crate::handlers::pdf_vision::PdfVisionProcessor;
 use crate::handlers::vision_client::VisionClient;
@@ -741,7 +741,7 @@ async fn process_pdf_with_vision(
 
         // Send to vision API with total page count for context
         match vision_client
-            .send_image_to_vision_api(image_base64, page_num, total_pages, None)
+            .send_image_to_vision_api(image_base64, page_num, total_pages)
             .await
         {
             Ok(result) => {
@@ -777,8 +777,9 @@ async fn process_pdf_with_vision(
     Ok((combined_result, total_pages, total_pages))
 }
 
-// INFO: Hybrid extraction: the text layer carries the words, vision reads
-// only what the text layer cannot carry. Unset flag never reaches here.
+// INFO: Hybrid extraction: the text layer carries the words exactly, and every
+// page routed to vision is also read whole. A readable layer wins on characters;
+// a garbled one is dropped. Unset flag never reaches here.
 // Returns (content, total_pages, vision_pages).
 async fn process_pdf_hybrid(
     pdf_content: &[u8],
@@ -909,16 +910,14 @@ async fn process_pdf_hybrid(
         let image_base64 = PdfVisionProcessor::encode_image_to_base64(&image);
         let image_data_url = format!("data:image/jpeg;base64,{}", image_base64);
 
-        // A readable text layer keeps the figures-only supplement and stays
-        // authoritative. An unreadable one (a garbled scan, #4) is read whole by
-        // vision: no figures-only instruction, so the call uses the full
-        // transcription prompt, and vision becomes the reading.
-        let (instruction, text_authoritative) =
-            hybrid_vision_plan(reading.map(|page| page.text.as_str()));
-        let instruction = instruction.as_deref();
+        // Every page sent to vision is read whole, with its text: the call uses
+        // the configured full-transcription prompt. The text layer decides only
+        // which reading wins on characters. A readable one stays authoritative
+        // (#217/#218); a garbled scan (#4) is dropped and vision is the reading.
+        let text_authoritative = text_layer_authoritative(reading.map(|page| page.text.as_str()));
 
         match vision_client
-            .send_image_to_vision_api(image_base64, page_num, total_pages, instruction)
+            .send_image_to_vision_api(image_base64, page_num, total_pages)
             .await
         {
             Ok(reply) => {
@@ -947,12 +946,7 @@ async fn process_pdf_hybrid(
                                     .unwrap_or(&figure_data_url)
                                     .to_string();
                                 match vision_client
-                                    .send_image_to_vision_api(
-                                        figure_base64,
-                                        page_num,
-                                        total_pages,
-                                        None,
-                                    )
+                                    .send_image_to_vision_api(figure_base64, page_num, total_pages)
                                     .await
                                 {
                                     Ok(figure_text) => {

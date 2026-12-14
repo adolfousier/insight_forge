@@ -48,7 +48,6 @@ impl VisionClient {
         image_base64: String,
         page_num: usize,
         total_pages: usize,
-        instruction: Option<&str>,
     ) -> Result<String> {
         let page_start = Instant::now();
         info!(
@@ -86,7 +85,6 @@ impl VisionClient {
                     page_num,
                     &self.settings.openai_compatible_model,
                     attempt,
-                    instruction,
                 )
                 .await
             {
@@ -143,7 +141,6 @@ impl VisionClient {
                     page_num,
                     &self.settings.openai_compatible_model_fallback,
                     fallback_attempt,
-                    instruction,
                 )
                 .await
             {
@@ -198,22 +195,12 @@ impl VisionClient {
         Err(anyhow::anyhow!(error_msg))
     }
 
-    /// A per-call instruction wins over the configured prompt. Hybrid mode
-    /// passes the page instruction when the page has a text layer; vision
-    /// mode passes None and gets exactly the configured prompt.
-    fn prompt_for(instruction: Option<&str>, base: &str) -> String {
-        instruction
-            .map(str::to_string)
-            .unwrap_or_else(|| base.to_string())
-    }
-
     async fn try_vision_api_with_model(
         &self,
         image_base64: &str,
         page_num: usize,
         model: &str,
         attempt: u32,
-        instruction: Option<&str>,
     ) -> Result<String> {
         let request_start = Instant::now();
         let image_size_kb = image_base64.len() / 1024;
@@ -223,7 +210,7 @@ impl VisionClient {
             page_num, model, attempt, image_size_kb, REQUEST_TIMEOUT_SECS
         );
 
-        let prompt = Self::prompt_for(instruction, &self.settings.vision_prompt);
+        let prompt = self.settings.vision_prompt.clone();
 
         let mut payload = json!({
             "model": model,
@@ -558,47 +545,8 @@ impl VisionClient {
 }
 
 #[cfg(test)]
-mod prompt_override_tests {
+mod combination_format_tests {
     use super::VisionClient;
-
-    // A per-call instruction must win over the configured prompt. This is
-    // what hybrid mode depends on: pages with a text layer carry their own
-    // instructions, pages without fall back to the configured prompt.
-    #[test]
-    fn instruction_replaces_the_configured_prompt() {
-        let prompt = VisionClient::prompt_for(
-            Some("Read page 3. Use the text layer as the source of truth."),
-            "Extract all text from this image.",
-        );
-        assert_eq!(
-            prompt,
-            "Read page 3. Use the text layer as the source of truth."
-        );
-    }
-
-    // Vision mode passes None. The prompt must stay byte-identical to the
-    // configured one, no trimming, no wrapping.
-    #[test]
-    fn none_keeps_the_configured_prompt_byte_identical() {
-        let base = "Extract all text from this image.";
-        let prompt = VisionClient::prompt_for(None, base);
-        assert_eq!(prompt, base);
-    }
-
-    // NO VISUAL CONTENT is valid page content, never an instruction. An
-    // instruction equal to the marker still wins, because the caller decides
-    // what an instruction is; the client does not second-guess it.
-    #[test]
-    fn marker_as_instruction_is_passed_through_unchanged() {
-        let prompt = VisionClient::prompt_for(
-            Some(crate::handlers::pdf_reading_blocks::NO_VISUAL_CONTENT),
-            "base",
-        );
-        assert_eq!(
-            prompt,
-            crate::handlers::pdf_reading_blocks::NO_VISUAL_CONTENT
-        );
-    }
 
     // The no-flag guarantee, on output: vision mode's combination format is
     // the one that has always run. `--- Page N ---` separators intact, one

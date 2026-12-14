@@ -1,88 +1,42 @@
-// handlers/pdf_reading_blocks.rs - what a hybrid vision call is asked, and how
-// a page's readings reach the model.
+// handlers/pdf_reading_blocks.rs - how a page's readings reach the model.
 //
-// Ported from TrueLens, whose hybrid extraction this follows:
-// `services/vision/instructions.rs` and the reading blocks of
-// `services/vision/mod.rs`. The wording is the wording TrueLens probed and is
-// not edited here: every sentence a test pins is typed out in full below.
+// Ported from TrueLens, whose hybrid extraction this follows: the reading
+// blocks of `services/vision/mod.rs`. The wording is the wording TrueLens
+// probed and is not edited here: every sentence a test pins is typed out in
+// full below.
 //
 // Not ported, because nothing here reads a sheet in sections yet: the sheet
 // index instruction, the section instruction and the tile reading block. They
 // stay at TrueLens until that changes.
 //
-// Unreferenced until the hybrid orchestration lands, so no behaviour change.
-
-// In `vision` mode a page's reading is the only source of its text, so
-// `VISION_PROMPT` asks for every word verbatim. In hybrid the PDF's own text
-// layer is already sent first and outranks vision on characters, and asking
-// for the same words again is what turned 37,918 characters of Roof-Types into
-// 433,945 at the routing gate. These instructions hand the model the page's
-// text layer and ask only for what it cannot carry.
+// Every page routed to vision is read whole, with its text. A figures-only
+// supplement was probed here and dropped: it answered NO VISUAL CONTENT on any
+// page whose text layer was readable, so a page that earned a vision call
+// reached the reader as a placeholder instead of a reading. A page sent to
+// vision gets the full transcription prompt, the same one vision mode uses.
 //
-// Probed on dev (Roof-Types p2 and p4, 13 images each, gemini-3.8-flash)
-// against 21 visual facts read off the two sheets by eye:
-//
-//   current VISION_PROMPT   73,567 chars   21/21 facts   880 s
-//   these instructions      16,631 chars   19-20/21      238 s
-//
-// Pages without sections were probed on Smoke-Vent p5, p11 and p12: p12's
-// calc tables exist only as pixels, and all 28 raster-only numbers the
-// current prompt read were still read. Embedded figures (#274) were probed
-// too and lost their raster callouts (p9: 8 of 10, then 2; p10: 11 of 12,
-// then 6), so they are not given an instruction here and keep VISION_PROMPT.
-//
-//
-// The wording is the probed wording. The first draft asked for labels to be
-// quoted sparingly, and the model answered with "hexagonal cells" and "batt
-// hatching" instead of the products they are: 15/21. Naming every element by
-// its label is the rule that made the difference.
+// What the text layer still decides is authority, not the prompt. A readable
+// layer outranks vision on characters (#217/#218: a model reading 5414.25 for
+// 514.25 off a render). An unreadable one is garble from a font with no
+// ToUnicode map (#4) and is dropped, leaving vision as the reading.
 
 use crate::services::pdf::pdf_page_graphics::text_is_readable;
 
-/// What a vision call replies when an image adds nothing to the text layer.
-pub const NO_VISUAL_CONTENT: &str = "NO VISUAL CONTENT";
-
-const RULES: &str = "Describe only what the text layer cannot carry, tersely:
-- Name every element by its label as it appears in the text layer, in its shortest unambiguous form (e.g. \"Foamglas T3+\", \"Permavoid cells\"), never by its hatch or colour. Describe hatch, colour or line type only for an element that has no label, or when a legend gives it a meaning.
-- Each build-up or assembly: one line giving its layers in order, top to bottom or outside to inside, by name; say which layers turn up, wrap or continue past a junction.
-- Each leader line, arrow or level mark: \"label -> what it points to\".
-- Spatial facts the text cannot carry: what sits on, inside, beside or connects to what; the substrate or deck type; symbols; colour-coded legends and what each colour identifies; anything shown only as a picture.
-- Text that appears in a picture but is NOT in the text layer (a raster image, screenshot or scanned table) is transcribed verbatim; append [uncertain] to any value you cannot read with full confidence.
-Do not transcribe or restate the text layer. Skip title blocks, general notes, logos and borders unless they carry a visual fact. No preamble, no summary, no repetition.";
-
-/// A page read whole, and not also in sections.
-pub fn page_instruction(text_layer: &str) -> String {
-    format!(
-        "You are reading one page of a construction or regulatory document. Its text layer, \
-extracted exactly from the PDF, is between the <text_layer> tags. It is authoritative for every \
-word, number and dimension, and the reader already has it.
-
-{RULES}
-If the page carries nothing visual beyond its text, reply exactly: {NO_VISUAL_CONTENT}
-
-<text_layer>
-{text_layer}
-</text_layer>"
-    )
-}
-
-/// What a hybrid page sent to vision is asked, and whether its text layer
-/// stays the authoritative reading. Returns `(instruction, text_authoritative)`.
+/// Whether a hybrid page's text layer stays the authoritative reading.
 ///
-/// A readable text layer keeps the figures-only supplement ([`page_instruction`])
-/// and stays authoritative: the born-digital case #217/#218 probed, where the
-/// PDF's own digits beat a model's read of the render. An unreadable layer is a
-/// scan whose embedded text is garble from a font with no ToUnicode map, so the
-/// figures-only prompt would answer `NO_VISUAL_CONTENT` and leave that garble as
-/// the page's only reading (#4). Such a page is read whole by vision instead: no
-/// figures-only instruction, so the call falls back to the full-transcription
-/// `VISION_PROMPT` exactly as the no-text-layer path does, and vision becomes the
-/// reading with the garbled layer dropped.
-pub fn hybrid_vision_plan(page_text: Option<&str>) -> (Option<String>, bool) {
-    match page_text.map(str::trim).filter(|t| !t.is_empty()) {
-        Some(text) if text_is_readable(text) => (Some(page_instruction(text)), true),
-        _ => (None, false),
-    }
+/// Every page sent to vision is read whole with the full transcription prompt,
+/// so this decides only which of the two readings wins on characters. A
+/// readable layer wins: the born-digital case #217/#218 probed, where the PDF's
+/// own digits beat a model's read of the render. An unreadable layer is a scan
+/// whose embedded text is garble from a font with no ToUnicode map (#4), so
+/// vision becomes the reading and the garbled layer is dropped. Below the token
+/// floor readability abstains and the layer keeps its authority rather than
+/// guess.
+pub fn text_layer_authoritative(page_text: Option<&str>) -> bool {
+    page_text
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .is_some_and(text_is_readable)
 }
 
 /// How one page reaches the assessment model.
@@ -172,4 +126,4 @@ mod pdf_text_only_tests;
 #[cfg(test)]
 mod pdf_text_pairing_tests;
 #[cfg(test)]
-mod vision_instructions_tests;
+mod text_authority_tests;
