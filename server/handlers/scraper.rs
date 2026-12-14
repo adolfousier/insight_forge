@@ -912,9 +912,13 @@ async fn process_pdf_hybrid(
 
         // Every page sent to vision is read whole, with its text: the call uses
         // the configured full-transcription prompt. The text layer decides only
-        // which reading wins on characters. A readable one stays authoritative
-        // (#217/#218); a garbled scan (#4) is dropped and vision is the reading.
-        let text_authoritative = text_layer_authoritative(reading.map(|page| page.text.as_str()));
+        // which reading wins on characters. A raster sheet hands authority to
+        // vision (#8), a readable born-digital layer keeps it (#217/#218), and
+        // garble from a font with no ToUnicode map is dropped (#4).
+        let text_authoritative = text_layer_authoritative(
+            reading.map(|page| page.text.as_str()),
+            reading.map(|page| page.graphics).unwrap_or_default(),
+        );
 
         match vision_client
             .send_image_to_vision_api(image_base64, page_num, total_pages)

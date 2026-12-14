@@ -128,6 +128,29 @@ impl PageGraphics {
             || self.path_ops >= VISUAL_PATH_OPS_MIN
     }
 
+    /// Is this page a raster sheet rather than born-digital typesetting?
+    ///
+    /// At least half the sheet is image draws and the page is not a vector
+    /// drawing. On such a page the embedded text layer is a baked overlay on
+    /// the scan, not the publisher's own text: it scores readable (median
+    /// 0.850 across the en_ corpus) while mangling every subscript,
+    /// superscript and Greek symbol, so the readability term cannot catch it
+    /// (#8). Vision reads the sheet, and its transcription is the reading.
+    ///
+    /// Raw area, not `dense_image_coverage`. The en_ scans log "images cover
+    /// 83.0% of the page", the branch that fires only once density is already
+    /// below `VISUAL_DENSE_COVERAGE_MIN`: a scan of mostly white paper
+    /// compresses to almost nothing per pixel, so the density proxy calls it
+    /// sparse ink and would never flag it.
+    ///
+    /// Known cost, measured on the 118-page corpus: two branding templates
+    /// draw a full-page logo XObject and land on this side of the threshold,
+    /// losing layer authority they could have kept. The path term keeps
+    /// vector drawings out.
+    pub fn is_scan(&self) -> bool {
+        self.image_coverage >= TEXT_ONLY_MAX_IMAGE_COVERAGE && self.path_ops < VISUAL_PATH_OPS_MIN
+    }
+
     /// Is everything on this page already in its text layer, so that reading
     /// it visually would learn nothing?
     ///

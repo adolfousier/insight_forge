@@ -20,19 +20,27 @@
 // 514.25 off a render). An unreadable one is garble from a font with no
 // ToUnicode map (#4) and is dropped, leaving vision as the reading.
 
-use crate::services::pdf::pdf_page_graphics::text_is_readable;
+use crate::services::pdf::pdf_page_graphics::{PageGraphics, text_is_readable};
 
 /// Whether a hybrid page's text layer stays the authoritative reading.
 ///
 /// Every page sent to vision is read whole with the full transcription prompt,
-/// so this decides only which of the two readings wins on characters. A
-/// readable layer wins: the born-digital case #217/#218 probed, where the PDF's
-/// own digits beat a model's read of the render. An unreadable layer is a scan
-/// whose embedded text is garble from a font with no ToUnicode map (#4), so
-/// vision becomes the reading and the garbled layer is dropped. Below the token
-/// floor readability abstains and the layer keeps its authority rather than
-/// guess.
-pub fn text_layer_authoritative(page_text: Option<&str>) -> bool {
+/// so this decides only which of the two readings wins on characters.
+///
+/// A raster sheet never keeps it (#8). The layer baked onto a scan scores
+/// readable while mangling every subscript, superscript and Greek symbol, so
+/// readability alone would hand the garble the last word; `is_scan` is the
+/// term that catches it and vision's transcription becomes the reading.
+///
+/// Off a scan, a readable layer wins: the born-digital case #217/#218 probed,
+/// where the PDF's own digits beat a model's read of the render. An unreadable
+/// layer is garble from a font with no ToUnicode map (#4), so vision becomes
+/// the reading and the garbled layer is dropped. Below the token floor
+/// readability abstains and the layer keeps its authority rather than guess.
+pub fn text_layer_authoritative(page_text: Option<&str>, graphics: PageGraphics) -> bool {
+    if graphics.is_scan() {
+        return false;
+    }
     page_text
         .map(str::trim)
         .filter(|t| !t.is_empty())
