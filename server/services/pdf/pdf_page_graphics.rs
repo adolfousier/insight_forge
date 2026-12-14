@@ -28,6 +28,8 @@ use log::warn;
 use lopdf::content::Content;
 use lopdf::{Dictionary, Document, Object, ObjectId};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::sync::LazyLock;
 
 /// How deep Form XObjects may nest before the walk stops descending. Forms
 /// can reference each other, and a cycle would otherwise recurse forever.
@@ -150,11 +152,23 @@ impl PageGraphics {
     /// poppler renders as 267 paths, and this module counts 8 operators on it.
     /// A page whose own text labels a figure is a figure page whatever the
     /// counter managed to see, so it is never skipped.
+    ///
+    /// The readability term catches a text layer that exists but cannot be
+    /// read. BS EN 197-2:2000 embeds fonts with no ToUnicode map, so
+    /// pdf-extract emits Caesar-shifted garble (`)RUHZRUG` for Foreword,
+    /// `6FRSH` for Scope) that is long enough to pass the character floor and
+    /// labels no figure. Without this term that garble is kept as the page's
+    /// sole reading and the vision call that would recover the real text is
+    /// skipped. The error budget is asymmetric: a false positive costs one
+    /// vision call, a false negative leaves unreadable text as the only
+    /// reading, so the term abstains below [`READABILITY_MIN_TOKENS`] tokens
+    /// rather than guess on a short page.
     pub fn carries_only_text(&self, page_text: &str) -> bool {
         page_text.trim().chars().count() >= TEXT_ONLY_MIN_CHARS
             && figure_caption(page_text).is_none()
             && !self.is_visual()
             && self.image_coverage < TEXT_ONLY_MAX_IMAGE_COVERAGE
+            && text_is_readable(page_text)
     }
 
     /// Why a page with a text layer still gets a vision call, or `None` when
@@ -187,8 +201,81 @@ impl PageGraphics {
         if text_len < TEXT_ONLY_MIN_CHARS {
             return Some(format!("text layer holds only {} chars", text_len));
         }
+        if !text_is_readable(page_text) {
+            let (hits, tokens) = readability_score(page_text);
+            return Some(format!(
+                "text layer is unreadable: {hits}/{tokens} tokens are English words ({:.0}%)",
+                hits as f64 / tokens as f64 * 100.0
+            ));
+        }
         None
     }
+}
+
+/// English words used to judge whether a text layer is readable, lowercased.
+///
+/// The google-10000-english-usa frequency list, vendored so the gate needs no
+/// network and no runtime asset. A text layer whose tokens are mostly real
+/// words can be trusted as the page's reading; one whose tokens are mostly not
+/// is garble from a font with no ToUnicode map.
+static READABILITY_WORDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
+    include_str!("text_readability_words.txt")
+        .lines()
+        .map(str::trim)
+        .filter(|w| !w.is_empty())
+        .collect()
+});
+
+/// Tokens below which the readability term abstains and trusts the text layer.
+///
+/// A short page (a stamped header, a contents line, a page number) has too few
+/// tokens for a hit rate to mean anything, so it is never called unreadable on
+/// this signal alone. The character floor in [`TEXT_ONLY_MIN_CHARS`] already
+/// keeps the shortest pages out of the text-only path.
+pub const READABILITY_MIN_TOKENS: usize = 60;
+
+/// Word hit rate below which a text layer is called unreadable.
+///
+/// Swept over all 4,835 text-layer pages of the 74-file scraped corpus. The 25
+/// garbled pages of BS EN 197-2:2000 (its body fonts carry no ToUnicode, so
+/// pdf-extract emits Caesar-shifted text) span hit rates 0.208 to 0.409; the
+/// lowest genuine readable page is a bibliography of German author names at
+/// 0.540. 0.50 sits in that gap and separates the two with margin on both
+/// sides. A 0.30 cut flags only the 14 lowest-rate garble pages and leaves 11
+/// garbled pages as their own sole reading. The error budget is asymmetric: a
+/// false positive costs one vision call, a false negative leaves garble as the
+/// only reading, so the cut is set to miss no garble.
+pub const READABILITY_MIN_HIT_RATE: f64 = 0.50;
+
+/// Count the alphabetic tokens of a text layer and how many are English words.
+///
+/// Tokens are maximal runs of alphabetic characters, so digits, punctuation
+/// and markdown decoration separate words without becoming tokens themselves.
+/// Matching is case-insensitive against [`READABILITY_WORDS`].
+fn readability_score(page_text: &str) -> (usize, usize) {
+    let mut hits = 0;
+    let mut tokens = 0;
+    for token in page_text.split(|c: char| !c.is_alphabetic()) {
+        if token.is_empty() {
+            continue;
+        }
+        tokens += 1;
+        if READABILITY_WORDS.contains(token.to_lowercase().as_str()) {
+            hits += 1;
+        }
+    }
+    (hits, tokens)
+}
+
+/// Is the text layer readable enough to be the page's sole reading?
+///
+/// `true` when the page is too short to judge (below [`READABILITY_MIN_TOKENS`])
+/// or when at least [`READABILITY_MIN_HIT_RATE`] of its tokens are English
+/// words. `false` only for a long text layer that is mostly not words: the
+/// garble a font with no ToUnicode map produces, which must not skip vision.
+pub fn text_is_readable(page_text: &str) -> bool {
+    let (hits, tokens) = readability_score(page_text);
+    tokens < READABILITY_MIN_TOKENS || hits as f64 / tokens as f64 >= READABILITY_MIN_HIT_RATE
 }
 
 /// The caption of a figure labelled on this page, trimmed, or `None` when the

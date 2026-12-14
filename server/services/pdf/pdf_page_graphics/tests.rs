@@ -12,7 +12,9 @@
 use lopdf::{Document, Object, Stream, dictionary};
 
 use super::{
-    MIN_IMAGE_BPP, PageGraphics, VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN, page_graphics,
+    MIN_IMAGE_BPP, PageGraphics, READABILITY_MIN_HIT_RATE, READABILITY_MIN_TOKENS,
+    VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN, page_graphics, readability_score,
+    text_is_readable,
 };
 
 /// Page side in points. 100x100 makes coverage arithmetic exact.
@@ -478,5 +480,131 @@ fn a_letterhead_logo_does_not_make_a_page_visual() {
     assert!(
         !graphics.is_visual(),
         "a letterhead logo was enough to demand a vision call"
+    );
+}
+
+/// A readable regulatory paragraph: 64 alphabetic tokens, 90.6% of them English
+/// words against the vendored list. Long enough to pass both the character
+/// floor and the token floor.
+const READABLE_PROSE: &str = "The primary frame must achieve sixty minutes fire resistance under the standard test conditions. The columns must be protected on every exposed face and the beams must carry the applied load without excessive deflection. Vehicle access must be within eighteen metres of the entrance and the gate must remain unobstructed at all times. The roof must resist the wind uplift calculated for the site.";
+
+/// Caesar-shift `text` by `shift` places: the garble a font with no ToUnicode
+/// map produces. Letters wrap, everything else is left alone.
+fn caesar_shift(text: &str, shift: u8) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_ascii_lowercase() {
+                (b'a' + (c as u8 - b'a' + shift) % 26) as char
+            } else if c.is_ascii_uppercase() {
+                (b'A' + (c as u8 - b'A' + shift) % 26) as char
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
+/// `hits` copies of a real word and `misses` copies of a non-word, so a test can
+/// place the hit rate exactly on either side of the cut.
+fn mixed_tokens(hits: usize, misses: usize) -> String {
+    let mut words = vec!["the"; hits];
+    words.extend(vec!["xqz"; misses]);
+    words.join(" ")
+}
+
+#[test]
+fn readable_prose_is_trusted_as_the_sole_reading() {
+    let (hits, tokens) = readability_score(READABLE_PROSE);
+    assert!(
+        tokens >= READABILITY_MIN_TOKENS,
+        "fixture too short: {tokens}"
+    );
+    assert!(
+        hits as f64 / tokens as f64 >= READABILITY_MIN_HIT_RATE,
+        "fixture is not readable: {hits}/{tokens}"
+    );
+    assert!(text_is_readable(READABLE_PROSE));
+
+    let blank = PageGraphics::default();
+    assert!(
+        blank.carries_only_text(READABLE_PROSE),
+        "readable prose on a page with no drawing was sent to vision"
+    );
+    assert_eq!(blank.vision_reason(READABLE_PROSE), None);
+}
+
+#[test]
+fn garbled_text_layer_keeps_the_vision_call() {
+    // The BS EN 197-2:2000 regression: a long text layer that is Caesar-shifted
+    // garble must not be kept as the page's sole reading.
+    let garble = caesar_shift(READABLE_PROSE, 3);
+    let (hits, tokens) = readability_score(&garble);
+    assert!(
+        tokens >= READABILITY_MIN_TOKENS,
+        "fixture too short: {tokens}"
+    );
+    assert!(
+        (hits as f64 / tokens as f64) < READABILITY_MIN_HIT_RATE,
+        "fixture is not garble: {hits}/{tokens}"
+    );
+    assert!(!text_is_readable(&garble));
+
+    let blank = PageGraphics::default();
+    assert!(
+        !blank.carries_only_text(&garble),
+        "garbled text layer skipped the vision call"
+    );
+    let reason = blank
+        .vision_reason(&garble)
+        .expect("garble must name a reason to keep vision");
+    assert!(
+        reason.contains("unreadable"),
+        "reason does not name the garble: {reason}"
+    );
+}
+
+#[test]
+fn readability_abstains_below_the_token_floor() {
+    // A short stamped header of garble has too few tokens to judge, so the term
+    // trusts it rather than guess. The character floor handles short pages.
+    let short_garble = ")RUHZRUG 6FRSH (8523($167$1'$5'";
+    let (_, tokens) = readability_score(short_garble);
+    assert!(
+        tokens < READABILITY_MIN_TOKENS,
+        "fixture too long: {tokens}"
+    );
+    assert!(text_is_readable(short_garble));
+
+    // At the floor a long-enough garble is judged; one token under it abstains.
+    let at_floor = mixed_tokens(0, READABILITY_MIN_TOKENS);
+    assert!(
+        !text_is_readable(&at_floor),
+        "garble at the token floor was trusted"
+    );
+    let under_floor = mixed_tokens(0, READABILITY_MIN_TOKENS - 1);
+    assert!(
+        text_is_readable(&under_floor),
+        "garble under the token floor was judged"
+    );
+}
+
+#[test]
+fn readability_threshold_is_inclusive_at_the_cut() {
+    // At exactly the minimum hit rate the text is readable (>=); one word below
+    // it is not. 60 tokens keeps both sides above the abstention floor.
+    let half = READABILITY_MIN_TOKENS / 2;
+    let at_cut = mixed_tokens(half, READABILITY_MIN_TOKENS - half);
+    let (hits, tokens) = readability_score(&at_cut);
+    assert_eq!(tokens, READABILITY_MIN_TOKENS);
+    assert_eq!(hits, half);
+    assert!(
+        text_is_readable(&at_cut),
+        "text exactly at the hit-rate cut was called unreadable"
+    );
+
+    let below_cut = mixed_tokens(half - 1, READABILITY_MIN_TOKENS - half + 1);
+    assert!(
+        !text_is_readable(&below_cut),
+        "text one word below the hit-rate cut was trusted"
     );
 }
