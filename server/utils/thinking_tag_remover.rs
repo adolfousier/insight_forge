@@ -25,6 +25,23 @@ pub fn remove_thinking_tags(content: &str) -> String {
         cleaned = think_xml_regex.replace_all(&cleaned, "").to_string();
     }
 
+    // A lone closing think tag survives the paired strippers above: the
+    // opening tag was consumed as the reasoning-field delimiter upstream, so
+    // only the closing tag reaches the content field, with the model's
+    // reasoning tail before it on the same line. Drop the tail and the tag,
+    // keep the reading after it. The greedy non-newline run lands on the last
+    // closing tag of the line, so a line carrying two keeps only the text
+    // after the final one. Both notations the paired stripper handles.
+    let lone_close_regex = Regex::new(r"[^\n]*(?:</think>|◁/think▷)").unwrap();
+    let lone_close_count = lone_close_regex.find_iter(&cleaned).count();
+    if lone_close_count > 0 {
+        info!(
+            "Stripped {} lone closing think tag(s) and their reasoning tail",
+            lone_close_count
+        );
+        cleaned = lone_close_regex.replace_all(&cleaned, "").to_string();
+    }
+
     // Remove <answer> and </answer> tags but keep the content inside
     let answer_open_regex = Regex::new(r"<answer>").unwrap();
     let answer_close_regex = Regex::new(r"</answer>").unwrap();
@@ -200,5 +217,52 @@ mod tests {
     fn entities_that_are_not_nbsp_are_left_alone() {
         let input = "a&nbspb &amp; &nbsp;c";
         assert_eq!(remove_thinking_tags(input), "a&nbspb &amp;  c");
+    }
+
+    /// Issue #5: the opening think tag is consumed as the reasoning-field
+    /// delimiter upstream, so only a lone closing tag reaches content, with
+    /// the model's reasoning tail before it on the same line. The tail and
+    /// the tag go; the reading after the tag stays.
+    #[test]
+    fn lone_closing_think_tag_drops_the_reasoning_tail() {
+        let input = "--- Page 1 ---\n\nLet me finalize.</think>The base plate is 20 mm thick.";
+        let expected = "--- Page 1 ---\n\nThe base plate is 20 mm thick.";
+        assert_eq!(remove_thinking_tags(input), expected);
+    }
+
+    /// A closing tag at the very start of the line has no tail to drop; the
+    /// reading after it is kept (the en_1993_1_3_2006 Figure 8.6 shape).
+    #[test]
+    fn lone_closing_think_tag_at_line_start_keeps_the_reading() {
+        let input = "</think>Figure 8.6 shows the birdsmouth joint.";
+        assert_eq!(
+            remove_thinking_tags(input),
+            "Figure 8.6 shows the birdsmouth joint."
+        );
+    }
+
+    /// The triangle notation gets the same treatment as the XML one.
+    #[test]
+    fn lone_closing_think_triangle_notation_drops_the_tail() {
+        let input = "Keep terse.◁/think▷The column is 305 x 305.";
+        assert_eq!(remove_thinking_tags(input), "The column is 305 x 305.");
+    }
+
+    /// Regression: paired tags are still stripped whole, and the lone-tag
+    /// pass finds nothing left to cut.
+    #[test]
+    fn paired_think_tags_still_stripped_after_lone_tag_fix() {
+        let input = "<think>reasoning here</think>--- Page 1 ---\n\nActual content";
+        let expected = "--- Page 1 ---\n\nActual content";
+        assert_eq!(remove_thinking_tags(input), expected);
+    }
+
+    /// False-positive guard: prose that names the think tag, or carries an
+    /// opening tag with no closing partner, has no lone closing tag to cut
+    /// and must survive untouched.
+    #[test]
+    fn prose_mentioning_think_without_a_closing_tag_is_untouched() {
+        let input = "The think element wraps reasoning; an opening <think> tag starts it.";
+        assert_eq!(remove_thinking_tags(input), input);
     }
 }
