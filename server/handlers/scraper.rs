@@ -3,7 +3,7 @@
 use crate::handlers::file_utils;
 use crate::handlers::pdf;
 use crate::handlers::pdf_reading_blocks::{
-    figure_reading_block, page_instruction, page_reading_block, text_only_reading_block,
+    figure_reading_block, hybrid_vision_plan, page_reading_block, text_only_reading_block,
 };
 use crate::handlers::pdf_vision::PdfVisionProcessor;
 use crate::handlers::vision_client::VisionClient;
@@ -909,13 +909,12 @@ async fn process_pdf_hybrid(
         let image_base64 = PdfVisionProcessor::encode_image_to_base64(&image);
         let image_data_url = format!("data:image/jpeg;base64,{}", image_base64);
 
-        // In hybrid, a page with a text layer is given it and asked only for
-        // what it cannot carry. Without a text layer the call gets no
-        // instruction, exactly the prompt vision mode uses.
-        let instruction = reading
-            .map(|page| page.text.trim())
-            .filter(|text| !text.is_empty())
-            .map(page_instruction);
+        // A readable text layer keeps the figures-only supplement and stays
+        // authoritative. An unreadable one (a garbled scan, #4) is read whole by
+        // vision: no figures-only instruction, so the call uses the full
+        // transcription prompt, and vision becomes the reading.
+        let (instruction, text_authoritative) =
+            hybrid_vision_plan(reading.map(|page| page.text.as_str()));
         let instruction = instruction.as_deref();
 
         match vision_client
@@ -923,11 +922,12 @@ async fn process_pdf_hybrid(
             .await
         {
             Ok(reply) => {
-                blocks.push(page_reading_block(
-                    page_num,
-                    reading.map(|page| page.text.as_str()),
-                    &reply,
-                ));
+                let text_layer = if text_authoritative {
+                    reading.map(|page| page.text.as_str())
+                } else {
+                    None
+                };
+                blocks.push(page_reading_block(page_num, text_layer, &reply));
 
                 // Embedded figures worth more detail than the page render
                 // gives them are read on their own, at their own resolution.

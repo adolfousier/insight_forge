@@ -37,6 +37,8 @@
 // hatching" instead of the products they are: 15/21. Naming every element by
 // its label is the rule that made the difference.
 
+use crate::services::pdf::pdf_page_graphics::text_is_readable;
+
 /// What a vision call replies when an image adds nothing to the text layer.
 pub const NO_VISUAL_CONTENT: &str = "NO VISUAL CONTENT";
 
@@ -62,6 +64,25 @@ If the page carries nothing visual beyond its text, reply exactly: {NO_VISUAL_CO
 {text_layer}
 </text_layer>"
     )
+}
+
+/// What a hybrid page sent to vision is asked, and whether its text layer
+/// stays the authoritative reading. Returns `(instruction, text_authoritative)`.
+///
+/// A readable text layer keeps the figures-only supplement ([`page_instruction`])
+/// and stays authoritative: the born-digital case #217/#218 probed, where the
+/// PDF's own digits beat a model's read of the render. An unreadable layer is a
+/// scan whose embedded text is garble from a font with no ToUnicode map, so the
+/// figures-only prompt would answer `NO_VISUAL_CONTENT` and leave that garble as
+/// the page's only reading (#4). Such a page is read whole by vision instead: no
+/// figures-only instruction, so the call falls back to the full-transcription
+/// `VISION_PROMPT` exactly as the no-text-layer path does, and vision becomes the
+/// reading with the garbled layer dropped.
+pub fn hybrid_vision_plan(page_text: Option<&str>) -> (Option<String>, bool) {
+    match page_text.map(str::trim).filter(|t| !t.is_empty()) {
+        Some(text) if text_is_readable(text) => (Some(page_instruction(text)), true),
+        _ => (None, false),
+    }
 }
 
 /// How one page reaches the assessment model.

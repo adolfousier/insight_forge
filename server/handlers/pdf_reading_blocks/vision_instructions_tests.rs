@@ -12,7 +12,10 @@
 // Every assertion here was confirmed to go RED when the rule it guards is
 // removed from the module it guards.
 
-use crate::handlers::pdf_reading_blocks::{NO_VISUAL_CONTENT, page_instruction};
+use crate::handlers::pdf_reading_blocks::{
+    NO_VISUAL_CONTENT, hybrid_vision_plan, page_instruction,
+};
+use crate::services::pdf::pdf_page_graphics::text_is_readable;
 
 const LAYER: &str = "Foamglas T3+ insulation\nPermavoid 85mm Blue Roof attenuation cell";
 
@@ -77,4 +80,67 @@ fn text_only_in_a_picture_is_still_transcribed() {
 #[test]
 fn a_page_has_a_marker_for_nothing_visual() {
     assert!(page_instruction(LAYER).contains(&format!("reply exactly: {NO_VISUAL_CONTENT}")));
+}
+
+// --- hybrid vision plan: who is read whole, who keeps the supplement --------
+
+/// Common English prose, long enough (>= 60 tokens) for readability to judge.
+const READABLE: &str = "the scope of this standard is to define the requirements for the design and execution of concrete structures it covers the materials used the loads applied and the methods of analysis required to ensure safety and serviceability throughout the intended working life of the structure the rules given here apply to buildings and other works of civil engineering and are intended to be used with the relevant national provisions for each member state";
+
+/// Caesar-shift garble, the shape a font with no ToUnicode map emits (#4).
+fn caesar(text: &str, shift: u8) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_ascii_alphabetic() {
+                let base = if c.is_ascii_uppercase() { b'A' } else { b'a' };
+                (((c as u8 - base + shift) % 26) + base) as char
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
+/// The #4 regression: a garbled scan layer must be read whole by vision (no
+/// figures-only instruction, vision authoritative), not handed the figures-only
+/// prompt that answers NO_VISUAL_CONTENT and leaves garble as the only reading.
+#[test]
+fn unreadable_layer_is_read_whole_by_vision() {
+    let garble = caesar(READABLE, 3);
+    assert!(!text_is_readable(&garble), "fixture is not garble");
+    let (instruction, authoritative) = hybrid_vision_plan(Some(&garble));
+    assert!(
+        instruction.is_none(),
+        "garbled scan got the figures-only prompt"
+    );
+    assert!(!authoritative, "garbled scan layer stayed authoritative");
+}
+
+/// A readable born-digital layer keeps the figures-only supplement and its
+/// authority (#217/#218): the PDF's own digits beat a model's read of the render.
+#[test]
+fn readable_layer_keeps_the_figures_only_supplement() {
+    assert!(text_is_readable(READABLE), "fixture is not readable");
+    let (instruction, authoritative) = hybrid_vision_plan(Some(READABLE));
+    let instruction = instruction.expect("readable layer must get the figures-only instruction");
+    assert!(instruction.contains("Do not transcribe or restate the text layer"));
+    assert!(instruction.contains(&format!("reply exactly: {NO_VISUAL_CONTENT}")));
+    assert!(authoritative, "readable layer lost its authority");
+}
+
+/// No layer, or an empty one, is read whole by vision: the no-text-layer path.
+#[test]
+fn no_layer_or_empty_is_read_whole_by_vision() {
+    assert_eq!(hybrid_vision_plan(None), (None, false));
+    assert_eq!(hybrid_vision_plan(Some("")), (None, false));
+    assert_eq!(hybrid_vision_plan(Some("   ")), (None, false));
+}
+
+/// Below the token floor readability abstains, so a short stamped header keeps
+/// the figures-only supplement and its authority rather than guess.
+#[test]
+fn short_layer_abstains_and_keeps_the_supplement() {
+    let (instruction, authoritative) = hybrid_vision_plan(Some("Scope"));
+    assert!(instruction.is_some(), "short layer lost its supplement");
+    assert!(authoritative, "short layer lost its authority");
 }
