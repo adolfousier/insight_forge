@@ -448,6 +448,25 @@ fn render_line(runs: &mut [Run]) -> (String, Vec<Cell>) {
     (out.trim_end().to_string(), cells)
 }
 
+/// Strip control characters from a finalized text layer, at the boundary
+/// before block assembly. Tab and newline are the only controls legitimate
+/// in scraped markdown; every other C0, DEL and C1 control goes.
+///
+/// The NUL this removes is traced, not masked. `pdf_extract`'s simple-font
+/// `decode_char` falls back to `to_utf8(encoding, ..)` for a code with no
+/// ToUnicode entry. Its encoding table stores `0` for any glyph name it
+/// cannot resolve (`encoding_to_unicode_table`), and `to_utf8` renders that
+/// `0` sentinel as a literal U+0000 rather than dropping it. The NUL rides
+/// `output_character` -> `Glyph.text` -> `render_line` into the page text.
+/// Poppler maps unmapped glyphs to nothing, so `pdftotext` emits none on the
+/// same files. The crate is a dependency we do not patch; this guard
+/// neutralizes its sentinel at the text-layer boundary. 709 NUL bytes across
+/// 9 files in the Dec 10-11 hybrid set came from here (#6).
+fn sanitize_text_layer(mut text: String) -> String {
+    text.retain(|c| !c.is_control() || c == '\t' || c == '\n');
+    text
+}
+
 /// Extract the text layer of every page, in the page order `lopdf` reports.
 ///
 /// A page whose content stream cannot be processed yields an empty string
@@ -482,7 +501,7 @@ pub fn extract_page_text(pdf_bytes: &[u8]) -> Result<Vec<PageText>> {
         .zip(laid_out_pages)
         .map(|(page_number, lines)| PageText {
             page_number,
-            text: markdown_with_body(&lines, body),
+            text: sanitize_text_layer(markdown_with_body(&lines, body)),
         })
         .collect();
 

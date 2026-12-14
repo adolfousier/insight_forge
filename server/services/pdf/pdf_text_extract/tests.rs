@@ -8,7 +8,7 @@
 // are the actual glyph positions from the register page of
 // Windows-Doors-And-AOV-Technical-Submission.pdf.
 
-use super::{Glyph, extract_page_text, layout_lines};
+use super::{Glyph, extract_page_text, layout_lines, sanitize_text_layer};
 use crate::services::pdf::pdf_text_structure::{document_body_font_size, markdown_with_body};
 use lopdf::{Document, Object, Stream, dictionary};
 
@@ -323,4 +323,44 @@ fn extracted_text_keeps_the_paragraph_boundary_the_document_encoded() {
         text.contains("face.\n\nVehicle access"),
         "the real extractor discarded the paragraph gap: {text:?}"
     );
+}
+
+/// Issue #6: pdf_extract renders an unmapped glyph's `0` encoding sentinel as
+/// a literal U+0000, which arrives in the glyph text and rides render_line
+/// into the page. The fixture reproduces the leak (raw layout carries the
+/// NUL); the boundary guard the production path applies clears it.
+#[test]
+fn nul_in_extracted_text_is_stripped_at_the_boundary() {
+    let glyphs = run(0, "Fore\0word", 0.0, 0.0, 10.0, 6.0);
+    let raw = layout(glyphs);
+    assert!(
+        raw.contains('\0'),
+        "fixture must reproduce the NUL leak: {raw:?}"
+    );
+    let cleaned = sanitize_text_layer(raw);
+    assert!(
+        !cleaned.contains('\0'),
+        "the boundary guard left a NUL: {cleaned:?}"
+    );
+    assert!(
+        cleaned.contains("Foreword"),
+        "the reading around the NUL must survive: {cleaned:?}"
+    );
+}
+
+/// The guard's policy: tab and newline are the only controls kept; NUL and
+/// every other C0, DEL and C1 control is removed.
+#[test]
+fn sanitize_keeps_tab_and_newline_and_drops_other_controls() {
+    let input = "a\0b\tc\nd\x0be\x0cf\x1bg\x7fh".to_string();
+    assert_eq!(sanitize_text_layer(input), "ab\tc\ndefgh");
+}
+
+/// Legitimate text, including non-ASCII symbols and the tab/newline the
+/// markdown layout uses, is untouched. The guard must not eat Greek or any
+/// other real character (the en_ OCR loss in #8 is a font problem, not this).
+#[test]
+fn sanitize_leaves_clean_text_untouched() {
+    let input = "BS EN 1991-1-7\tActions\nγ = 1.35".to_string();
+    assert_eq!(sanitize_text_layer(input.clone()), input);
 }
