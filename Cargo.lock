@@ -1843,6 +1843,7 @@ dependencies = [
  "html5ever 0.29.1",
  "image",
  "lazy_static",
+ "libc",
  "log",
  "log4rs",
  "lopdf",
