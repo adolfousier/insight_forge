@@ -251,7 +251,7 @@ async fn main() -> Result<()> {
 
         // Scrape each URL.
         let mut scraped_count = 0;
-        let mut skipped_count = 0;
+        let mut skipped_urls: Vec<String> = Vec::new();
         let mut total_pages_processed: usize = 0;
         let mut total_vision_pages: usize = 0;
         let mut failed_urls: Vec<(String, String)> = Vec::new();
@@ -315,7 +315,7 @@ async fn main() -> Result<()> {
                     urls_to_scrape.len(),
                     url
                 );
-                skipped_count += 1;
+                skipped_urls.push(url.clone());
             }
         }
 
@@ -326,7 +326,7 @@ async fn main() -> Result<()> {
         info!("\n----- Scraping Summary -----");
         info!("Total URLs: {}", urls_to_scrape.len());
         info!("Scraped: {}", scraped_count);
-        info!("Skipped (already existed): {}", skipped_count);
+        info!("Skipped (already existed): {}", skipped_urls.len());
         info!("Failed: {}", failed_urls.len());
         info!("📄 Total pages processed: {}", total_pages_processed);
         info!("👁️ Pages via vision: {}", total_vision_pages);
@@ -336,6 +336,13 @@ async fn main() -> Result<()> {
         );
         info!("Total scraping time: {}", formatted_duration);
         info!("---------------------------\n");
+
+        // A bare skip count is useless feedback: it says how many were left
+        // untouched but never which. Name them here, next to the totals, so
+        // the operator does not have to scroll back through the whole batch.
+        for line in skipped_summary_lines(&skipped_urls, urls_to_scrape.len()) {
+            info!("{}", line);
+        }
 
         // The batch survived, but the failures must not disappear either:
         // list every lost URL with its cause, then exit nonzero so a rerun
@@ -396,5 +403,68 @@ async fn main() -> Result<()> {
         }
 
         Ok(())
+    }
+}
+
+/// Builds the skipped-file block for the scraping summary.
+///
+/// Returns no lines when nothing was skipped, so a clean batch stays quiet.
+/// Otherwise the header carries both counts and every skipped URL is named.
+fn skipped_summary_lines(skipped: &[String], total: usize) -> Vec<String> {
+    if skipped.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![format!(
+        "----- Skipped URLs, already existed ({} of {}) -----",
+        skipped.len(),
+        total
+    )];
+    lines.extend(skipped.iter().cloned());
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::skipped_summary_lines;
+
+    const BASE: &str = "file:///Users/adolfousierstudio/Downloads/reg-libraries/A/";
+
+    fn skipped(names: &[&str]) -> Vec<String> {
+        names.iter().map(|n| format!("{BASE}{n}")).collect()
+    }
+
+    #[test]
+    fn a_clean_batch_prints_no_skipped_block() {
+        assert!(skipped_summary_lines(&[], 28).is_empty());
+    }
+
+    #[test]
+    fn every_skipped_url_is_named_in_order() {
+        let urls = skipped(&["BS_8298-2.pdf", "BS_8298-3.pdf", "BS_8298-4.pdf"]);
+        let lines = skipped_summary_lines(&urls, 28);
+
+        assert_eq!(lines.len(), 4, "one header plus one line per skipped url");
+        assert_eq!(&lines[1..], urls.as_slice());
+    }
+
+    #[test]
+    fn the_header_carries_both_counts() {
+        let urls = skipped(&["BS_8298-2.pdf", "BS_8298-3.pdf", "BS_8298-4.pdf"]);
+        let lines = skipped_summary_lines(&urls, 28);
+
+        assert_eq!(
+            lines[0],
+            "----- Skipped URLs, already existed (3 of 28) -----"
+        );
+    }
+
+    #[test]
+    fn a_single_skip_is_still_named() {
+        let urls = skipped(&["BS_8298-2.pdf"]);
+        let lines = skipped_summary_lines(&urls, 1);
+
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].contains("(1 of 1)"));
+        assert_eq!(lines[1], urls[0]);
     }
 }
