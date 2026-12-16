@@ -6,7 +6,7 @@
 // paste. These drive the real non-tty reader; the tty cap itself is removed by
 // clearing ICANON, measured in the issue.
 
-use super::{clean_line, urls_from_reader};
+use super::{clean_line, take_complete_lines, urls_from_reader};
 use std::io::Cursor;
 
 /// The reader the piped path uses, over an in-memory block.
@@ -122,4 +122,78 @@ fn final_line_without_newline_is_kept() {
 fn empty_input_yields_no_urls() {
     assert!(parse("").is_empty());
     assert!(parse("\n\n \n").is_empty());
+}
+
+/// A terminal writes a paste in fixed-size byte chunks that land MID-LINE, not
+/// on line boundaries. The tty reader buffers across reads, so every URL must
+/// reassemble exactly no matter where the chunk edges fall.
+#[test]
+fn mid_line_byte_chunks_reassemble_every_url() {
+    let base = "file:///Users/adolfousierstudio/Downloads/reg-libraries/A/";
+    let names = [
+        "BS_EN_771-1.pdf",
+        "BS_EN_771-2.pdf",
+        "BSI_PD_6702-1.pdf",
+        "BSI_PD_6705-3.pdf",
+    ];
+    let paste: String = names.iter().map(|n| format!("{base}{n}\n")).collect();
+    let want: Vec<String> = names.iter().map(|n| format!("{base}{n}")).collect();
+
+    for chunk in [1usize, 7, 64, 256, 1024] {
+        let mut pending: Vec<u8> = Vec::new();
+        let mut got: Vec<String> = Vec::new();
+        for part in paste.as_bytes().chunks(chunk) {
+            pending.extend_from_slice(part);
+            got.extend(
+                take_complete_lines(&mut pending)
+                    .into_iter()
+                    .filter_map(|l| clean_line(&l)),
+            );
+        }
+        got.extend(clean_line(&String::from_utf8_lossy(&pending)));
+        assert_eq!(got, want, "lost or mangled a url at chunk size {chunk}");
+    }
+}
+
+/// Only complete lines are drained. A partial tail stays buffered for the next
+/// read instead of being emitted as a truncated URL.
+#[test]
+fn partial_tail_is_kept_for_the_next_read() {
+    let mut pending = b"https://a.example/one\nhttps://a.example/tw".to_vec();
+    assert_eq!(
+        take_complete_lines(&mut pending),
+        vec!["https://a.example/one"]
+    );
+    assert_eq!(pending, b"https://a.example/tw".to_vec());
+
+    pending.extend_from_slice(b"o\n");
+    assert_eq!(
+        take_complete_lines(&mut pending),
+        vec!["https://a.example/two"]
+    );
+    assert!(pending.is_empty());
+}
+
+/// The exact line reported in #9: BSI_PD_6702-1.pdf rendered on screen as
+/// "Downlo02-1.pdf". Exhaustive over every chunk boundary, so no split point
+/// can truncate or corrupt it.
+#[test]
+fn the_reported_victim_url_survives_every_chunk_boundary() {
+    let victim = "file:///Users/adolfousierstudio/Downloads/reg-libraries/A/BSI_PD_6702-1.pdf";
+    let paste = format!("{victim}\n");
+
+    for chunk in 1..=paste.len() {
+        let mut pending: Vec<u8> = Vec::new();
+        let mut got: Vec<String> = Vec::new();
+        for part in paste.as_bytes().chunks(chunk) {
+            pending.extend_from_slice(part);
+            got.extend(
+                take_complete_lines(&mut pending)
+                    .into_iter()
+                    .filter_map(|l| clean_line(&l)),
+            );
+        }
+        got.extend(clean_line(&String::from_utf8_lossy(&pending)));
+        assert_eq!(got, vec![victim.to_string()], "mangled at chunk {chunk}");
+    }
 }

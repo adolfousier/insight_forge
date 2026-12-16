@@ -99,8 +99,13 @@ fn leave_canonical_mode() -> Option<CanonicalGuard> {
 
     let mut paste_mode = original;
     paste_mode.c_lflag &= !libc::ICANON;
-    // ECHO stays on so the paste is still visible. The cost is that backspace
-    // no longer erases during this one prompt; it is restored straight after.
+    // ECHO off. The kernel echoes a paste straight back at the terminal, and
+    // that echo path is what rendered a mangled line on screen while the bytes
+    // we actually read were intact (#9). Printing the accepted URLs ourselves
+    // means what he sees is exactly what we parsed, so the display can never
+    // disagree with the data. Cost: no echo while typing, and backspace does
+    // not erase during this one prompt. Both are restored straight after.
+    paste_mode.c_lflag &= !libc::ECHO;
     paste_mode.c_cc[libc::VMIN] = 1;
     paste_mode.c_cc[libc::VTIME] = 0;
 
@@ -142,6 +147,24 @@ fn wait_for_input(timeout: i32) -> io::Result<bool> {
         }
         return Ok(ready > 0 && (pfd.revents & libc::POLLIN) != 0);
     }
+}
+
+/// Splits every complete `\n`-terminated line off the front of `pending` in one
+/// pass and drains them, leaving any partial tail in place for the next read.
+///
+/// One pass matters: draining each line off the front of the Vec as it was
+/// parsed was quadratic, and the memmove stalled the reads enough for the tty
+/// queue to overflow mid-paste.
+fn take_complete_lines(pending: &mut Vec<u8>) -> Vec<String> {
+    let mut start = 0;
+    let mut lines = Vec::new();
+    while let Some(pos) = pending[start..].iter().position(|&b| b == b'\n') {
+        let end = start + pos;
+        lines.push(String::from_utf8_lossy(&pending[start..end]).into_owned());
+        start = end + 1;
+    }
+    pending.drain(..start);
+    lines
 }
 
 /// Reads the URL block off the tty.
@@ -208,17 +231,7 @@ fn poll_url_block() -> io::Result<Vec<String>> {
         }
 
         pending.extend_from_slice(&arrived);
-
-        // One pass over the buffer. Draining each line off the front of the
-        // Vec was quadratic and stalled the reads above.
-        let mut start = 0;
-        let mut lines: Vec<String> = Vec::new();
-        while let Some(pos) = pending[start..].iter().position(|&b| b == b'\n') {
-            let end = start + pos;
-            lines.push(String::from_utf8_lossy(&pending[start..end]).into_owned());
-            start = end + 1;
-        }
-        pending.drain(..start);
+        let lines = take_complete_lines(&mut pending);
 
         if lines.is_empty() {
             if eof {
@@ -230,6 +243,9 @@ fn poll_url_block() -> io::Result<Vec<String>> {
         let mut carried_url = false;
         for line in &lines {
             if let Some(url) = clean_line(line) {
+                // ECHO is off, so this is the only thing on screen. It is the
+                // accepted URL itself, not the kernel's echo of the raw paste.
+                println!("{url}");
                 urls.push(url);
                 carried_url = true;
             }
@@ -242,6 +258,7 @@ fn poll_url_block() -> io::Result<Vec<String>> {
     }
 
     if let Some(url) = clean_line(&String::from_utf8_lossy(&pending)) {
+        println!("{url}");
         urls.push(url);
     }
 
