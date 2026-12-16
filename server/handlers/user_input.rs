@@ -5,11 +5,6 @@ use std::io::{self, BufRead};
 #[cfg(test)]
 mod tests;
 
-/// How long the URL block waits after a paste burst before deciding the paste
-/// is over. A terminal delivers a paste in one or a few writes, so this only
-/// has to outlast the gap between those writes, not a human's typing speed.
-const PASTE_IDLE_MS: i32 = 250;
-
 /// Bytes read per turn. A 300-entry file:// list is about 9 KB, so one read
 /// usually takes the whole paste.
 const CHUNK: usize = 64 * 1024;
@@ -128,30 +123,16 @@ fn read_tty_urls() -> io::Result<Vec<String>> {
     urls
 }
 
-/// Reads the URL block off the tty.
-///
-/// Two ways to finish, so both habits work:
-/// - a paste (one read carrying several lines) ends after PASTE_IDLE_MS of
-///   silence, so interior blank lines cannot cut it short;
-/// - hand typing (one line per read) still ends on a blank line, or on EOF.
-fn poll_url_block() -> io::Result<Vec<String>> {
-    let mut urls = Vec::new();
-    let mut pending: Vec<u8> = Vec::new();
-    let mut burst = false;
-    let mut chunk = [0u8; CHUNK];
-
+/// Waits for stdin to become readable. `timeout` is milliseconds, or -1 to
+/// block. Returns false on timeout, hangup or error, so the caller stops.
+fn wait_for_input(timeout: i32) -> io::Result<bool> {
     loop {
         let mut pfd = libc::pollfd {
             fd: libc::STDIN_FILENO,
             events: libc::POLLIN,
             revents: 0,
         };
-        let timeout = if burst { PASTE_IDLE_MS } else { -1 };
         let ready = unsafe { libc::poll(&mut pfd, 1, timeout) };
-
-        if ready == 0 {
-            break;
-        }
         if ready < 0 {
             let err = io::Error::last_os_error();
             if err.raw_os_error() == Some(libc::EINTR) {
@@ -159,52 +140,103 @@ fn poll_url_block() -> io::Result<Vec<String>> {
             }
             return Err(err);
         }
+        return Ok(ready > 0 && (pfd.revents & libc::POLLIN) != 0);
+    }
+}
 
-        let read = unsafe {
-            libc::read(
-                libc::STDIN_FILENO,
-                chunk.as_mut_ptr() as *mut libc::c_void,
-                chunk.len(),
-            )
-        };
-        if read < 0 {
-            let err = io::Error::last_os_error();
-            if err.raw_os_error() == Some(libc::EINTR) {
-                continue;
-            }
-            return Err(err);
-        }
-        if read == 0 {
+/// Reads the URL block off the tty.
+///
+/// It waits for the reader to finish, exactly as the canonical reader did: a
+/// blank line, Ctrl-D, or EOF. Nothing here starts on a timer. An idle timeout
+/// was tried and cut real pastes short, because a long list arrives in several
+/// reads with gaps between them, and it started the scrape before the reader
+/// had pressed enter.
+///
+/// A blank line inside a read that also carries URLs is spacing in the list,
+/// not the end of it. A read carrying nothing but blank lines is the reader
+/// pressing enter, and that finishes.
+fn poll_url_block() -> io::Result<Vec<String>> {
+    let mut urls = Vec::new();
+    let mut pending: Vec<u8> = Vec::new();
+    let mut chunk = [0u8; CHUNK];
+
+    loop {
+        if !wait_for_input(-1)? {
             break;
         }
 
-        // With ICANON off, VEOF is no longer special: Ctrl-D arrives as a
-        // literal 0x04. Honour it as end of input rather than let it travel
-        // into a URL, which is the same class of corruption as the CRLF bug.
-        let bytes = &chunk[..read as usize];
-        let ctrl_d = bytes.iter().position(|&b| b == b'\x04');
-        let kept = match ctrl_d {
-            Some(pos) => &bytes[..pos],
-            None => bytes,
-        };
-        pending.extend_from_slice(kept);
+        // Drain everything queued before parsing any of it. The tty input
+        // queue is small, and parsing between reads let it overflow mid-paste,
+        // which dropped bytes out of the middle of a URL.
+        let mut arrived: Vec<u8> = Vec::new();
+        let mut eof = false;
+        loop {
+            let read = unsafe {
+                libc::read(
+                    libc::STDIN_FILENO,
+                    chunk.as_mut_ptr() as *mut libc::c_void,
+                    chunk.len(),
+                )
+            };
+            if read < 0 {
+                let err = io::Error::last_os_error();
+                if err.raw_os_error() == Some(libc::EINTR) {
+                    continue;
+                }
+                return Err(err);
+            }
+            if read == 0 {
+                eof = true;
+                break;
+            }
 
-        let mut lines = 0;
-        while let Some(pos) = pending.iter().position(|&b| b == b'\n') {
-            let line: Vec<u8> = pending.drain(..=pos).collect();
-            let text = String::from_utf8_lossy(&line[..line.len() - 1]);
-            lines += 1;
-            match clean_line(&text) {
-                Some(url) => urls.push(url),
-                None if !burst => return Ok(urls),
-                None => {}
+            // With ICANON off, VEOF is no longer special: Ctrl-D arrives as a
+            // literal 0x04. Honour it as end of input rather than let it travel
+            // into a URL, the same class of corruption as the CRLF bug.
+            let bytes = &chunk[..read as usize];
+            match bytes.iter().position(|&b| b == b'\x04') {
+                Some(pos) => {
+                    arrived.extend_from_slice(&bytes[..pos]);
+                    eof = true;
+                }
+                None => arrived.extend_from_slice(bytes),
+            }
+
+            if eof || !wait_for_input(0)? {
+                break;
             }
         }
 
-        if lines > 1 {
-            burst = true;
+        pending.extend_from_slice(&arrived);
+
+        // One pass over the buffer. Draining each line off the front of the
+        // Vec was quadratic and stalled the reads above.
+        let mut start = 0;
+        let mut lines: Vec<String> = Vec::new();
+        while let Some(pos) = pending[start..].iter().position(|&b| b == b'\n') {
+            let end = start + pos;
+            lines.push(String::from_utf8_lossy(&pending[start..end]).into_owned());
+            start = end + 1;
         }
-        if ctrl_d.is_some() {
+        pending.drain(..start);
+
+        if lines.is_empty() {
+            if eof {
+                break;
+            }
+            continue;
+        }
+
+        let mut carried_url = false;
+        for line in &lines {
+            if let Some(url) = clean_line(line) {
+                urls.push(url);
+                carried_url = true;
+            }
+        }
+
+        // Nothing but blank lines in this read: the reader pressed enter.
+        if !carried_url || eof {
             break;
         }
     }
