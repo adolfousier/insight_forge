@@ -239,9 +239,12 @@ impl PageGraphics {
                 ));
             }
             let (hits, tokens) = readability_score(page_text);
+            let (hit_chars, alpha_chars) = readability_char_score(page_text);
             return Some(format!(
-                "text layer is unreadable: {hits}/{tokens} tokens are English words ({:.0}%)",
-                hits as f64 / tokens as f64 * 100.0
+                "text layer is unreadable: {hits}/{tokens} tokens ({:.0}%) and \
+                 {hit_chars}/{alpha_chars} characters ({:.0}%) are English words",
+                hits as f64 / tokens as f64 * 100.0,
+                hit_chars as f64 / alpha_chars as f64 * 100.0
             ));
         }
         None
@@ -283,24 +286,70 @@ pub const READABILITY_MIN_TOKENS: usize = 60;
 /// only reading, so the cut is set to miss no garble.
 pub const READABILITY_MIN_HIT_RATE: f64 = 0.50;
 
+/// Character-weighted word hit rate below which a text layer is unreadable.
+///
+/// The token rate gives one long Caesar run the same single vote as the word
+/// "the". BS EN 197-2:2000 page 28 is pure garble
+/// (`DXWRFRQWUROWHVWLQJ`, `FRQWLQXDOWHVWLQJE\WKHPDQXIDFWXUHUR`) and still
+/// scores 0.716 on tokens across 183 of them, because the short real words
+/// around the garble carry the vote. Weighted by characters it scores 0.435.
+/// Fused words behave the same way: BS EN 1993-1-6 page 67 scores 0.762 on
+/// tokens and 0.479 on characters.
+///
+/// Swept over the 1,756 text-layer pages of the delivered 94-file corpus. The
+/// highest character rate among the 12 defective pages is 0.479
+/// (BS_EN_1993-1-6 page 67); the lowest among the 458 pages of the 78 files
+/// carrying no defect is 0.581 (BS_8500-2-2023 page 13). 0.50 sits in that gap
+/// with margin on both sides: it flags 12 pages and 0 pages of the clean files.
+/// The token rate alone rejects 0 pages of the 1,756, so this term is the one
+/// doing the work on garble that keeps its word boundaries.
+///
+/// Abstains below [`READABILITY_MIN_TOKENS`] exactly as the token rate does: a
+/// short page has too few characters for this ratio to mean anything either.
+pub const READABILITY_MIN_CHAR_HIT_RATE: f64 = 0.50;
+
+/// The alphabetic tokens of a text layer: maximal runs of alphabetic characters.
+///
+/// Digits, punctuation and markdown decoration separate words without becoming
+/// tokens themselves. Both readability scores walk this one iterator, so they
+/// can never disagree about what a token is.
+fn alphabetic_tokens(page_text: &str) -> impl Iterator<Item = &str> {
+    page_text
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|token| !token.is_empty())
+}
+
 /// Count the alphabetic tokens of a text layer and how many are English words.
 ///
-/// Tokens are maximal runs of alphabetic characters, so digits, punctuation
-/// and markdown decoration separate words without becoming tokens themselves.
 /// Matching is case-insensitive against [`READABILITY_WORDS`].
 fn readability_score(page_text: &str) -> (usize, usize) {
     let mut hits = 0;
     let mut tokens = 0;
-    for token in page_text.split(|c: char| !c.is_alphabetic()) {
-        if token.is_empty() {
-            continue;
-        }
+    for token in alphabetic_tokens(page_text) {
         tokens += 1;
         if READABILITY_WORDS.contains(token.to_lowercase().as_str()) {
             hits += 1;
         }
     }
     (hits, tokens)
+}
+
+/// Count the alphabetic characters of a text layer and how many sit inside
+/// English words: `(hit_chars, alpha_chars)`.
+///
+/// Same tokens as [`readability_score`], weighted by length instead of by vote,
+/// so one long garble run cannot hide behind a crowd of short real words.
+fn readability_char_score(page_text: &str) -> (usize, usize) {
+    let mut hit_chars = 0;
+    let mut alpha_chars = 0;
+    for token in alphabetic_tokens(page_text) {
+        let len = token.chars().count();
+        alpha_chars += len;
+        if READABILITY_WORDS.contains(token.to_lowercase().as_str()) {
+            hit_chars += len;
+        }
+    }
+    (hit_chars, alpha_chars)
 }
 
 /// Characters in a text layer that no reader can read, counted.
@@ -351,16 +400,23 @@ fn unreadable_char_count(page_text: &str) -> usize {
 /// broken font map, not an absence of evidence.
 ///
 /// Otherwise `true` when the page is too short to judge (below
-/// [`READABILITY_MIN_TOKENS`]) or when at least [`READABILITY_MIN_HIT_RATE`] of
-/// its tokens are English words. `false` for a long text layer that is mostly
-/// not words: the garble a font with no ToUnicode map produces, which must not
-/// skip vision.
+/// [`READABILITY_MIN_TOKENS`]), or when at least [`READABILITY_MIN_HIT_RATE`] of
+/// its tokens AND at least [`READABILITY_MIN_CHAR_HIT_RATE`] of its alphabetic
+/// characters are English words. `false` for a long text layer that is mostly
+/// not words either way: the garble a font with no ToUnicode map produces,
+/// which must not skip vision. Both rates are needed because a long garble run
+/// is one token but hundreds of characters.
 pub fn text_is_readable(page_text: &str) -> bool {
     if unreadable_char_count(page_text) > 0 {
         return false;
     }
     let (hits, tokens) = readability_score(page_text);
-    tokens < READABILITY_MIN_TOKENS || hits as f64 / tokens as f64 >= READABILITY_MIN_HIT_RATE
+    if tokens < READABILITY_MIN_TOKENS {
+        return true;
+    }
+    let (hit_chars, alpha_chars) = readability_char_score(page_text);
+    hits as f64 / tokens as f64 >= READABILITY_MIN_HIT_RATE
+        && hit_chars as f64 / alpha_chars as f64 >= READABILITY_MIN_CHAR_HIT_RATE
 }
 
 /// The caption of a figure labelled on this page, trimmed, or `None` when the

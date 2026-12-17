@@ -12,9 +12,9 @@
 use lopdf::{Document, Object, Stream, dictionary};
 
 use super::{
-    MIN_IMAGE_BPP, PageGraphics, READABILITY_MIN_HIT_RATE, READABILITY_MIN_TOKENS,
-    VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN, page_graphics, readability_score,
-    text_is_readable,
+    MIN_IMAGE_BPP, PageGraphics, READABILITY_MIN_CHAR_HIT_RATE, READABILITY_MIN_HIT_RATE,
+    READABILITY_MIN_TOKENS, TEXT_ONLY_MIN_CHARS, VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN,
+    page_graphics, readability_char_score, readability_score, text_is_readable,
 };
 
 /// Page side in points. 100x100 makes coverage arithmetic exact.
@@ -675,4 +675,113 @@ fn every_unreadable_class_fails_even_below_the_token_floor() {
     // ordinary prose still passes.
     assert!(text_is_readable("a\tb\nc\rd"));
     assert!(text_is_readable(READABLE_PROSE));
+}
+
+/// One fused Caesar-shifted run: the readable fixture shifted three places with
+/// every separator removed, so it is a single 329-character token that is not a
+/// word. The shape BS EN 197-2:2000 page 28 carries.
+fn caesar_run() -> String {
+    caesar_shift(READABLE_PROSE, 3)
+        .chars()
+        .filter(|c| c.is_ascii_alphabetic())
+        .collect()
+}
+
+#[test]
+fn long_garble_run_hides_in_the_token_vote_but_not_the_character_vote() {
+    let run = caesar_run();
+    assert_eq!(run.chars().count(), 329, "fixture run changed length");
+    assert_eq!(readability_score(&run), (0, 1), "run is not one unknown token");
+
+    // 100 tokens of real prose-shaped text, then the run. The run is ONE more
+    // token, so the token rate barely moves: 90/101 = 0.891, well above the
+    // 0.50 floor. By characters it is 270/629 = 0.429, well below it. This is
+    // BS EN 197-2:2000 page 28, which measures 0.716 on tokens and 0.435 on
+    // characters and was skipped as a text-only page.
+    let page = format!("{} {run}", mixed_tokens(90, 10));
+    let (hits, tokens) = readability_score(&page);
+    assert_eq!((hits, tokens), (90, 101));
+    let (hit_chars, alpha_chars) = readability_char_score(&page);
+    assert_eq!((hit_chars, alpha_chars), (270, 629));
+    assert!(
+        hits as f64 / tokens as f64 >= READABILITY_MIN_HIT_RATE,
+        "the token term now catches this fixture, so it no longer proves the \
+         character term is the one doing the work"
+    );
+    assert!(
+        (hit_chars as f64 / alpha_chars as f64) < READABILITY_MIN_CHAR_HIT_RATE,
+        "fixture is not garble by characters: {hit_chars}/{alpha_chars}"
+    );
+    assert!(
+        !text_is_readable(&page),
+        "a long Caesar run hid behind the token vote and skipped vision"
+    );
+
+    let blank = PageGraphics::default();
+    assert!(!blank.carries_only_text(&page), "garble page skipped vision");
+    let reason = blank
+        .vision_reason(&page)
+        .expect("garble must name a reason to keep vision");
+    assert!(
+        reason.contains("270/629 characters"),
+        "reason does not name the character rate: {reason}"
+    );
+}
+
+#[test]
+fn both_rate_terms_abstain_below_the_token_floor() {
+    // Ten unknown tokens: both rates are 0.0, and the page is still too short
+    // to judge. Neither term may guess here.
+    let short = mixed_tokens(0, 10);
+    let (hits, tokens) = readability_score(&short);
+    assert_eq!(hits, 0);
+    assert!(tokens < READABILITY_MIN_TOKENS, "fixture too long: {tokens}");
+    let (hit_chars, alpha_chars) = readability_char_score(&short);
+    assert_eq!((hit_chars, alpha_chars), (0, 30));
+    assert!(text_is_readable(&short), "a short page was judged on rates");
+
+    // The whole 329-character garble run on its own is ONE token. Both rates
+    // are 0.0 and it still abstains: length in characters is not length in
+    // tokens, and the abstention is counted in tokens for both terms.
+    let run = caesar_run();
+    assert!(
+        run.chars().count() > TEXT_ONLY_MIN_CHARS,
+        "fixture run is shorter than the character floor"
+    );
+    assert_eq!(readability_score(&run).1, 1);
+    assert_eq!(readability_char_score(&run), (0, 329));
+    assert!(
+        text_is_readable(&run),
+        "a one-token page was judged on rates despite its length"
+    );
+}
+
+#[test]
+fn character_rate_threshold_is_inclusive_at_the_cut() {
+    // A 180-character unknown run beside 60 copies of "the": 61 tokens, so the
+    // token rate is 60/61 and passes. The character rate is exactly 180/360.
+    let long_miss = "xqz".repeat(60);
+    assert_eq!(long_miss.chars().count(), 180);
+    let at_cut = format!("{} {long_miss}", mixed_tokens(60, 0));
+    let (hits, tokens) = readability_score(&at_cut);
+    assert_eq!((hits, tokens), (60, 61));
+    let (hit_chars, alpha_chars) = readability_char_score(&at_cut);
+    assert_eq!((hit_chars, alpha_chars), (180, 360));
+    assert!(
+        text_is_readable(&at_cut),
+        "text exactly at the character-rate cut was called unreadable"
+    );
+
+    // One fewer real word: 60 tokens exactly, token rate 59/60 still passes,
+    // character rate 177/357 = 0.4958 fails. Only the character term rejects it.
+    let below_cut = format!("{} {long_miss}", mixed_tokens(59, 0));
+    let (hits, tokens) = readability_score(&below_cut);
+    assert_eq!((hits, tokens), (59, 60));
+    assert!(hits as f64 / tokens as f64 >= READABILITY_MIN_HIT_RATE);
+    let (hit_chars, alpha_chars) = readability_char_score(&below_cut);
+    assert_eq!((hit_chars, alpha_chars), (177, 357));
+    assert!(
+        !text_is_readable(&below_cut),
+        "text one word below the character-rate cut was trusted"
+    );
 }
