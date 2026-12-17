@@ -462,7 +462,7 @@ fn render_line(runs: &mut [Run]) -> (String, Vec<Cell>) {
 /// same files. The crate is a dependency we do not patch; this guard
 /// neutralizes its sentinel at the text-layer boundary. 709 NUL bytes across
 /// 9 files in the Dec 10-11 hybrid set came from here (#6).
-fn sanitize_text_layer(mut text: String) -> String {
+pub(crate) fn sanitize_text_layer(mut text: String) -> String {
     text.retain(|c| !c.is_control() || c == '\t' || c == '\n');
     text
 }

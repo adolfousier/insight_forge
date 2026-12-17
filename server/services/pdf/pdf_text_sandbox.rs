@@ -34,6 +34,7 @@
 
 use crate::services::pdf::pdf_page_graphics::measure_page;
 use crate::services::pdf::pdf_page_reading::{PageReading, read_pages};
+use crate::services::pdf::pdf_text_extract::sanitize_text_layer;
 use log::{LevelFilter, debug, info, warn};
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
@@ -89,6 +90,33 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
 #[derive(Debug, Serialize, Deserialize)]
 struct SandboxOutput {
     pages: Vec<PageReading>,
+}
+
+/// Decode a child's stdout into page readings, with the control-character
+/// guard applied. The one door every child mode's output crosses.
+///
+/// `extract_page_text` already sanitizes the layer it produces, so the primary
+/// child arrives clean. The pdftotext fallback does not: it copies poppler's
+/// stdout straight into `PageReading.text`, and poppler emits a font's unmapped
+/// codes verbatim. `pdftotext BS_EN_13670-2009.pdf -` yields 112 U+0003 in the
+/// contents dot leaders, and all 112 reached the delivered markdown, because
+/// that file is one the primary child died on and the fallback read (#6's
+/// guard, second path).
+///
+/// The guard lives here rather than in each child so a fourth extraction mode
+/// cannot forget it. The bug class is "a new producer skipped the boundary";
+/// this is the boundary every producer's output crosses, so the class is closed
+/// rather than the one instance patched.
+///
+/// Private-use glyphs are deliberately kept. They are the evidence the
+/// readability gate needs to send the page to vision: stripping them here would
+/// hide the broken font map and ship a page whose symbols are silently missing.
+fn decode_child_pages(stdout: &[u8]) -> Result<Vec<PageReading>, serde_json::Error> {
+    let mut parsed: SandboxOutput = serde_json::from_slice(stdout)?;
+    for page in &mut parsed.pages {
+        page.text = sanitize_text_layer(std::mem::take(&mut page.text));
+    }
+    Ok(parsed.pages)
 }
 
 /// The outcome of asking what a document's pages say and draw.
@@ -256,8 +284,8 @@ impl PdfTextSandbox {
         let stderr = stderr.trim();
 
         match output.status.code() {
-            Some(0) => match serde_json::from_slice::<SandboxOutput>(&output.stdout) {
-                Ok(parsed) => PdfReading::Read(parsed.pages),
+            Some(0) => match decode_child_pages(&output.stdout) {
+                Ok(pages) => PdfReading::Read(pages),
                 Err(e) => {
                     // Reached if anything else ever writes to the child's
                     // stdout. The happy-path test is the standing guard.
@@ -525,3 +553,6 @@ pub fn run_extract_graphics_child() -> ! {
 
     emit_pages_or_die(pages);
 }
+
+#[cfg(test)]
+mod tests;
