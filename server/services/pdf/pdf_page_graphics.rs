@@ -296,13 +296,15 @@ pub const READABILITY_MIN_HIT_RATE: f64 = 0.50;
 /// Fused words behave the same way: BS EN 1993-1-6 page 67 scores 0.762 on
 /// tokens and 0.479 on characters.
 ///
-/// Swept over the 1,756 text-layer pages of the delivered 94-file corpus. The
-/// highest character rate among the 12 defective pages is 0.479
-/// (BS_EN_1993-1-6 page 67); the lowest among the 458 pages of the 78 files
-/// carrying no defect is 0.581 (BS_8500-2-2023 page 13). 0.50 sits in that gap
-/// with margin on both sides: it flags 12 pages and 0 pages of the clean files.
-/// The token rate alone rejects 0 pages of the 1,756, so this term is the one
-/// doing the work on garble that keeps its word boundaries.
+/// Swept over the 1,756 text-layer pages of the 30 hybrid-labelled files in the
+/// delivered corpus. That corpus holds 93 markdown files; the other 62 carry no
+/// labelled reading blocks, so this census does not measure them. The highest
+/// character rate among the 12 defective pages is 0.479 (BS_EN_1993-1-6 page
+/// 67); the lowest among the 458 pages of the 14 files carrying no defect is
+/// 0.581 (BS_8500-2-2023 page 13). 0.50 sits in that gap with margin on both
+/// sides: it flags 12 pages and 0 pages of the clean files. The token rate alone
+/// rejects 0 pages of the 1,756, so this term is the one doing the work on
+/// garble that keeps its word boundaries.
 ///
 /// Abstains below [`READABILITY_MIN_TOKENS`] exactly as the token rate does: a
 /// short page has too few characters for this ratio to mean anything either.
@@ -365,8 +367,9 @@ fn readability_char_score(page_text: &str) -> (usize, usize) {
 /// The word-hit-rate score cannot see any of them. It tokenizes on
 /// `!char::is_alphabetic()`, and none of these codepoints is alphabetic, so
 /// they are separators: they contribute zero tokens and zero misses. Measured
-/// on the 1,756 text-layer pages of the delivered 94-file corpus, 261 pages
-/// across 16 files carry them and **261 of 261 pass the hit-rate gate**.
+/// on the 1,756 text-layer pages of the 30 hybrid-labelled files in the
+/// delivered corpus, 261 pages across 16 files carry them and **261 of 261 pass
+/// the hit-rate gate**.
 /// BS_8500-1-2015 page 53 holds 80 private-use glyphs and still scores 0.599.
 ///
 /// Zero tolerance is the measured budget, not a guess. A false positive costs
