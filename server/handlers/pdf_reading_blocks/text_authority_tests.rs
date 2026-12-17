@@ -120,3 +120,21 @@ fn no_layer_or_empty_leaves_vision_alone() {
 fn short_layer_abstains_and_keeps_authority() {
     assert!(text_layer_authoritative(Some("Scope"), born_digital()));
 }
+
+/// The 261-page regression. A born-digital layer carrying private-use glyphs
+/// scores readable: the glyphs are not alphabetic, so the word score treats
+/// them as separators and never counts them. BS 8500-1:2015 page 66 is the
+/// shape, six glyphs the font could not map (U+EA01 to U+EA04) on a page that
+/// draws nothing, scoring 362 tokens at 0.945. Any private-use codepoint must
+/// take authority away: vision reads the sheet, not a layer with holes in it.
+#[test]
+fn private_use_glyphs_take_authority_from_a_born_digital_layer() {
+    let tofu = format!("{READABLE} \u{f0b7}");
+    assert!(text_is_readable(READABLE), "fixture is not readable");
+    assert!(!text_is_readable(&tofu), "the private-use glyph was trusted");
+    assert!(!text_layer_authoritative(Some(&tofu), born_digital()));
+
+    // The corpus's own codepoint, on the same born-digital page.
+    let measured = format!("{READABLE} \u{ea03}");
+    assert!(!text_layer_authoritative(Some(&measured), born_digital()));
+}

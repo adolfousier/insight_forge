@@ -608,3 +608,71 @@ fn readability_threshold_is_inclusive_at_the_cut() {
         "text one word below the hit-rate cut was trusted"
     );
 }
+
+#[test]
+fn unreadable_characters_fail_the_gate_the_word_score_cannot_see() {
+    // 100 tokens, 90 of them English words: comfortably readable, and long
+    // enough that the score judges rather than abstains.
+    let clean = mixed_tokens(90, 10);
+    let (hits, tokens) = readability_score(&clean);
+    assert_eq!((hits, tokens), (90, 100), "fixture is not 90/100");
+    assert!(text_is_readable(&clean));
+
+    // The same page carrying the six private-use glyphs BS 8500-1:2015 page 66
+    // leaves behind (U+EA01, U+EA02, U+EA03 twice, U+EA04 twice). None is
+    // alphabetic, so each is a token separator: the word score is identical to
+    // the digit and still calls the page readable. That page measures 362
+    // tokens at 0.945, and it is the blindness this term exists to close.
+    let tofu = format!("{clean} \u{ea01} \u{ea02} \u{ea03} \u{ea03} \u{ea04} \u{ea04}");
+    assert_eq!(
+        readability_score(&tofu),
+        (hits, tokens),
+        "the word score saw the private-use glyphs, so this test no longer \
+         proves it is blind to them"
+    );
+    assert!(
+        !text_is_readable(&tofu),
+        "a layer carrying private-use glyphs was trusted as the sole reading"
+    );
+
+    let blank = PageGraphics::default();
+    assert!(
+        !blank.carries_only_text(&tofu),
+        "a page of tofu skipped the vision call"
+    );
+    let reason = blank
+        .vision_reason(&tofu)
+        .expect("tofu must name a reason to keep vision");
+    assert!(
+        reason.contains("6 characters no reader can read"),
+        "reason does not count the glyphs: {reason}"
+    );
+}
+
+#[test]
+fn every_unreadable_class_fails_even_below_the_token_floor() {
+    // One character is far below READABILITY_MIN_TOKENS, so the word score
+    // abstains on all of these. They are positive evidence of a broken font
+    // map, not an absence of evidence, so the term still fails them.
+    for (label, text) in [
+        ("private use, BMP", "\u{e000}"),
+        ("private use, plane 15", "\u{f0000}"),
+        ("private use, plane 16", "\u{100000}"),
+        ("control", "\u{3}"),
+        ("replacement character", "\u{fffd}"),
+    ] {
+        let (_, tokens) = readability_score(text);
+        assert_eq!(tokens, 0, "{label} scored a token: {tokens}");
+        assert!(!text_is_readable(text), "{label} was trusted");
+    }
+
+    // Range edges. The last BMP private-use codepoint is garbage; the first
+    // CJK compatibility ideograph after it is a real character.
+    assert!(!text_is_readable("\u{f8ff}"), "top of the BMP PUA was trusted");
+    assert!(text_is_readable("\u{f900}"), "a real ideograph was rejected");
+
+    // The three controls markdown legitimately carries are not garbage, and
+    // ordinary prose still passes.
+    assert!(text_is_readable("a\tb\nc\rd"));
+    assert!(text_is_readable(READABLE_PROSE));
+}

@@ -186,6 +186,12 @@ impl PageGraphics {
     /// vision call, a false negative leaves unreadable text as the only
     /// reading, so the term abstains below [`READABILITY_MIN_TOKENS`] tokens
     /// rather than guess on a short page.
+    ///
+    /// The same term also fails a layer carrying characters no reader can
+    /// read: private-use glyphs, stray controls, U+FFFD. Those are invisible to
+    /// the word score (they are not alphabetic, so they are token separators),
+    /// and they are positive evidence of a broken font map rather than an
+    /// absence of evidence, so that half never abstains on a short page.
     pub fn carries_only_text(&self, page_text: &str) -> bool {
         page_text.trim().chars().count() >= TEXT_ONLY_MIN_CHARS
             && figure_caption(page_text).is_none()
@@ -225,6 +231,13 @@ impl PageGraphics {
             return Some(format!("text layer holds only {} chars", text_len));
         }
         if !text_is_readable(page_text) {
+            let unreadable = unreadable_char_count(page_text);
+            if unreadable > 0 {
+                return Some(format!(
+                    "text layer is unreadable: {unreadable} characters no reader can read \
+                     (private-use glyphs, controls or replacement chars)"
+                ));
+            }
             let (hits, tokens) = readability_score(page_text);
             return Some(format!(
                 "text layer is unreadable: {hits}/{tokens} tokens are English words ({:.0}%)",
@@ -290,13 +303,62 @@ fn readability_score(page_text: &str) -> (usize, usize) {
     (hits, tokens)
 }
 
+/// Characters in a text layer that no reader can read, counted.
+///
+/// Three classes, all of them positive evidence that the layer is not a
+/// faithful reading of the sheet:
+///
+///   * private use (Unicode category Co), the shape a font with no ToUnicode
+///     map leaves behind when the extractor cannot resolve a glyph name;
+///   * control characters (Cc) other than tab, newline and carriage return;
+///   * U+FFFD REPLACEMENT CHARACTER.
+///
+/// The word-hit-rate score cannot see any of them. It tokenizes on
+/// `!char::is_alphabetic()`, and none of these codepoints is alphabetic, so
+/// they are separators: they contribute zero tokens and zero misses. Measured
+/// on the 1,756 text-layer pages of the delivered 94-file corpus, 261 pages
+/// across 16 files carry them and **261 of 261 pass the hit-rate gate**.
+/// BS_8500-1-2015 page 53 holds 80 private-use glyphs and still scores 0.599.
+///
+/// Zero tolerance is the measured budget, not a guess. A false positive costs
+/// one vision call; a false negative ships a page whose symbols are gone. On
+/// this corpus the term costs 204 vision calls that the skip gate previously
+/// avoided (of 1,353 skipped pages) and takes text authority away on 57 pages
+/// that already went to vision, so no extra call there.
+fn unreadable_char_count(page_text: &str) -> usize {
+    page_text
+        .chars()
+        .filter(|c| {
+            // The three controls markdown legitimately carries.
+            if matches!(c, '\t' | '\n' | '\r') {
+                return false;
+            }
+            if c.is_control() || *c == '\u{fffd}' {
+                return true;
+            }
+            // Co: the BMP private-use area and planes 15 and 16.
+            matches!(c, '\u{e000}'..='\u{f8ff}')
+                || matches!(c, '\u{f0000}'..='\u{ffffd}')
+                || matches!(c, '\u{100000}'..='\u{10fffd}')
+        })
+        .count()
+}
+
 /// Is the text layer readable enough to be the page's sole reading?
 ///
-/// `true` when the page is too short to judge (below [`READABILITY_MIN_TOKENS`])
-/// or when at least [`READABILITY_MIN_HIT_RATE`] of its tokens are English
-/// words. `false` only for a long text layer that is mostly not words: the
-/// garble a font with no ToUnicode map produces, which must not skip vision.
+/// `false` when the layer carries any character no reader can read
+/// ([`unreadable_char_count`]), whatever its word score: that is evidence of a
+/// broken font map, not an absence of evidence.
+///
+/// Otherwise `true` when the page is too short to judge (below
+/// [`READABILITY_MIN_TOKENS`]) or when at least [`READABILITY_MIN_HIT_RATE`] of
+/// its tokens are English words. `false` for a long text layer that is mostly
+/// not words: the garble a font with no ToUnicode map produces, which must not
+/// skip vision.
 pub fn text_is_readable(page_text: &str) -> bool {
+    if unreadable_char_count(page_text) > 0 {
+        return false;
+    }
     let (hits, tokens) = readability_score(page_text);
     tokens < READABILITY_MIN_TOKENS || hits as f64 / tokens as f64 >= READABILITY_MIN_HIT_RATE
 }
