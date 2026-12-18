@@ -131,7 +131,10 @@ fn short_layer_abstains_and_keeps_authority() {
 fn private_use_glyphs_take_authority_from_a_born_digital_layer() {
     let tofu = format!("{READABLE} \u{f0b7}");
     assert!(text_is_readable(READABLE), "fixture is not readable");
-    assert!(!text_is_readable(&tofu), "the private-use glyph was trusted");
+    assert!(
+        !text_is_readable(&tofu),
+        "the private-use glyph was trusted"
+    );
     assert!(!text_layer_authoritative(Some(&tofu), born_digital()));
 
     // The corpus's own codepoint, on the same born-digital page.

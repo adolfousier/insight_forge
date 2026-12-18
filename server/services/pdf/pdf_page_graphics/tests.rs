@@ -668,8 +668,14 @@ fn every_unreadable_class_fails_even_below_the_token_floor() {
 
     // Range edges. The last BMP private-use codepoint is garbage; the first
     // CJK compatibility ideograph after it is a real character.
-    assert!(!text_is_readable("\u{f8ff}"), "top of the BMP PUA was trusted");
-    assert!(text_is_readable("\u{f900}"), "a real ideograph was rejected");
+    assert!(
+        !text_is_readable("\u{f8ff}"),
+        "top of the BMP PUA was trusted"
+    );
+    assert!(
+        text_is_readable("\u{f900}"),
+        "a real ideograph was rejected"
+    );
 
     // The three controls markdown legitimately carries are not garbage, and
     // ordinary prose still passes.
@@ -691,7 +697,11 @@ fn caesar_run() -> String {
 fn long_garble_run_hides_in_the_token_vote_but_not_the_character_vote() {
     let run = caesar_run();
     assert_eq!(run.chars().count(), 329, "fixture run changed length");
-    assert_eq!(readability_score(&run), (0, 1), "run is not one unknown token");
+    assert_eq!(
+        readability_score(&run),
+        (0, 1),
+        "run is not one unknown token"
+    );
 
     // 100 tokens of real prose-shaped text, then the run. The run is ONE more
     // token, so the token rate barely moves: 90/101 = 0.891, well above the
@@ -718,7 +728,10 @@ fn long_garble_run_hides_in_the_token_vote_but_not_the_character_vote() {
     );
 
     let blank = PageGraphics::default();
-    assert!(!blank.carries_only_text(&page), "garble page skipped vision");
+    assert!(
+        !blank.carries_only_text(&page),
+        "garble page skipped vision"
+    );
     let reason = blank
         .vision_reason(&page)
         .expect("garble must name a reason to keep vision");
@@ -735,7 +748,10 @@ fn both_rate_terms_abstain_below_the_token_floor() {
     let short = mixed_tokens(0, 10);
     let (hits, tokens) = readability_score(&short);
     assert_eq!(hits, 0);
-    assert!(tokens < READABILITY_MIN_TOKENS, "fixture too long: {tokens}");
+    assert!(
+        tokens < READABILITY_MIN_TOKENS,
+        "fixture too long: {tokens}"
+    );
     let (hit_chars, alpha_chars) = readability_char_score(&short);
     assert_eq!((hit_chars, alpha_chars), (0, 30));
     assert!(text_is_readable(&short), "a short page was judged on rates");
