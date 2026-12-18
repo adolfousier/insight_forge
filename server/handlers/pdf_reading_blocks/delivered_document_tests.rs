@@ -132,7 +132,10 @@ fn the_page_number_goes_with_the_instruction() {
 #[test]
 fn the_marker_is_the_shape_the_vision_client_has_always_stamped() {
     assert_eq!(page_marker(1, 26, "BS_8298-3"), "--PAGE 1/26 - BS_8298-3--");
-    assert_eq!(page_marker(14, 26, "BS_8298-3"), "--PAGE 14/26 - BS_8298-3--");
+    assert_eq!(
+        page_marker(14, 26, "BS_8298-3"),
+        "--PAGE 14/26 - BS_8298-3--"
+    );
 }
 
 /// The vision client trims trailing dots and uppercases the name. A cached
@@ -148,7 +151,10 @@ fn the_marker_name_is_trimmed_and_uppercased_like_the_vision_client() {
 fn a_text_only_page_carries_a_marker_too() {
     let block = text_only_reading_block(2, "Pit Depth 4475");
     let delivered = without_reading_labels(&block);
-    assert!(!delivered.contains("--PAGE"), "the block itself carries none");
+    assert!(
+        !delivered.contains("--PAGE"),
+        "the block itself carries none"
+    );
     let page = format!("{}\n\n{}", delivered, page_marker(2, 26, "BS_8298-3"));
     assert!(page.ends_with("--PAGE 2/26 - BS_8298-3--"));
     assert!(page.contains("Pit Depth 4475"));
@@ -194,7 +200,10 @@ fn a_document_line_that_only_looks_like_a_marker_survives() {
 /// A reading with no marker is not copied.
 #[test]
 fn a_reading_with_no_marker_is_borrowed_not_copied() {
-    assert!(matches!(without_page_marker("plain text\n"), Cow::Borrowed(_)));
+    assert!(matches!(
+        without_page_marker("plain text\n"),
+        Cow::Borrowed(_)
+    ));
 }
 
 /// A page whose vision call failed after every retry still says which page it

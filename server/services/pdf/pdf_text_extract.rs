@@ -559,12 +559,7 @@ fn ligature_letters(c: char) -> Option<&'static str> {
 fn is_exotic_space(c: char) -> bool {
     matches!(
         c,
-        '\u{00a0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200a}'
-            | '\u{202f}'
-            | '\u{205f}'
-            | '\u{3000}'
+        '\u{00a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{202f}' | '\u{205f}' | '\u{3000}'
     )
 }
 

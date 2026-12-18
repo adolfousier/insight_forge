@@ -879,11 +879,17 @@ fn licence_notice_removal_keeps_the_prose_around_it() {
     assert_eq!(scored_ihs.matches(prose).count(), 2);
 
     // No notice: the layer comes back untouched, without a copy.
-    assert!(matches!(without_licence_notice(prose), std::borrow::Cow::Borrowed(_)));
+    assert!(matches!(
+        without_licence_notice(prose),
+        std::borrow::Cow::Borrowed(_)
+    ));
 }
 
 #[test]
 fn licence_notice_with_no_terminator_costs_only_its_own_line() {
     let page = "prose one\nCopyright British Standards Institution\nprose two\n";
-    assert_eq!(without_licence_notice(page).as_ref(), "prose one\n\nprose two\n");
+    assert_eq!(
+        without_licence_notice(page).as_ref(),
+        "prose one\n\nprose two\n"
+    );
 }

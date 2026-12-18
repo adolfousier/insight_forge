@@ -433,7 +433,10 @@ fn a_lettered_item_with_prose_keeps_its_bullet() {
     // so the marker-column rule cannot swallow the footnote list below a table.
     let lines = vec![
         prose("The footnotes apply:", 8.0),
-        prose("A) The three digit designation includes all sub-categories.", 8.0),
+        prose(
+            "A) The three digit designation includes all sub-categories.",
+            8.0,
+        ),
     ];
 
     assert_eq!(
@@ -755,7 +758,10 @@ fn a_control_only_line_is_not_a_heading_at_any_size() {
     ];
     let out = markdown(&lines);
 
-    assert!(!out.contains('#'), "no marker for a line with no text: {out}");
+    assert!(
+        !out.contains('#'),
+        "no marker for a line with no text: {out}"
+    );
 }
 
 /// The guard must not eat a heading that has real text alongside the NULs.
@@ -771,7 +777,10 @@ fn a_heading_with_real_text_beside_nuls_keeps_its_words() {
     ];
     let out = markdown(&lines);
 
-    assert!(out.contains("## BSI"), "the visible text keeps its heading: {out}");
+    assert!(
+        out.contains("## BSI"),
+        "the visible text keeps its heading: {out}"
+    );
 }
 
 // --- bullet decoration ------------------------------------------------------
@@ -790,8 +799,14 @@ fn a_run_of_bullets_with_no_words_is_not_a_heading() {
     ];
     let out = markdown(&lines);
 
-    assert!(!out.contains('•'), "decoration must not reach the reader: {out}");
-    assert!(!out.contains('#'), "decoration must not earn a heading: {out}");
+    assert!(
+        !out.contains('•'),
+        "decoration must not reach the reader: {out}"
+    );
+    assert!(
+        !out.contains('#'),
+        "decoration must not earn a heading: {out}"
+    );
 }
 
 /// The same cover carries `••   • • •`. Spaces between the glyphs do not make
@@ -807,7 +822,10 @@ fn a_spaced_bullet_run_is_decoration_too() {
     ];
     let out = markdown(&lines);
 
-    assert!(!out.contains('•'), "a spaced run is still decoration: {out}");
+    assert!(
+        !out.contains('•'),
+        "a spaced run is still decoration: {out}"
+    );
 }
 
 /// A single bullet is ambiguous: the layout can put a list marker on its own
@@ -824,7 +842,10 @@ fn a_single_bullet_line_is_left_alone() {
     ];
     let out = markdown(&lines);
 
-    assert!(out.contains('•'), "a lone bullet may be a list marker: {out}");
+    assert!(
+        out.contains('•'),
+        "a lone bullet may be a list marker: {out}"
+    );
 }
 
 /// Words make it content, whatever the marker looks like.
@@ -833,5 +854,8 @@ fn a_bullet_run_followed_by_words_is_content() {
     let lines = vec![prose("•• Fire resistance", 8.0)];
     let out = markdown(&lines);
 
-    assert!(out.contains("Fire resistance"), "the words must survive: {out}");
+    assert!(
+        out.contains("Fire resistance"),
+        "the words must survive: {out}"
+    );
 }
