@@ -733,7 +733,10 @@ fn a_table_caption_outranks_the_other_reasons_in_the_log() {
     let reason = drawn
         .vision_reason(&page)
         .expect("a table caption needs a vision call");
-    assert!(reason.starts_with("the text layer captions a table"), "{reason}");
+    assert!(
+        reason.starts_with("the text layer captions a table"),
+        "{reason}"
+    );
     assert_eq!(
         blank().vision_reason(&page).unwrap(),
         drawn.vision_reason(&page).unwrap()

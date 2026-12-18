@@ -625,8 +625,7 @@ fn is_table_caption(line: &str) -> bool {
     let line = line.trim_start();
     // `table` is tried first so that `Tables 7 and 8` is left as `s 7 ...`
     // and fails the label check below.
-    let Some(rest) = strip_prefix_ci(line, "table").or_else(|| strip_prefix_ci(line, "tab"))
-    else {
+    let Some(rest) = strip_prefix_ci(line, "table").or_else(|| strip_prefix_ci(line, "tab")) else {
         return false;
     };
     let rest = rest.strip_prefix('.').unwrap_or(rest);

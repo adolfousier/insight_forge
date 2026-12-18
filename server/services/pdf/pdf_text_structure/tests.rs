@@ -27,12 +27,7 @@ fn line(text: &str, font_size: f64, cells: &[(f64, f64, &str)]) -> LaidOutLine {
 }
 
 /// One laid-out line on a measured baseline, for the column re-read.
-fn line_at(
-    text: &str,
-    font_size: f64,
-    cross: f64,
-    cells: &[(f64, f64, &str)],
-) -> LaidOutLine {
+fn line_at(text: &str, font_size: f64, cross: f64, cells: &[(f64, f64, &str)]) -> LaidOutLine {
     LaidOutLine {
         cross,
         ..line(text, font_size, cells)
@@ -445,7 +440,9 @@ fn a_sentence_set_above_the_body_is_not_a_heading() {
     assert!(!out.contains("## It presents the UK view"), "{out}");
     assert!(!out.contains("## It is incorporated"), "{out}");
     assert!(
-        out.contains("\nBSI is the independent national body responsible for preparing British Standards.\n"),
+        out.contains(
+            "\nBSI is the independent national body responsible for preparing British Standards.\n"
+        ),
         "the sentence did not survive as prose: {out}"
     );
 }
@@ -1045,8 +1042,16 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             7.68,
             343.64,
             &[
-                (65.81, 307.94, "British Standards are updated by amendment or revision. Users of British"),
-                (326.93, 555.09, "BSI provides a wide range of information on national, European and"),
+                (
+                    65.81,
+                    307.94,
+                    "British Standards are updated by amendment or revision. Users of British",
+                ),
+                (
+                    326.93,
+                    555.09,
+                    "BSI provides a wide range of information on national, European and",
+                ),
             ],
         ),
         line_at(
@@ -1054,8 +1059,16 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             7.68,
             352.64,
             &[
-                (65.81, 307.91, "Standards should make sure that they possess the latest amendments or"),
-                (326.93, 467.98, "international standards through its Library."),
+                (
+                    65.81,
+                    307.91,
+                    "Standards should make sure that they possess the latest amendments or",
+                ),
+                (
+                    326.93,
+                    467.98,
+                    "international standards through its Library.",
+                ),
             ],
         ),
         line_at(
@@ -1064,7 +1077,11 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             361.64,
             &[
                 (65.81, 93.99, "editions."),
-                (326.93, 569.91, "Various BSI electronic information services are also available which give"),
+                (
+                    326.93,
+                    569.91,
+                    "Various BSI electronic information services are also available which give",
+                ),
             ],
         ),
         line_at(
@@ -1072,8 +1089,16 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             7.68,
             373.47,
             &[
-                (65.81, 305.88, "It is the constant aim of BSI to improve the quality of our products and"),
-                (326.93, 571.04, "details on all its products and services. Contact the Information Centre."),
+                (
+                    65.81,
+                    305.88,
+                    "It is the constant aim of BSI to improve the quality of our products and",
+                ),
+                (
+                    326.93,
+                    571.04,
+                    "details on all its products and services. Contact the Information Centre.",
+                ),
             ],
         ),
         line_at(
@@ -1081,7 +1106,11 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             7.68,
             382.47,
             &[
-                (65.81, 287.71, "services. We would be grateful if anyone finding an inaccuracy or"),
+                (
+                    65.81,
+                    287.71,
+                    "services. We would be grateful if anyone finding an inaccuracy or",
+                ),
                 (326.93, 417.10, "Tel: +44 (0)20 8996 7111"),
             ],
         ),
@@ -1090,17 +1119,27 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             7.68,
             391.47,
             &[
-                (65.81, 313.83, "ambiguity while using this British Standard would inform the Secretary of"),
-                (326.93, 522.23, "Fax: +44 (0)20 8996 7048 Email: info@bsigroup.com"),
+                (
+                    65.81,
+                    313.83,
+                    "ambiguity while using this British Standard would inform the Secretary of",
+                ),
+                (
+                    326.93,
+                    522.23,
+                    "Fax: +44 (0)20 8996 7048 Email: info@bsigroup.com",
+                ),
             ],
         ),
         line_at(
             "the technical committee responsible, the identity of which can be found",
             7.68,
             400.47,
-            &[
-                (65.81, 310.06, "the technical committee responsible, the identity of which can be found"),
-            ],
+            &[(
+                65.81,
+                310.06,
+                "the technical committee responsible, the identity of which can be found",
+            )],
         ),
         line_at(
             "on the inside front cover. Subscribing members of BSI are kept up to date with standards",
@@ -1108,24 +1147,38 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             406.14,
             &[
                 (65.81, 150.47, "on the inside front cover."),
-                (326.93, 543.96, "Subscribing members of BSI are kept up to date with standards"),
+                (
+                    326.93,
+                    543.96,
+                    "Subscribing members of BSI are kept up to date with standards",
+                ),
             ],
         ),
         line_at(
             "developments and receive substantial discounts on the purchase price",
             7.68,
             415.14,
-            &[
-                (326.93, 565.73, "developments and receive substantial discounts on the purchase price"),
-            ],
+            &[(
+                326.93,
+                565.73,
+                "developments and receive substantial discounts on the purchase price",
+            )],
         ),
         line_at(
             "Tel: +44 (0)20 8996 9000 Fax: +44 (0)20 8996 7400 of standards. For details of these and other benefits contact Membership",
             7.68,
             421.31,
             &[
-                (65.81, 253.71, "Tel: +44 (0)20 8996 9000 Fax: +44 (0)20 8996 7400"),
-                (326.93, 571.41, "of standards. For details of these and other benefits contact Membership"),
+                (
+                    65.81,
+                    253.71,
+                    "Tel: +44 (0)20 8996 9000 Fax: +44 (0)20 8996 7400",
+                ),
+                (
+                    326.93,
+                    571.41,
+                    "of standards. For details of these and other benefits contact Membership",
+                ),
             ],
         ),
         line_at(
@@ -1133,7 +1186,11 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             7.68,
             433.14,
             &[
-                (65.81, 300.08, "BSI offers members an individual updating service called PLUS which"),
+                (
+                    65.81,
+                    300.08,
+                    "BSI offers members an individual updating service called PLUS which",
+                ),
                 (326.93, 377.49, "Administration."),
             ],
         ),
@@ -1142,8 +1199,16 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             7.68,
             442.14,
             &[
-                (65.81, 293.91, "ensures that subscribers automatically receive the latest editions of"),
-                (326.93, 508.28, "Tel: +44 (0)20 8996 7002 Fax: +44 (0)20 8996 7001"),
+                (
+                    65.81,
+                    293.91,
+                    "ensures that subscribers automatically receive the latest editions of",
+                ),
+                (
+                    326.93,
+                    508.28,
+                    "Tel: +44 (0)20 8996 7002 Fax: +44 (0)20 8996 7001",
+                ),
             ],
         ),
         line_at(
@@ -1159,33 +1224,43 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             "Buying standards",
             17.36,
             464.55,
-            &[
-                (65.81, 186.19, "Buying standards"),
-            ],
+            &[(65.81, 186.19, "Buying standards")],
         ),
         line_at(
             "Information regarding online access to British Standards via British",
             7.68,
             465.81,
-            &[
-                (326.93, 553.13, "Information regarding online access to British Standards via British"),
-            ],
+            &[(
+                326.93,
+                553.13,
+                "Information regarding online access to British Standards via British",
+            )],
         ),
         line_at(
             "Standards Online can be found at www.bsigroup.com/BSOL",
             7.68,
             474.81,
-            &[
-                (326.93, 541.73, "Standards Online can be found at www.bsigroup.com/BSOL"),
-            ],
+            &[(
+                326.93,
+                541.73,
+                "Standards Online can be found at www.bsigroup.com/BSOL",
+            )],
         ),
         line_at(
             "Orders for all BSI, international and foreign standards publications Further information about BSI is available on the BSI website at",
             7.68,
             484.41,
             &[
-                (65.81, 291.72, "Orders for all BSI, international and foreign standards publications"),
-                (326.93, 543.34, "Further information about BSI is available on the BSI website at"),
+                (
+                    65.81,
+                    291.72,
+                    "Orders for all BSI, international and foreign standards publications",
+                ),
+                (
+                    326.93,
+                    543.34,
+                    "Further information about BSI is available on the BSI website at",
+                ),
             ],
         ),
         line_at(
@@ -1193,7 +1268,11 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             7.68,
             493.41,
             &[
-                (65.81, 225.22, "should be addressed to BSI Customer Services."),
+                (
+                    65.81,
+                    225.22,
+                    "should be addressed to BSI Customer Services.",
+                ),
                 (326.93, 400.99, "www.bsigroup.com"),
             ],
         ),
@@ -1201,121 +1280,153 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
             "Tel: +44 (0)20 8996 9001 Fax: +44 (0)20 8996 7001",
             7.68,
             505.25,
-            &[
-                (65.81, 251.27, "Tel: +44 (0)20 8996 9001 Fax: +44 (0)20 8996 7001"),
-            ],
+            &[(
+                65.81,
+                251.27,
+                "Tel: +44 (0)20 8996 9001 Fax: +44 (0)20 8996 7001",
+            )],
         ),
-        line_at(
-            "Copyright",
-            12.73,
-            508.87,
-            &[
-                (326.93, 377.63, "Copyright"),
-            ],
-        ),
+        line_at("Copyright", 12.73, 508.87, &[(326.93, 377.63, "Copyright")]),
         line_at(
             "Email: orders@bsigroup.com",
             7.68,
             514.25,
-            &[
-                (65.81, 172.12, "Email: orders@bsigroup.com"),
-            ],
+            &[(65.81, 172.12, "Email: orders@bsigroup.com")],
         ),
         line_at(
             "You may also buy directly using a debit/credit card from the BSI Shop Copyright subsists in all BSI publications. BSI also holds the copyright, in the UK, of the",
             5.76,
             524.49,
             &[
-                (65.81, 302.69, "You may also buy directly using a debit/credit card from the BSI Shop"),
-                (326.93, 550.75, "Copyright subsists in all BSI publications. BSI also holds the copyright, in the UK, of the"),
+                (
+                    65.81,
+                    302.69,
+                    "You may also buy directly using a debit/credit card from the BSI Shop",
+                ),
+                (
+                    326.93,
+                    550.75,
+                    "Copyright subsists in all BSI publications. BSI also holds the copyright, in the UK, of the",
+                ),
             ],
         ),
         line_at(
             "publications of the international standardization bodies. Except as permitted under the",
             5.76,
             531.49,
-            &[
-                (326.93, 549.90, "publications of the international standardization bodies. Except as permitted under the"),
-            ],
+            &[(
+                326.93,
+                549.90,
+                "publications of the international standardization bodies. Except as permitted under the",
+            )],
         ),
         line_at(
             "on the website www.bsigroup.com/shop",
             7.68,
             535.08,
-            &[
-                (65.81, 211.19, "on the website www.bsigroup.com/shop"),
-            ],
+            &[(65.81, 211.19, "on the website www.bsigroup.com/shop")],
         ),
         line_at(
             "Copyright, Designs and Patents Act 1988 no extract may be reproduced, stored in a retrieval",
             5.76,
             538.49,
-            &[
-                (326.93, 565.14, "Copyright, Designs and Patents Act 1988 no extract may be reproduced, stored in a retrieval"),
-            ],
+            &[(
+                326.93,
+                565.14,
+                "Copyright, Designs and Patents Act 1988 no extract may be reproduced, stored in a retrieval",
+            )],
         ),
         line_at(
             "In response to orders for international standards, it is BSI policy to system or transmitted in any form or by any means – electronic, photocopying, recording or",
             5.76,
             545.49,
             &[
-                (65.81, 291.49, "In response to orders for international standards, it is BSI policy to"),
-                (326.93, 563.23, "system or transmitted in any form or by any means – electronic, photocopying, recording or"),
+                (
+                    65.81,
+                    291.49,
+                    "In response to orders for international standards, it is BSI policy to",
+                ),
+                (
+                    326.93,
+                    563.23,
+                    "system or transmitted in any form or by any means – electronic, photocopying, recording or",
+                ),
             ],
         ),
         line_at(
             "otherwise – without prior written permission from BSI.",
             5.76,
             552.49,
-            &[
-                (326.93, 466.96, "otherwise – without prior written permission from BSI."),
-            ],
+            &[(
+                326.93,
+                466.96,
+                "otherwise – without prior written permission from BSI.",
+            )],
         ),
         line_at(
             "supply the BSI implementation of those that have been published",
             7.68,
             555.92,
-            &[
-                (65.81, 290.02, "supply the BSI implementation of those that have been published"),
-            ],
+            &[(
+                65.81,
+                290.02,
+                "supply the BSI implementation of those that have been published",
+            )],
         ),
         line_at(
             "This does not preclude the free use, in the course of implementing the standard of necessary",
             5.76,
             559.49,
-            &[
-                (326.93, 566.08, "This does not preclude the free use, in the course of implementing the standard of necessary"),
-            ],
+            &[(
+                326.93,
+                566.08,
+                "This does not preclude the free use, in the course of implementing the standard of necessary",
+            )],
         ),
         line_at(
             "as British Standards, unless otherwise requested. details such as symbols, and size, type or grade designations. If these details are to be used for",
             5.76,
             564.92,
             &[
-                (65.81, 231.96, "as British Standards, unless otherwise requested."),
-                (326.93, 570.97, "details such as symbols, and size, type or grade designations. If these details are to be used for"),
+                (
+                    65.81,
+                    231.96,
+                    "as British Standards, unless otherwise requested.",
+                ),
+                (
+                    326.93,
+                    570.97,
+                    "details such as symbols, and size, type or grade designations. If these details are to be used for",
+                ),
             ],
         ),
         line_at(
             "any other purpose than implementation then the prior written permission of BSI must be",
             5.76,
             573.49,
-            &[
-                (326.93, 555.74, "any other purpose than implementation then the prior written permission of BSI must be"),
-            ],
+            &[(
+                326.93,
+                555.74,
+                "any other purpose than implementation then the prior written permission of BSI must be",
+            )],
         ),
         line_at(
             "obtained. Details and advice can be obtained from the Copyright & Licensing Manager.",
             5.76,
             580.49,
-            &[
-                (326.93, 551.26, "obtained. Details and advice can be obtained from the Copyright & Licensing Manager."),
-            ],
+            &[(
+                326.93,
+                551.26,
+                "obtained. Details and advice can be obtained from the Copyright & Licensing Manager.",
+            )],
         ),
     ];
 
     let out = markdown(&block);
-    assert!(!out.contains('|'), "the columns were rendered as a table: {out}");
+    assert!(
+        !out.contains('|'),
+        "the columns were rendered as a table: {out}"
+    );
     assert!(
         !out.contains("Users of British BSI provides"),
         "the columns still interleave: {out}"
@@ -1345,7 +1456,10 @@ fn a_two_column_back_matter_page_is_read_down_each_column() {
     let first_right = out
         .find("BSI provides a wide range of information")
         .expect("the right column's first line is missing");
-    assert!(last_left < first_right, "the columns are not read in turn: {out}");
+    assert!(
+        last_left < first_right,
+        "the columns are not read in turn: {out}"
+    );
 
     // The heading inside each column keeps its own marker.
     assert!(out.contains("## Buying standards\n"), "{out}");

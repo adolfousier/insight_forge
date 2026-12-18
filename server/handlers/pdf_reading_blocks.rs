@@ -189,8 +189,10 @@ fn carries_pipe_table(block: &str) -> bool {
             header = false;
             continue;
         }
-        let separator =
-            row.contains('-') && row.chars().all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t'));
+        let separator = row.contains('-')
+            && row
+                .chars()
+                .all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t'));
         if separator {
             if header {
                 return true;

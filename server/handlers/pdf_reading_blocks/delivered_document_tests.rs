@@ -246,9 +246,13 @@ fn delivered(document: &str) -> String {
 #[test]
 fn a_table_page_delivers_the_visual_table_not_the_flattened_layer() {
     let layer = "Main criterion Imperfection type\nh G 0,2t\na H 90°";
-    let vision = "## Table 7\n\n| Main criterion | Symbol |\n|---|---|\n| Linear misalignment | h ≤ 0,2t |";
+    let vision =
+        "## Table 7\n\n| Main criterion | Symbol |\n|---|---|\n| Linear misalignment | h ≤ 0,2t |";
     let out = delivered(&page_reading_block(20, Some(layer), vision));
-    assert!(out.contains("| Main criterion | Symbol |"), "table lost: {out}");
+    assert!(
+        out.contains("| Main criterion | Symbol |"),
+        "table lost: {out}"
+    );
     assert!(out.contains("h ≤ 0,2t"), "correct row lost: {out}");
     assert!(!out.contains("h G 0,2t"), "flattened layer survived: {out}");
     assert!(!out.contains("[Page "), "label survived: {out}");
@@ -275,7 +279,10 @@ fn a_drawing_page_keeps_both_readings() {
 /// Its single reading stays.
 #[test]
 fn a_text_only_page_keeps_its_reading() {
-    assert_eq!(delivered(&text_only_reading_block(7, "Pit Depth 4475")), "Pit Depth 4475");
+    assert_eq!(
+        delivered(&text_only_reading_block(7, "Pit Depth 4475")),
+        "Pit Depth 4475"
+    );
 }
 
 /// In a document-long string only the table page loses its layer. The
@@ -284,17 +291,34 @@ fn a_text_only_page_keeps_its_reading() {
 fn only_the_table_page_loses_its_layer_in_a_multi_page_document() {
     let doc = [
         text_only_reading_block(1, "one"),
-        page_reading_block(2, Some("flattened garble"), "| a | b |\n| - | - |\n| 1 | 2 |"),
+        page_reading_block(
+            2,
+            Some("flattened garble"),
+            "| a | b |\n| - | - |\n| 1 | 2 |",
+        ),
         page_reading_block(3, Some("three layer"), "a drawing, no table"),
     ]
     .join("\n\n---\n\n");
     let out = delivered(&doc);
     assert!(out.contains("one"), "text-only page lost: {out}");
-    assert!(!out.contains("flattened garble"), "table layer survived: {out}");
+    assert!(
+        !out.contains("flattened garble"),
+        "table layer survived: {out}"
+    );
     assert!(out.contains("| a | b |"), "table lost: {out}");
-    assert!(out.contains("three layer"), "drawing page layer lost: {out}");
-    assert!(out.contains("a drawing, no table"), "drawing page vision lost: {out}");
-    assert_eq!(out.matches("---").count(), 2, "page separators changed: {out}");
+    assert!(
+        out.contains("three layer"),
+        "drawing page layer lost: {out}"
+    );
+    assert!(
+        out.contains("a drawing, no table"),
+        "drawing page vision lost: {out}"
+    );
+    assert_eq!(
+        out.matches("---").count(),
+        2,
+        "page separators changed: {out}"
+    );
 }
 
 /// A `|` in prose with no separator row is not a table. Both readings stay.
@@ -306,7 +330,10 @@ fn a_pipe_in_prose_without_a_separator_is_not_a_table() {
         "use | as a divider in prose",
     ));
     assert!(out.contains("layer text"), "text layer lost: {out}");
-    assert!(out.contains("use | as a divider in prose"), "vision lost: {out}");
+    assert!(
+        out.contains("use | as a divider in prose"),
+        "vision lost: {out}"
+    );
 }
 
 /// A figure read again on a table page is its own reading at its own
@@ -318,7 +345,10 @@ fn a_figure_on_a_table_page_survives_the_layer_removal() {
     let out = delivered(&format!("{page}\n\n{figure}"));
     assert!(!out.contains("flattened"), "table layer survived: {out}");
     assert!(out.contains("| a |"), "table lost: {out}");
-    assert!(out.contains("detail at full resolution"), "figure lost: {out}");
+    assert!(
+        out.contains("detail at full resolution"),
+        "figure lost: {out}"
+    );
 }
 
 /// The suppression is delivery-only. The block the assessment model receives
@@ -327,9 +357,18 @@ fn a_figure_on_a_table_page_survives_the_layer_removal() {
 #[test]
 fn the_model_prompt_still_carries_both_readings_on_a_table_page() {
     let block = page_reading_block(20, Some("h G 0,2t"), "| a |\n|---|\n| h ≤ 0,2t |");
-    assert!(block.contains("this one is correct"), "authority rule lost: {block}");
-    assert!(block.contains("h G 0,2t"), "text layer lost from prompt: {block}");
-    assert!(block.contains("h ≤ 0,2t"), "vision lost from prompt: {block}");
+    assert!(
+        block.contains("this one is correct"),
+        "authority rule lost: {block}"
+    );
+    assert!(
+        block.contains("h G 0,2t"),
+        "text layer lost from prompt: {block}"
+    );
+    assert!(
+        block.contains("h ≤ 0,2t"),
+        "vision lost from prompt: {block}"
+    );
 }
 
 /// A document with no reading label is not copied. Vision mode and the HTML
@@ -337,5 +376,8 @@ fn the_model_prompt_still_carries_both_readings_on_a_table_page() {
 #[test]
 fn a_document_with_no_labels_is_borrowed_not_copied_by_the_table_rule() {
     let doc = "| a | b |\n|---|---|\n| 1 | 2 |\n";
-    assert!(matches!(without_flattened_table_layers(doc), Cow::Borrowed(_)));
+    assert!(matches!(
+        without_flattened_table_layers(doc),
+        Cow::Borrowed(_)
+    ));
 }

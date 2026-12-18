@@ -628,8 +628,7 @@ fn prose_columns(block: &[LaidOutLine]) -> Option<Vec<LaidOutLine>> {
         let rows = multi
             .iter()
             .filter(|&&index| {
-                populated_cells(&block[index])
-                    .any(|cell| (cell.start - band).abs() <= tolerance)
+                populated_cells(&block[index]).any(|cell| (cell.start - band).abs() <= tolerance)
             })
             .count();
         rows as f64 >= PROSE_COLUMN_BAND_SHARE * multi.len() as f64
