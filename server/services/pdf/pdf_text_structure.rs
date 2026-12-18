@@ -120,7 +120,7 @@ pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
 
     while index < lines.len() {
         let text = lines[index].text.trim();
-        if text.is_empty() {
+        if !has_visible_text(text) {
             index += 1;
             continue;
         }
@@ -469,10 +469,21 @@ fn body_font_size<'a>(lines: impl IntoIterator<Item = &'a LaidOutLine>) -> f64 {
         .unwrap_or(0.0)
 }
 
+/// Whether a line carries any character a reader can see.
+///
+/// A control character is not text. A font with no ToUnicode map decodes to
+/// U+0000 (#6), and `trim` does not remove it, so a line of nothing but NULs
+/// passed the empty check, earned a heading marker, and reached the reader as
+/// `## ` once `sanitize_text_layer` dropped the NULs. Four such lines sit on
+/// page 1 of BSI_PD_6705-3 in `part-a-hybrid-1218`.
+fn has_visible_text(text: &str) -> bool {
+    text.chars().any(|c| !c.is_control() && !c.is_whitespace())
+}
+
 /// `##` for a chapter heading, `###` for a section heading, `None` for body.
 fn heading_level(line: &LaidOutLine, body: f64) -> Option<usize> {
     let text = line.text.trim();
-    if text.is_empty() || text.chars().count() > HEADING_MAX_CHARS {
+    if !has_visible_text(text) || text.chars().count() > HEADING_MAX_CHARS {
         return None;
     }
     // A body size of zero means every line was blank, and no line is a

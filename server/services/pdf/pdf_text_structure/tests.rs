@@ -649,3 +649,63 @@ fn numeric_dimension_callouts_are_not_contents_entries() {
 
     assert_eq!(markdown(&lines), "4475 3075 5845");
 }
+
+// --- headings with nothing to show -----------------------------------------
+
+/// The cover of BSI_PD_6705-3 decodes through a font with no ToUnicode map, so
+/// its decorative glyphs arrive as U+0000 (#6). `trim` does not remove a NUL,
+/// so the line passed the empty check, earned `##`, and reached the reader as
+/// `## ` once `sanitize_text_layer` dropped the NULs. Four such lines sit on
+/// page 1 of that file in `part-a-hybrid-1218`.
+#[test]
+fn a_line_of_nuls_never_earns_a_heading_marker() {
+    let lines = vec![
+        prose("\0\0\0\0\0", 24.0),
+        prose("BSI British Standards", 24.0),
+        prose(
+            "NO COPYING WITHOUT BSI PERMISSION EXCEPT AS PERMITTED BY COPYRIGHT LAW",
+            8.0,
+        ),
+    ];
+    let out = markdown(&lines);
+
+    assert!(!out.contains('\0'), "a NUL line must not reach the output");
+    assert!(
+        out.lines()
+            .all(|l| !l.starts_with('#') || !l.trim_start_matches('#').trim().is_empty()),
+        "every heading marker must carry text: {out}"
+    );
+    assert!(out.contains("## BSI British Standards"));
+}
+
+/// Every control character, not just NUL. A line of them is not a label at any
+/// font size, so it cannot open a heading.
+#[test]
+fn a_control_only_line_is_not_a_heading_at_any_size() {
+    let lines = vec![
+        prose("\u{1}\u{7}\u{8}\u{b}", 30.0),
+        prose(
+            "NO COPYING WITHOUT BSI PERMISSION EXCEPT AS PERMITTED BY COPYRIGHT LAW",
+            8.0,
+        ),
+    ];
+    let out = markdown(&lines);
+
+    assert!(!out.contains('#'), "no marker for a line with no text: {out}");
+}
+
+/// The guard must not eat a heading that has real text alongside the NULs.
+/// Sanitizing removes the NULs later; the visible words stay.
+#[test]
+fn a_heading_with_real_text_beside_nuls_keeps_its_words() {
+    let lines = vec![
+        prose("BSI\0\0", 24.0),
+        prose(
+            "NO COPYING WITHOUT BSI PERMISSION EXCEPT AS PERMITTED BY COPYRIGHT LAW",
+            8.0,
+        ),
+    ];
+    let out = markdown(&lines);
+
+    assert!(out.contains("## BSI"), "the visible text keeps its heading: {out}");
+}
