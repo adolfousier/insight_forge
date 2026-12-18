@@ -592,15 +592,36 @@ fn list_item(text: &str) -> Option<String> {
     }
 
     let marker_end = text.find(char::is_whitespace)?;
-    let marker = &text[..marker_end];
-    let enumerator = marker.strip_suffix(')')?;
-    let enumerated = (!enumerator.is_empty())
+    if !bare_enumerator(&text[..marker_end]) {
+        return None;
+    }
+    let rest = text[marker_end..].trim();
+    // A run of bare markers is a table's footnote-reference column, not a list.
+    // PD 6705-3:2009 Table 7 carries `A) B), C)` and `G) G)` as cells. Bulleting
+    // them invented markup and broke the run the table detector reads (#10).
+    if rest
+        .split_whitespace()
+        .all(|token| bare_enumerator(token.trim_end_matches([',', ';', '.'])))
+    {
+        return None;
+    }
+    (!rest.is_empty()).then(|| format!("- {text}"))
+}
+
+/// A bare enumerator: one letter or a run of digits, then `)`. `A)`, `12)`.
+fn bare_enumerator(token: &str) -> bool {
+    let Some(enumerator) = token.strip_suffix(')') else {
+        return false;
+    };
+    !enumerator.is_empty()
         && (enumerator
             .chars()
             .all(|character| character.is_ascii_digit())
             || (enumerator.chars().count() == 1
-                && enumerator.chars().next()?.is_ascii_alphabetic()));
-    (enumerated && !text[marker_end..].trim().is_empty()).then(|| format!("- {text}"))
+                && enumerator
+                    .chars()
+                    .next()
+                    .is_some_and(|character| character.is_ascii_alphabetic())))
 }
 
 /// A paragraph line, with a leading `#` escaped so it cannot open a heading.

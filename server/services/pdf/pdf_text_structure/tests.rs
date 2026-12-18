@@ -417,6 +417,45 @@ fn a_clause_number_is_not_a_list_marker() {
     assert_eq!(markdown(&lines), "6.1.2 The wall shall be of class A1.");
 }
 
+#[test]
+fn a_run_of_footnote_references_is_not_a_list_item() {
+    // PD 6705-3:2009 Table 7 puts these in its footnote-reference column. They
+    // are cells, not a list: every token is itself a bare marker, so bulleting
+    // them invented markup the document never had (#10).
+    for row in ["A) B), C)", "B) E)", "G) G)"] {
+        assert_eq!(markdown(&[prose(row, 8.0)]), row);
+    }
+}
+
+#[test]
+fn a_lettered_item_with_prose_keeps_its_bullet() {
+    // The other direction. A real enumerated clause still becomes a list item,
+    // so the marker-column rule cannot swallow the footnote list below a table.
+    let lines = vec![
+        prose("The footnotes apply:", 8.0),
+        prose("A) The three digit designation includes all sub-categories.", 8.0),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "The footnotes apply:\n\n\
+         - A) The three digit designation includes all sub-categories."
+    );
+}
+
+#[test]
+fn a_numbered_item_with_prose_keeps_its_bullet() {
+    let lines = vec![
+        prose("The following applies:", 8.0),
+        prose("2) The acceptance criteria in Table 7 apply.", 8.0),
+    ];
+
+    assert_eq!(
+        markdown(&lines),
+        "The following applies:\n\n- 2) The acceptance criteria in Table 7 apply."
+    );
+}
+
 // --- the character contract ------------------------------------------------
 
 #[test]
