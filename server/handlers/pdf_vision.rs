@@ -583,6 +583,52 @@ impl PdfVisionProcessor {
         Ok(buffer)
     }
 
+    /// Decode a rendered page, turn it clockwise, re-encode as JPEG. The pure
+    /// half of [`Self::upright_page_image`]; an angle outside 90/180/270 leaves
+    /// the bytes untouched.
+    fn rotate_image_bytes(image_bytes: &[u8], cw_degrees: u16) -> Result<Vec<u8>> {
+        let decoded = image::ImageReader::new(Cursor::new(image_bytes))
+            .with_guessed_format()
+            .context("Failed to guess the page image format for rotation")?
+            .decode()
+            .context("Failed to decode the page image for rotation")?;
+        let rotated = match cw_degrees {
+            90 => decoded.rotate90(),
+            180 => decoded.rotate180(),
+            270 => decoded.rotate270(),
+            _ => return Ok(image_bytes.to_vec()),
+        };
+        Self::image_to_bytes(&rotated)
+    }
+
+    /// Rotate a rendered page clockwise so the text carrying most of its
+    /// characters reads upright.
+    ///
+    /// `cw_degrees` is the page's dominant draw direction
+    /// (`pdf_text_extract::dominant_rotation`): 0 leaves the render untouched,
+    /// 90/180/270 turn it. A page drawn at a quarter turn renders sideways even
+    /// with `/Rotate` 0, because the renderer honours `/Rotate` and not the
+    /// direction the glyphs were drawn in.
+    ///
+    /// Bytes that cannot be decoded come back as they are, logged: a page that
+    /// cannot be rotated still reaches vision, sideways, which is the behaviour
+    /// before this correction existed.
+    pub fn upright_page_image(image_bytes: &[u8], cw_degrees: u16, page_num: usize) -> Vec<u8> {
+        if cw_degrees == 0 {
+            return image_bytes.to_vec();
+        }
+        match Self::rotate_image_bytes(image_bytes, cw_degrees) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                warn!(
+                    "Page {} could not be rotated {} degrees clockwise, sending the render as-is: {}",
+                    page_num, cw_degrees, e
+                );
+                image_bytes.to_vec()
+            }
+        }
+    }
+
     fn cleanup_old_images(storage_path: &str, ttl_seconds: u64) -> Result<()> {
         let current_time = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -657,3 +703,6 @@ impl PdfVisionProcessor {
 
 #[cfg(test)]
 mod pdf_figure_image_tests;
+
+#[cfg(test)]
+mod pdf_rotation_tests;

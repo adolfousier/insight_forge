@@ -24,6 +24,7 @@ fn page(page_number: u32, text: &str) -> PageReading {
         text: text.to_string(),
         graphics: PageGraphics::default(),
         layout: PageLayout::default(),
+        rotation: 0,
     }
 }
 

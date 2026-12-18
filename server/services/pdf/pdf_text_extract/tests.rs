@@ -9,7 +9,8 @@
 // Windows-Doors-And-AOV-Technical-Submission.pdf.
 
 use super::{
-    Glyph, extract_page_text, layout_lines, normalize_ligatures_and_spaces, sanitize_text_layer,
+    Glyph, dominant_rotation, extract_page_text, layout_lines, normalize_ligatures_and_spaces,
+    sanitize_text_layer,
 };
 use crate::services::pdf::pdf_text_structure::{document_body_font_size, markdown_with_body};
 use lopdf::{Document, Object, Stream, dictionary};
@@ -618,4 +619,90 @@ fn folding_twice_changes_nothing() {
     let raw = "re\u{fb01}ned\u{2003}bene\u{fb01}t";
     let once = normalize_ligatures_and_spaces(raw).into_owned();
     assert_eq!(normalize_ligatures_and_spaces(&once), once);
+}
+
+// --- dominant page orientation: the sideways-table rotation ----------------
+//
+// Page 19 of BSI_PD_6705-3 draws its NDT table at a quarter turn while /Rotate
+// is 0, so pdftoppm renders it sideways and the vision model shredded the last
+// row. Rotating that render 90 degrees clockwise read all 11 rows cell for cell
+// (the derotated vision run). These pin the bucket -> clockwise-angle mapping
+// that decision rests on, plus the majority rule that leaves upright pages be.
+
+#[test]
+fn a_page_drawn_bottom_to_top_is_turned_90_clockwise() {
+    // Baseline up = -90deg = bucket -6, the page-19 table direction.
+    let glyphs = rotated_run(1, "Fillet Longitudinal", 0.0, 0.0, 9.0, 5.0, -6);
+    assert_eq!(dominant_rotation(&glyphs), 90);
+}
+
+#[test]
+fn a_page_drawn_top_to_bottom_is_turned_270_clockwise() {
+    let glyphs = rotated_run(1, "Schedule of dimensions", 0.0, 0.0, 9.0, 5.0, 6);
+    assert_eq!(dominant_rotation(&glyphs), 270);
+}
+
+#[test]
+fn an_upside_down_page_is_turned_180() {
+    let glyphs = rotated_run(1, "Inverted title block", 0.0, 0.0, 9.0, 5.0, 12);
+    assert_eq!(dominant_rotation(&glyphs), 180);
+}
+
+#[test]
+fn an_upright_page_is_not_turned() {
+    let glyphs = run(1, "As per longitudinal butt weld", 0.0, 0.0, 9.0, 5.0);
+    assert_eq!(dominant_rotation(&glyphs), 0);
+}
+
+#[test]
+fn a_small_rotated_title_block_does_not_turn_an_upright_page() {
+    // The body outvotes the title block by character count, so the page stays
+    // upright. This is the safeguard for the many tables that are not reversed.
+    let mut glyphs = run(
+        1,
+        "Body text that carries the whole page",
+        0.0,
+        0.0,
+        9.0,
+        5.0,
+    );
+    glyphs.extend(rotated_run(2, "Title", 0.0, 0.0, 9.0, 5.0, -6));
+    assert_eq!(dominant_rotation(&glyphs), 0);
+}
+
+#[test]
+fn an_upright_footer_does_not_stop_a_sideways_table_being_turned() {
+    // Page 19 again: a sideways table with an upright footer. The table carries
+    // most of the characters, so the page is turned for the table.
+    let mut glyphs = rotated_run(
+        1,
+        "Fillet Longitudinal As per longitudinal butt weld",
+        0.0,
+        0.0,
+        9.0,
+        5.0,
+        -6,
+    );
+    glyphs.extend(run(
+        2,
+        "Copyright British Standards Institution",
+        0.0,
+        0.0,
+        9.0,
+        5.0,
+    ));
+    assert_eq!(dominant_rotation(&glyphs), 90);
+}
+
+#[test]
+fn a_page_with_no_strict_majority_is_not_turned() {
+    // Equal characters upright and sideways: no clear winner, leave it alone.
+    let mut glyphs = run(1, "AAAA", 0.0, 0.0, 9.0, 5.0);
+    glyphs.extend(rotated_run(2, "BBBB", 0.0, 0.0, 9.0, 5.0, -6));
+    assert_eq!(dominant_rotation(&glyphs), 0);
+}
+
+#[test]
+fn a_page_with_no_text_is_not_turned() {
+    assert_eq!(dominant_rotation(&[]), 0);
 }

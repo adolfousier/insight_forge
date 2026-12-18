@@ -435,6 +435,7 @@ mod pdf_text_sandbox {
                 text: (*t).to_string(),
                 graphics: PageGraphics::default(),
                 layout: PageLayout::default(),
+                rotation: 0,
             })
             .collect()
     }

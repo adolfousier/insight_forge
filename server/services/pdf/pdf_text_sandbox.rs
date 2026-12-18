@@ -505,6 +505,9 @@ pub fn run_extract_pdftotext_child() -> ! {
                     text: (*text).to_string(),
                     graphics,
                     layout,
+                    // pdftotext gives no baseline matrices, so the draw
+                    // direction is unmeasured here: keep the render as-is.
+                    rotation: 0,
                 }
             })
             .collect())
@@ -547,6 +550,8 @@ pub fn run_extract_graphics_child() -> ! {
                 text: String::new(),
                 graphics,
                 layout,
+                // Graphics-only mode extracts no glyphs to measure direction.
+                rotation: 0,
             }
         })
         .collect();

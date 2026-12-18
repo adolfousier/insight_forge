@@ -679,6 +679,42 @@ async fn scrape_pdf_with_name(
     }
 }
 
+/// Per-page clockwise rotation for the vision renders, from the same sandboxed
+/// text-matrix signal the hybrid path uses. Indexed by page number - 1.
+///
+/// A document the sandbox cannot read, or a page it cannot measure, keeps 0:
+/// the render reaches vision as it always did, sideways if it was drawn so.
+async fn page_rotations(pdf_content: &[u8], total_pages: usize) -> Vec<u16> {
+    let mut rotations = vec![0u16; total_pages];
+    let sandbox = match PdfTextSandbox::for_this_process(DEFAULT_TIMEOUT) {
+        Ok(sandbox) => sandbox,
+        Err(e) => {
+            warn!(
+                "[PDF Vision] Could not spawn extraction for page orientation: {}",
+                e
+            );
+            return rotations;
+        }
+    };
+    match sandbox.extract(pdf_content).await {
+        PdfReading::Read(pages) => {
+            for page in pages {
+                let index = page.page_number as usize;
+                if index >= 1 && index <= total_pages {
+                    rotations[index - 1] = page.rotation;
+                }
+            }
+        }
+        PdfReading::Unavailable(reason) => {
+            warn!(
+                "[PDF Vision] No text layer for page orientation, renders kept as-is: {}",
+                reason
+            );
+        }
+    }
+    rotations
+}
+
 // INFO: Process PDF using vision extraction, returns (content, page_count, vision_page_count);
 // every page goes through vision on this path
 async fn process_pdf_with_vision(
@@ -740,12 +776,24 @@ async fn process_pdf_with_vision(
     let mut page_results = Vec::new();
     let total_pages = images.len();
 
+    // A page drawn at a quarter turn renders sideways even with /Rotate 0. The
+    // same text-matrix signal the hybrid path uses says which way; a document
+    // the sandbox cannot read keeps its renders as they are.
+    let rotations = page_rotations(pdf_content, total_pages).await;
+
     // Process each page
     for (i, image_data) in images.iter().enumerate() {
         let page_num = i + 1;
 
+        // Turn a sideways render upright before the model reads it.
+        let image_data = PdfVisionProcessor::upright_page_image(
+            image_data,
+            rotations.get(i).copied().unwrap_or(0),
+            page_num,
+        );
+
         // Encode image to base64
-        let image_base64 = PdfVisionProcessor::encode_image_to_base64(image_data);
+        let image_base64 = PdfVisionProcessor::encode_image_to_base64(&image_data);
         PdfVisionProcessor::log_pdf_page_info(page_num, image_data.len());
 
         // Send to vision API with total page count for context
@@ -910,6 +958,13 @@ async fn process_pdf_hybrid(
             settings,
             page_num,
         )?;
+        // A page drawn at a quarter turn renders sideways; turn it upright
+        // before the model reads it. The text layer carries the draw direction.
+        let image = PdfVisionProcessor::upright_page_image(
+            &image,
+            reading.map(|page| page.rotation).unwrap_or(0),
+            page_num,
+        );
         // A caption identifies a figure page even when its graphics counter
         // cannot see the drawing. Keep the render for inspection beside the
         // markdown; only the model's visual reading enters the chunkable text.

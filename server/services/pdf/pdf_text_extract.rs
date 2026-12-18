@@ -111,6 +111,10 @@ pub struct Glyph {
 pub struct PageText {
     pub page_number: u32,
     pub text: String,
+    /// Clockwise degrees (0, 90, 180, 270) to rotate this page's render so the
+    /// text carrying most of its characters reads upright. 0 for an upright
+    /// page. See [`dominant_rotation`].
+    pub rotation: u16,
 }
 
 /// Collects positioned glyphs for a single page.
@@ -737,10 +741,14 @@ pub fn extract_page_text(pdf_bytes: &[u8]) -> Result<Vec<PageText>> {
 
     let page_numbers: Vec<u32> = document.get_pages().keys().copied().collect();
     let mut laid_out_pages = Vec::with_capacity(page_numbers.len());
+    let mut rotations = Vec::with_capacity(page_numbers.len());
 
     for &page_number in &page_numbers {
         let mut collector = GlyphCollector::default();
-        let lines = match pdf_extract::output_doc_page(&document, &mut collector, page_number) {
+        let outcome = pdf_extract::output_doc_page(&document, &mut collector, page_number);
+        // Read the draw direction before the glyphs move into the layout pass.
+        let rotation = dominant_rotation(&collector.glyphs);
+        let lines = match outcome {
             Ok(()) => layout_lines(std::mem::take(&mut collector.glyphs)),
             Err(e) => {
                 warn!(
@@ -751,19 +759,66 @@ pub fn extract_page_text(pdf_bytes: &[u8]) -> Result<Vec<PageText>> {
             }
         };
         laid_out_pages.push(lines);
+        rotations.push(rotation);
     }
 
     let body = document_body_font_size(&laid_out_pages);
     let pages = page_numbers
         .into_iter()
         .zip(laid_out_pages)
-        .map(|(page_number, lines)| PageText {
+        .zip(rotations)
+        .map(|((page_number, lines), rotation)| PageText {
             page_number,
             text: sanitize_text_layer(markdown_with_body(&lines, body)),
+            rotation,
         })
         .collect();
 
     Ok(pages)
+}
+
+/// Clockwise degrees (0, 90, 180, 270) to rotate a page's rendered image so the
+/// text carrying most of its characters reads upright.
+///
+/// A page whose content is drawn at a quarter turn renders sideways even when
+/// `/Rotate` is 0: the renderer honours `/Rotate`, not the direction the glyphs
+/// were drawn in. `rotation_bucket` is that draw direction, quantised from the
+/// text-rendering matrix in the renderer's own y-down frame, so the dominant
+/// bucket says which way the page lies.
+///
+/// Weighting by character count keeps an upright footer or a small rotated
+/// title block from outvoting the body. With no clear majority the page is left
+/// alone, which is why an ordinary upright table is never turned.
+pub fn dominant_rotation(glyphs: &[Glyph]) -> u16 {
+    // Index is the cardinal direction: 0 = 0deg, 1 = 90deg, 2 = 180deg, 3 = 270deg.
+    let mut weight = [0usize; 4];
+    let mut total = 0usize;
+    for glyph in glyphs {
+        let chars = glyph.text.trim().chars().count();
+        if chars == 0 {
+            continue;
+        }
+        let degrees = glyph.rotation_bucket as f64 * ROTATION_BUCKET_DEGREES;
+        let cardinal = (degrees / 90.0).round().rem_euclid(4.0) as usize;
+        weight[cardinal] += chars;
+        total += chars;
+    }
+    if total == 0 {
+        return 0;
+    }
+    let (cardinal, dominant) = weight
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, weight)| **weight)
+        .map(|(cardinal, weight)| (cardinal, *weight))
+        .unwrap_or((0, 0));
+    // Upright, or no strict majority: leave the render as it is.
+    if cardinal == 0 || dominant * 2 <= total {
+        return 0;
+    }
+    // Turning the image clockwise by the negative of the draw angle brings the
+    // baseline back to horizontal: 270deg -> 90, 90deg -> 270, 180deg -> 180.
+    ((4 - cardinal) % 4 * 90) as u16
 }
 
 #[cfg(test)]

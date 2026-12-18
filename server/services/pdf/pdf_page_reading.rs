@@ -32,6 +32,10 @@ pub struct PageReading {
     pub graphics: PageGraphics,
     /// Where the page's images sit, so a figure can be re-rendered alone.
     pub layout: PageLayout,
+    /// Clockwise degrees to rotate this page's render so its dominant text
+    /// reads upright. 0 when the page is upright or carries no text to measure.
+    #[serde(default)]
+    pub rotation: u16,
 }
 
 /// Read every page of a PDF once, reporting its text layer and its graphics.
@@ -77,6 +81,7 @@ pub fn read_pages(pdf_bytes: &[u8]) -> anyhow::Result<Vec<PageReading>> {
                 text: page.text,
                 graphics,
                 layout,
+                rotation: page.rotation,
             }
         })
         .collect())
