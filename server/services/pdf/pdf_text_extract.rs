@@ -44,7 +44,7 @@
 // path" answer instead of a dead API.
 
 use crate::services::pdf::pdf_text_structure::{
-    Cell, LaidOutLine, document_body_font_size, markdown_with_body,
+    Cell, LaidOutLine, PARAGRAPH_GAP_RATIO, document_body_font_size, markdown_with_body,
 };
 use anyhow::{Result, anyhow};
 use log::warn;
@@ -78,11 +78,6 @@ const CELL_GAP_RATIO: f64 = 1.5;
 /// How far behind the previous run a new run may start and still be treated as
 /// kerning rather than a column boundary, as a fraction of the font size.
 const RUN_OVERLAP_TOLERANCE: f64 = 0.15;
-
-/// Cross-axis gap, as a multiple of the smaller adjacent font size, above
-/// which lines are separate paragraphs. Normal leading and double spacing do
-/// not cross this boundary; a visibly blank line does.
-const PARAGRAPH_GAP_RATIO: f64 = 2.0;
 
 /// Font size floor, in points, so a degenerate text matrix cannot collapse the
 /// tolerances above to zero and put every run on its own line.
@@ -331,6 +326,7 @@ pub fn layout_lines(glyphs: Vec<Glyph>) -> Vec<LaidOutLine> {
             laid_out.push(LaidOutLine {
                 font_size: dominant_font_size(&line.runs),
                 text,
+                cross: line.cross,
                 blank_before,
                 cells,
             });

@@ -53,6 +53,10 @@ pub struct LaidOutLine {
     /// The font size carrying most of the line's characters. A stray page
     /// number on a heading's baseline does not demote the heading.
     pub font_size: f64,
+    /// The baseline's cross-axis position. Reading a column down its own band
+    /// needs it: across merged baselines the gap between two paragraphs of one
+    /// column is filled by the other column, so `blank_before` cannot see it.
+    pub cross: f64,
     /// A visibly blank gap separated this line from the one above it.
     pub blank_before: bool,
     pub cells: Vec<Cell>,
@@ -77,6 +81,38 @@ const SENTENCE_LAST_WORD_MIN_CHARS: usize = 4;
 /// sharing a baseline rather than two words of one heading. A column gutter is
 /// most of a line wide; a stretched word gap is not.
 const HEADING_COLUMN_GUTTER: f64 = 8.0;
+
+/// Cross-axis gap, as a multiple of the smaller adjacent font size, above
+/// which lines are separate paragraphs. Normal leading and double spacing do
+/// not cross this boundary; a visibly blank line does.
+///
+/// Owned here because reading order is decided here: a column re-read measures
+/// its own paragraph gaps with the same rule the layout used.
+pub(crate) const PARAGRAPH_GAP_RATIO: f64 = 2.0;
+
+/// Fewest multi-cell rows before a block is read as newspaper columns. A table
+/// of a handful of rows is a table; a column of prose runs to a dozen.
+const PROSE_COLUMN_MIN_ROWS: usize = 8;
+
+/// Fewest characters the median line of a column band must carry. A prose
+/// column fills its measure; a table cell holds an entry.
+const PROSE_COLUMN_MIN_CHARS: usize = 40;
+
+/// Most bands a newspaper layout has. More than this is a schedule, not prose.
+const PROSE_COLUMN_MAX_BANDS: usize = 3;
+
+/// Narrowest column band, as a multiple of the block's font size.
+const PROSE_COLUMN_MIN_WIDTH: f64 = 15.0;
+
+/// Gutter between two column bands, as a multiple of the block's font size.
+const PROSE_COLUMN_GUTTER: f64 = 1.0;
+
+/// Widest ratio between the widest and the narrowest column band. Newspaper
+/// columns are set to the same measure; a requirement-and-guidance table is not.
+const PROSE_COLUMN_WIDTH_SPREAD: f64 = 1.6;
+
+/// Share of the block's multi-cell rows a band must start a cell in.
+const PROSE_COLUMN_BAND_SHARE: f64 = 2.0 / 3.0;
 
 /// Most cells a table group may hold before it is read as prose.
 ///
@@ -113,6 +149,11 @@ pub fn document_body_font_size(pages: &[Vec<LaidOutLine>]) -> f64 {
 /// With no heading, table or list, the original visual lines and their blank
 /// boundaries remain. Structure adds markup; it does not rewrite the text.
 pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
+    // A block set in newspaper columns is read down each column before any
+    // structure is decided, so two columns never interleave mid-sentence.
+    let reordered = read_column_blocks(lines);
+    let lines = reordered.as_deref().unwrap_or(lines);
+
     // Count non-empty cells once. Re-trimming every cell on every table probe
     // was a quadratic burn on degenerate text layers.
     let cell_counts: Vec<usize> = lines
@@ -474,6 +515,201 @@ fn cells_are_in_reading_order(line: &LaidOutLine) -> bool {
             previous_end = cell.end;
             ordered
         })
+}
+
+/// The populated cells of a line, in reading order.
+fn populated_cells(line: &LaidOutLine) -> impl Iterator<Item = &Cell> {
+    line.cells
+        .iter()
+        .filter(|cell| !cell.text.trim().is_empty())
+}
+
+/// The band a cell start belongs to.
+fn nearest_band(bands: &[f64], start: f64) -> usize {
+    bands
+        .iter()
+        .enumerate()
+        .min_by(|(_, left), (_, right)| {
+            (start - **left)
+                .abs()
+                .partial_cmp(&(start - **right).abs())
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .map(|(index, _)| index)
+        .unwrap_or(0)
+}
+
+/// The middle value, or zero when there is none.
+fn median(mut values: Vec<usize>) -> usize {
+    if values.is_empty() {
+        return 0;
+    }
+    values.sort_unstable();
+    values[values.len() / 2]
+}
+
+/// Read every block set in newspaper columns down its own columns.
+///
+/// Returns `None` when no block qualifies, so the caller keeps the original
+/// slice and the page pays nothing for the probe.
+fn read_column_blocks(lines: &[LaidOutLine]) -> Option<Vec<LaidOutLine>> {
+    let mut out: Vec<LaidOutLine> = Vec::new();
+    let mut changed = false;
+    let mut index = 0;
+    while index < lines.len() {
+        let mut end = index + 1;
+        while end < lines.len() && !lines[end].blank_before {
+            end += 1;
+        }
+        match prose_columns(&lines[index..end]) {
+            Some(reordered) => {
+                out.extend(reordered);
+                changed = true;
+            }
+            None => out.extend_from_slice(&lines[index..end]),
+        }
+        index = end;
+    }
+    changed.then_some(out)
+}
+
+/// A block set in newspaper columns, re-read down each column in turn.
+///
+/// Page 28 of BSI_PD_6705-3 is two prose bands, x=65.8 to 313.8 and x=326.9 to
+/// 571.4, a 13.1pt gutter between them, 7.68pt body and about 70 characters a
+/// line. The layout groups runs by baseline, so one line carries a slice of
+/// each column: `British Standards are updated by amendment or revision. Users
+/// of British` beside `BSI provides a wide range of information on national,
+/// European and`. Read across, the two columns interleave mid-sentence, the
+/// paragraph gaps inside a column are filled by the other column and vanish,
+/// and `table_at` renders 24 rows of pipes whose cells are unrelated halves of
+/// different paragraphs.
+///
+/// A column is not a table. Its cells are continuation lines of one paragraph,
+/// so the block is re-emitted band by band, each band top to bottom, with its
+/// paragraph gaps measured again from the baseline positions.
+///
+/// The gates are the measured shape of a newspaper column: a handful of bands
+/// of the same wide measure, a gutter between them, and lines long enough to
+/// be prose. A schedule has many narrow bands; a two-column table of entries
+/// has short ones.
+fn prose_columns(block: &[LaidOutLine]) -> Option<Vec<LaidOutLine>> {
+    let multi: Vec<usize> = block
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| {
+            populated_cells(line).count() >= TABLE_MIN_ROWS && cells_are_in_reading_order(line)
+        })
+        .map(|(index, _)| index)
+        .collect();
+    if multi.len() < PROSE_COLUMN_MIN_ROWS {
+        return None;
+    }
+    let size = body_font_size(block.iter());
+    if size <= 0.0 {
+        return None;
+    }
+    let tolerance = COLUMN_TOLERANCE * size;
+
+    let mut starts: Vec<f64> = multi
+        .iter()
+        .flat_map(|&index| populated_cells(&block[index]))
+        .map(|cell| cell.start)
+        .collect();
+    starts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let mut bands: Vec<f64> = Vec::new();
+    for start in starts {
+        match bands.last() {
+            Some(last) if (start - last).abs() <= tolerance => {}
+            _ => bands.push(start),
+        }
+    }
+    bands.retain(|band| {
+        let rows = multi
+            .iter()
+            .filter(|&&index| {
+                populated_cells(&block[index])
+                    .any(|cell| (cell.start - band).abs() <= tolerance)
+            })
+            .count();
+        rows as f64 >= PROSE_COLUMN_BAND_SHARE * multi.len() as f64
+    });
+    if bands.len() < 2 || bands.len() > PROSE_COLUMN_MAX_BANDS {
+        return None;
+    }
+
+    // Every populated cell of the block belongs to a band, including the
+    // single-cell rows a column's short paragraph-final line produces.
+    let mut measures: Vec<(f64, f64, Vec<usize>)> =
+        vec![(f64::INFINITY, f64::NEG_INFINITY, Vec::new()); bands.len()];
+    for line in block {
+        for cell in populated_cells(line) {
+            let band = nearest_band(&bands, cell.start);
+            let (start, end, chars) = &mut measures[band];
+            *start = start.min(cell.start);
+            *end = end.max(cell.end);
+            chars.push(cell.text.trim().chars().count());
+        }
+    }
+
+    let mut widths: Vec<f64> = Vec::with_capacity(bands.len());
+    for (band, (start, end, chars)) in measures.iter().enumerate() {
+        if median(chars.clone()) < PROSE_COLUMN_MIN_CHARS {
+            return None;
+        }
+        let width = end - start;
+        if width < PROSE_COLUMN_MIN_WIDTH * size {
+            return None;
+        }
+        if band > 0 && bands[band] - measures[band - 1].1 < PROSE_COLUMN_GUTTER * size {
+            return None;
+        }
+        widths.push(width);
+    }
+    let narrowest = widths.iter().cloned().fold(f64::INFINITY, f64::min);
+    let widest = widths.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+    if narrowest <= 0.0 || widest / narrowest > PROSE_COLUMN_WIDTH_SPREAD {
+        return None;
+    }
+
+    let mut out: Vec<LaidOutLine> = Vec::new();
+    for (band, _) in bands.iter().enumerate() {
+        let mut previous: Option<(f64, f64)> = None;
+        for line in block {
+            let cells: Vec<Cell> = populated_cells(line)
+                .filter(|cell| nearest_band(&bands, cell.start) == band)
+                .cloned()
+                .collect();
+            if cells.is_empty() {
+                continue;
+            }
+            let text = cells
+                .iter()
+                .map(|cell| cell.text.trim())
+                .collect::<Vec<_>>()
+                .join(" ");
+            if !has_visible_text(&text) {
+                continue;
+            }
+            let blank_before = match previous {
+                // The first band keeps the boundary that opened the block;
+                // every later band opens a block of its own.
+                None => band == 0 && line.blank_before,
+                Some((cross, previous_size)) => {
+                    line.cross - cross > PARAGRAPH_GAP_RATIO * previous_size.min(line.font_size)
+                }
+            };
+            out.push(LaidOutLine {
+                text,
+                font_size: line.font_size,
+                cross: line.cross,
+                blank_before,
+                cells,
+            });
+            previous = Some((line.cross, line.font_size));
+        }
+    }
+    Some(out)
 }
 
 /// The size that carries the most characters on the page.
