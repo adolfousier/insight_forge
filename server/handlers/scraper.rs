@@ -3,8 +3,8 @@
 use crate::handlers::file_utils;
 use crate::handlers::pdf;
 use crate::handlers::pdf_reading_blocks::{
-    figure_reading_block, page_reading_block, text_layer_authoritative, text_only_reading_block,
-    without_reading_labels,
+    failed_page_block, figure_reading_block, page_marker, page_reading_block,
+    text_layer_authoritative, text_only_reading_block, without_page_marker, without_reading_labels,
 };
 use crate::handlers::pdf_vision::PdfVisionProcessor;
 use crate::handlers::vision_client::VisionClient;
@@ -755,11 +755,7 @@ async fn process_pdf_with_vision(
             Err(e) => {
                 error!("Failed to process page {}/{}: {}", page_num, total_pages, e);
                 // Push error message as placeholder and continue processing
-                let error_placeholder = format!(
-                    "ERROR: Failed to process page {}/{} after all retries",
-                    page_num, total_pages
-                );
-                page_results.push(error_placeholder);
+                page_results.push(failed_page_block(page_num, total_pages, document_name));
             }
         }
 
@@ -862,6 +858,12 @@ async fn process_pdf_hybrid(
     for page_num in 1..=total_pages {
         let reading = readings.as_ref().and_then(|pages| pages.get(page_num - 1));
 
+        // One marker per page, as the last thing on it. The vision client
+        // stamps its own reply, so a page that never went to vision carried no
+        // page number at all, and a page read figure by figure carried the same
+        // number once per call. The page owns the marker now.
+        let marker = page_marker(page_num, total_pages, document_name);
+
         // A page measured to hold nothing a visual reading could add is not
         // worth a vision call. The measurement arrives on the same read as
         // the text, so asking costs nothing.
@@ -875,7 +877,11 @@ async fn process_pdf_hybrid(
                 page.graphics.path_ops,
                 page.graphics.image_coverage * 100.0
             );
-            blocks.push(text_only_reading_block(page_num, &page.text));
+            blocks.push(format!(
+                "{}\n\n{}",
+                text_only_reading_block(page_num, &page.text),
+                marker
+            ));
             continue;
         }
 
@@ -935,7 +941,8 @@ async fn process_pdf_hybrid(
                 } else {
                     None
                 };
-                blocks.push(page_reading_block(page_num, text_layer, &reply));
+                let reply = without_page_marker(&reply);
+                blocks.push(page_reading_block(page_num, text_layer, reply.trim_end()));
 
                 // Embedded figures worth more detail than the page render
                 // gives them are read on their own, at their own resolution.
@@ -959,11 +966,12 @@ async fn process_pdf_hybrid(
                                     .await
                                 {
                                     Ok(figure_text) => {
+                                        let figure_text = without_page_marker(&figure_text);
                                         blocks.push(figure_reading_block(
                                             page_num,
                                             figure_index,
                                             figures,
-                                            &figure_text,
+                                            figure_text.trim_end(),
                                         ));
                                     }
                                     Err(e) => {
@@ -992,13 +1000,14 @@ async fn process_pdf_hybrid(
                         }
                     }
                 }
+                // The page is finished, figures included: stamp it once, here.
+                if let Some(last) = blocks.last_mut() {
+                    last.push_str(&format!("\n\n{}", marker));
+                }
             }
             Err(e) => {
                 error!("Failed to process page {}/{}: {}", page_num, total_pages, e);
-                blocks.push(format!(
-                    "ERROR: Failed to process page {}/{} after all retries",
-                    page_num, total_pages
-                ));
+                blocks.push(failed_page_block(page_num, total_pages, document_name));
             }
         }
 

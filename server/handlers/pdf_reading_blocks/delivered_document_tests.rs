@@ -15,7 +15,8 @@
 use std::borrow::Cow;
 
 use crate::handlers::pdf_reading_blocks::{
-    figure_reading_block, page_reading_block, text_only_reading_block, without_reading_labels,
+    failed_page_block, figure_reading_block, page_marker, page_reading_block,
+    text_only_reading_block, without_page_marker, without_reading_labels,
 };
 
 // ---------------------------------------------------------------------------
@@ -112,11 +113,107 @@ fn a_document_with_no_labels_is_borrowed_not_copied() {
 }
 
 /// The page number is part of the instruction sentence, so it goes with it.
-/// Pinned deliberately: a delivered document that needs page numbers wants a
-/// marker of its own, and that is a separate decision, not a side effect.
+/// The page marker carries it instead, one per page, stamped by the assembly.
 #[test]
 fn the_page_number_goes_with_the_instruction() {
     let delivered = without_reading_labels(&text_only_reading_block(42, "forty two"));
     assert!(!delivered.contains("42"));
     assert_eq!(delivered, "forty two");
+}
+
+// ---------------------------------------------------------------------------
+// the page marker
+// ---------------------------------------------------------------------------
+
+/// The shape is the vision client's, character for character. A page that
+/// stops going to vision must not change the marker format a reader or a
+/// downstream parser already sees on the pages that did.
+#[test]
+fn the_marker_is_the_shape_the_vision_client_has_always_stamped() {
+    assert_eq!(page_marker(1, 26, "BS_8298-3"), "--PAGE 1/26 - BS_8298-3--");
+    assert_eq!(page_marker(14, 26, "BS_8298-3"), "--PAGE 14/26 - BS_8298-3--");
+}
+
+/// The vision client trims trailing dots and uppercases the name. A cached
+/// reply and a freshly stamped page have to agree on the name.
+#[test]
+fn the_marker_name_is_trimmed_and_uppercased_like_the_vision_client() {
+    assert_eq!(page_marker(3, 9, "bs_8298-3.."), "--PAGE 3/9 - BS_8298-3--");
+}
+
+/// A text-only page never calls vision, so it never got a marker. These are
+/// the pages that were missing: 21 of the 26 of BS_8298-3 in part-a-hybrid-1218.
+#[test]
+fn a_text_only_page_carries_a_marker_too() {
+    let delivered = without_reading_labels(&text_only_reading_block(2, "Pit Depth 4475"));
+    assert!(!delivered.contains("--PAGE"), "the block itself carries none");
+    let page = format!("{}\n\n{}", delivered, page_marker(2, 26, "BS_8298-3"));
+    assert!(page.ends_with("--PAGE 2/26 - BS_8298-3--"));
+    assert!(page.contains("Pit Depth 4475"));
+}
+
+/// The vision client appends its own marker. The assembly takes it out, so the
+/// page is stamped once at the end of the page, not once at the end of a reply.
+#[test]
+fn the_vision_replys_own_marker_is_taken_out() {
+    let reply = "a section through the lift shaft\n\n--PAGE 14/26 - BS_8298-3--";
+    let stripped = without_page_marker(reply);
+    assert!(!stripped.contains("--PAGE"));
+    assert!(stripped.contains("a section through the lift shaft"));
+}
+
+/// A figure is read with the same page number as its page, so the vision
+/// client stamped that number again: 12 duplicates across the delivered
+/// corpora. One page, one marker, figures included.
+#[test]
+fn a_figure_reply_does_not_stamp_its_page_a_second_time() {
+    let reply = "the shaft\n\n--PAGE 19/26 - BS_8298-3--";
+    let figure_reply = "1,600 mm\n\n--PAGE 19/26 - BS_8298-3--";
+    let page = page_reading_block(19, Some("1,600 mm"), &without_page_marker(reply));
+    let figure = figure_reading_block(19, 0, 2, &without_page_marker(figure_reply));
+    let stamped = format!(
+        "{}\n\n{}\n\n{}",
+        page,
+        figure,
+        page_marker(19, 26, "BS_8298-3")
+    );
+    assert_eq!(stamped.matches("--PAGE 19/26").count(), 1);
+    assert!(stamped.contains("1,600 mm"));
+}
+
+/// A prose line that opens the same way is not a marker. Both numbers must be
+/// digits and a name must follow them.
+#[test]
+fn a_document_line_that_only_looks_like_a_marker_survives() {
+    let doc = "--PAGE notes - see annex--\n--PAGE 1/26--\nreal text\n";
+    assert_eq!(without_page_marker(doc), doc);
+}
+
+/// A reading with no marker is not copied.
+#[test]
+fn a_reading_with_no_marker_is_borrowed_not_copied() {
+    assert!(matches!(without_page_marker("plain text\n"), Cow::Borrowed(_)));
+}
+
+/// A page whose vision call failed after every retry still says which page it
+/// is. In `part-a-latest` BS_8103-1-2011 marked 60 of its 66 pages and the six
+/// it missed were exactly the six that failed, so a reader could not tell
+/// which page was gone. Both loops push this one block, vision and hybrid.
+#[test]
+fn a_failed_page_carries_the_marker_the_reply_would_have_carried() {
+    assert_eq!(
+        failed_page_block(13, 66, "BS_8103-1-2011"),
+        "ERROR: Failed to process page 13/66 after all retries\n\n--PAGE 13/66 - BS_8103-1-2011--"
+    );
+}
+
+/// One marker on a failed page, and taking it out leaves the error text whole.
+#[test]
+fn a_failed_page_is_stamped_once() {
+    let block = failed_page_block(19, 66, "BS_8103-1-2011");
+    assert_eq!(block.matches("--PAGE ").count(), 1);
+    assert_eq!(
+        without_page_marker(&block),
+        "ERROR: Failed to process page 19/66 after all retries\n\n"
+    );
 }

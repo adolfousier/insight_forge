@@ -174,6 +174,81 @@ pub fn without_reading_labels(document: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+/// The marker every delivered page carries, naming its page and its document.
+///
+/// The shape is the one the vision client has always appended to its reply, so
+/// a page does not change its marker format when it stops going to vision.
+/// The name is trimmed of trailing dots and uppercased exactly as the vision
+/// client does it, because a cached reply and a fresh one must agree.
+pub fn page_marker(page_num: usize, total_pages: usize, document_name: &str) -> String {
+    format!(
+        "--PAGE {}/{} - {}--",
+        page_num,
+        total_pages,
+        document_name.trim_end_matches('.').to_uppercase()
+    )
+}
+
+/// The page a vision call could not read, after every retry.
+///
+/// Both loops push this, vision mode and hybrid, so a failed page names itself
+/// in either mode. The marker is part of it because the vision client stamps
+/// only a reply it actually got: in `part-a-latest` BS_8103-1-2011 marked 60 of
+/// its 66 pages, and the six it missed were exactly the six that failed, so a
+/// reader could not tell which page was gone.
+pub fn failed_page_block(page_num: usize, total_pages: usize, document_name: &str) -> String {
+    format!(
+        "ERROR: Failed to process page {}/{} after all retries\n\n{}",
+        page_num,
+        total_pages,
+        page_marker(page_num, total_pages, document_name)
+    )
+}
+
+/// Whether a line is a page marker rather than document text. Both numbers
+/// must be digits and a name must follow, so a prose line that happens to
+/// open the same way keeps its place.
+fn is_page_marker(line: &str) -> bool {
+    let line = line.trim();
+    let Some(rest) = line.strip_prefix("--PAGE ") else {
+        return false;
+    };
+    let Some(body) = rest.strip_suffix("--") else {
+        return false;
+    };
+    let Some((numbers, name)) = body.split_once(" - ") else {
+        return false;
+    };
+    let Some((page, total)) = numbers.split_once('/') else {
+        return false;
+    };
+    let digits = |text: &str| !text.is_empty() && text.chars().all(|c| c.is_ascii_digit());
+    !name.is_empty() && digits(page) && digits(total)
+}
+
+/// A reading with the marker the vision client stamped on it taken out.
+///
+/// The marker belongs to the page, not to the API call. Only a page that went
+/// to vision got one, so in `part-a-hybrid-1218` BS_8298-3 marked pages 1, 14,
+/// 17, 19 and 24 and left 21 of its 26 pages with no page number at all. A
+/// page read whole and then read again figure by figure was stamped once per
+/// call with the same number: 12 duplicates across the delivered corpora.
+/// The assembly puts exactly one marker on the page instead, so every page
+/// carries one and no page carries two.
+pub fn without_page_marker(text: &str) -> Cow<'_, str> {
+    if !text.lines().any(is_page_marker) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let bare = line.strip_suffix('\n').unwrap_or(line);
+        if !is_page_marker(bare) {
+            out.push_str(line);
+        }
+    }
+    Cow::Owned(out)
+}
+
 #[cfg(test)]
 mod delivered_document_tests;
 #[cfg(test)]
