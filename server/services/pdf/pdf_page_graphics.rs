@@ -177,6 +177,15 @@ impl PageGraphics {
     /// A page whose own text labels a figure is a figure page whatever the
     /// counter managed to see, so it is never skipped.
     ///
+    /// The table term is the caption term's sibling, and the ink rules need it
+    /// for the same reason. A ruled table draws far fewer paths than a
+    /// drawing: sheets 19 to 24 of BSI_PD_6705-3 caption Tables 6 to 10 and
+    /// carry 164 to 498 operators, all below the drawing floor, so the ink
+    /// rules skipped them and delivered the text layer's flattened grid
+    /// (`h G 0,2t` for `h ≤ 0,2t`) as the page's sole reading. A page whose
+    /// own text labels a table is a table page whatever the counter managed
+    /// to see, so it is never skipped either.
+    ///
     /// The readability term catches a text layer that exists but cannot be
     /// read. BS EN 197-2:2000 embeds fonts with no ToUnicode map, so
     /// pdf-extract emits Caesar-shifted garble (`)RUHZRUG` for Foreword,
@@ -196,6 +205,7 @@ impl PageGraphics {
     pub fn carries_only_text(&self, page_text: &str) -> bool {
         page_text.trim().chars().count() >= TEXT_ONLY_MIN_CHARS
             && figure_caption(page_text).is_none()
+            && table_caption(page_text).is_none()
             && !self.is_visual()
             && self.image_coverage < TEXT_ONLY_MAX_IMAGE_COVERAGE
             && text_is_readable(page_text)
@@ -211,6 +221,9 @@ impl PageGraphics {
     pub fn vision_reason(&self, page_text: &str) -> Option<String> {
         if let Some(caption) = figure_caption(page_text) {
             return Some(format!("the text layer captions a figure: {caption}"));
+        }
+        if let Some(caption) = table_caption(page_text) {
+            return Some(format!("the text layer captions a table: {caption}"));
         }
         if self.path_ops >= VISUAL_PATH_OPS_MIN {
             return Some(format!("{} path ops, a drawing", self.path_ops));
@@ -541,7 +554,7 @@ fn is_figure_caption(line: &str) -> bool {
     };
     let rest = rest.strip_prefix('.').unwrap_or(rest);
     let rest = rest.trim_start_matches([' ', '\t']);
-    let Some(label_len) = figure_label_len(rest) else {
+    let Some(label_len) = caption_label_len(rest) else {
         return false;
     };
     let tail = &rest[label_len..];
@@ -564,13 +577,90 @@ fn is_figure_caption(line: &str) -> bool {
     tail.starts_with(' ') && tail.as_bytes()[1].is_ascii_uppercase()
 }
 
-/// Byte length of a figure label at the start of `text`: `1`, `12a`, `4.1`,
-/// `C.1`, `12-3`.
-fn figure_label_len(text: &str) -> Option<usize> {
+/// The caption of a table labelled on this page, trimmed, or `None` when the
+/// page labels no table.
+///
+/// A caption is a line that *starts* with `Table 7`, `Tab. 3` or `Table A.1`
+/// and then stops or continues with a title. A sentence that merely points at
+/// a table - `See Table 8`, `as per Table 7`, `Table 7 and Table 8` - is prose
+/// about a table that lives somewhere else, and is rejected.
+///
+/// The text layer of a table page arrives flattened, its columns interleaved
+/// into prose and its symbols garbled (`h G 0,2t` for `h ≤ 0,2t`), and the ink
+/// rules cannot rescue it: a ruled table draws far fewer paths than a drawing.
+/// Sheets 19 to 24 of BSI_PD_6705-3 caption Tables 6 to 10 and carry 164 to 498
+/// operators, all below the drawing floor, so they were skipped and delivered
+/// the flattened grid as the page's sole reading. A page whose own text labels
+/// a table is a table page whatever the counter managed to see.
+///
+/// A page that lists tables carries many of them: the list of tables at the
+/// front of a standard, with one caption line per table and no ink worth a
+/// call. More than [`MAX_TABLE_CAPTIONS`] lines reads as a list, and the page
+/// falls back to the ink rules, exactly as the list of figures does.
+pub fn table_caption(page_text: &str) -> Option<&str> {
+    let mut captions = page_text.lines().filter_map(table_caption_line);
+    let first = captions.next()?;
+    let others = captions.count();
+    (others < MAX_TABLE_CAPTIONS).then_some(first)
+}
+
+/// Return a caption on a plain line, a markdown list item or inside a table
+/// cell, the same shapes [`figure_caption_line`] reads. Counting every shape
+/// keeps structured contents pages subject to the same list cap.
+fn table_caption_line(line: &str) -> Option<&str> {
+    let line = caption_text(line);
+    if is_table_caption(line) {
+        return Some(line);
+    }
+    if !line.starts_with('|') {
+        return None;
+    }
+    line.split('|')
+        .map(caption_text)
+        .find(|cell| is_table_caption(cell))
+}
+
+/// Is this line the caption of a table, rather than prose that names one?
+fn is_table_caption(line: &str) -> bool {
+    let line = line.trim_start();
+    // `table` is tried first so that `Tables 7 and 8` is left as `s 7 ...`
+    // and fails the label check below.
+    let Some(rest) = strip_prefix_ci(line, "table").or_else(|| strip_prefix_ci(line, "tab"))
+    else {
+        return false;
+    };
+    let rest = rest.strip_prefix('.').unwrap_or(rest);
+    let rest = rest.trim_start_matches([' ', '\t']);
+    let Some(label_len) = caption_label_len(rest) else {
+        return false;
+    };
+    let tail = &rest[label_len..];
+    let trimmed = tail.trim_start();
+    if trimmed.is_empty() {
+        return true;
+    }
+    // A dash, a colon or a full stop separates the number from its title. The
+    // first byte of the en dash and the em dash is 0xE2 in UTF-8.
+    if matches!(trimmed.as_bytes()[0], b'-' | b':' | b'.' | 0xE2) {
+        return true;
+    }
+    // The text layer lays a list of tables out in columns, so the caption and
+    // its page number arrive separated by a tab or a run of spaces.
+    if tail.starts_with('\t') || tail.starts_with("  ") {
+        return true;
+    }
+    // `Table 9 Weld acceptance criteria`, with the title capitalised. A single
+    // space and a lowercase word is a sentence that names a table.
+    tail.starts_with(' ') && tail.as_bytes()[1].is_ascii_uppercase()
+}
+
+/// Byte length of a figure or table label at the start of `text`: `1`, `12a`,
+/// `4.1`, `C.1`, `12-3`.
+fn caption_label_len(text: &str) -> Option<usize> {
     let bytes = text.as_bytes();
     let mut i = 0;
     // An annex prefix: `A.1`. Only a letter that is followed by the rest of a
-    // label, or `Figures` would be read as `Figure` plus a label.
+    // label, or `Figures`/`Tables` would be read as the singular plus a label.
     if bytes.first().is_some_and(u8::is_ascii_uppercase) {
         match bytes.get(1) {
             Some(b'.') => i = 2,
@@ -617,6 +707,15 @@ fn strip_prefix_ci<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
 /// three caption lines, so the cap sits above all of them and below every list
 /// page found.
 pub const MAX_FIGURE_CAPTIONS: usize = 3;
+
+/// Caption lines above which a page is read as a list of tables rather than a
+/// page that labels one.
+///
+/// The list of tables at the front of a standard carries one line per table
+/// and no ink worth a call, exactly as the list of figures does. The cap
+/// mirrors [`MAX_FIGURE_CAPTIONS`]: a page that labels up to three tables is
+/// still a table page, the fourth caption makes it a list.
+pub const MAX_TABLE_CAPTIONS: usize = 3;
 
 /// Characters of text layer below which a page is never called text-only.
 ///

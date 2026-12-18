@@ -19,8 +19,9 @@
 
 use crate::handlers::pdf_reading_blocks::text_only_reading_block;
 use crate::services::pdf::pdf_page_graphics::{
-    MAX_FIGURE_CAPTIONS, PageGraphics, TEXT_ONLY_MAX_IMAGE_COVERAGE, TEXT_ONLY_MIN_CHARS,
-    VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN, figure_caption,
+    MAX_FIGURE_CAPTIONS, MAX_TABLE_CAPTIONS, PageGraphics, TEXT_ONLY_MAX_IMAGE_COVERAGE,
+    TEXT_ONLY_MIN_CHARS, VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN, figure_caption,
+    table_caption,
 };
 use crate::services::pdf::pdf_page_reading::read_pages;
 use crate::services::pdf::pdf_text_sandbox::{PageFit, fit_pages};
@@ -574,6 +575,165 @@ fn a_caption_outranks_the_other_reasons_in_the_log() {
         .vision_reason(&page)
         .expect("a caption needs a vision call");
     assert!(reason.starts_with("the text layer captions"), "{reason}");
+    assert_eq!(
+        blank().vision_reason(&page).unwrap(),
+        drawn.vision_reason(&page).unwrap()
+    );
+}
+// --- the table caption rule --------------------------------------------------
+
+/// Caption lines printed on the table pages of BSI_PD_6705-3, taken verbatim
+/// from the text layer of the 2026-12-18 scrape. Every one of these pages was
+/// skipped by the ink rules (164 to 498 path ops, all below the drawing floor)
+/// and delivered its table flattened, its symbols garbled (`h G 0,2t` for
+/// `h ≤ 0,2t`).
+const CORPUS_TABLE_CAPTIONS: &[&str] = &[
+    "Table 6 Minimum extent of supplementary NDT of shop welds in all alloys, except 7***, for EXC2 and quantified service categories F25 to F63",
+    "Table 7  Weld acceptance criteria for visual inspection (continued)",
+    "Table 8  Weld acceptance criteria for visual inspection for quantified service categories F25 to F63 where limits different from F20 in Table 7",
+    "Table 9 Weld acceptance criteria for penetrant testing",
+    "Table 10  Weld acceptance criteria for ultrasonic testing with limited optional radiographic testing",
+    "Table 7 — Weld acceptance criteria for visual inspection",
+    "Table 2.",
+    "Table A.1 Dimensions of the unit",
+    "Table 12-3 Load sets applied to the beam",
+    "Tab. 3a Dimensions of the unit",
+    "TABLE C.1 Arrangement of the test rig",
+];
+
+/// Lines that name a table from a sentence, rather than labelling one. Every
+/// one of these was printed on a table page of BSI_PD_6705-3 and is not a
+/// caption.
+const PROSE_NAMING_A_TABLE: &[&str] = &[
+    "See Table 8",
+    "As per Table 7",
+    "identified in Table 7",
+    "and Table 8 in longitudinal direction",
+    "with Table 7 and Table 8 depth",
+    "Table 7 and Table 8 give the limits",
+    "Tables 7 and 8 give the limits",
+    "Table 7 shows the acceptance limits",
+    "see Table 4, footnote A",
+    "Table",
+];
+
+/// The page the rule exists for: a table page whose ruled grid the path
+/// counter reads as a few hundred operators, below the drawing floor. The
+/// line printed above the grid is what sends it to vision.
+#[test]
+fn a_page_that_caps_a_table_is_never_read_as_text_only() {
+    let page = text_with(&["Table 8  Weld acceptance criteria for visual inspection"]);
+    assert!(!blank().carries_only_text(&page));
+    let reason = blank()
+        .vision_reason(&page)
+        .expect("a table caption needs a vision call");
+    assert!(reason.contains("captions a table"), "{reason}");
+    assert!(reason.contains("Table 8"), "{reason}");
+}
+
+#[test]
+fn every_table_caption_shape_the_corpus_printed_is_read_as_a_caption() {
+    for line in CORPUS_TABLE_CAPTIONS {
+        let page = text_with(&[line]);
+        assert!(
+            !blank().carries_only_text(&page),
+            "not read as a caption: {line:?}"
+        );
+    }
+}
+
+/// Naming a table in a sentence is not captioning one. A table page's own
+/// footnotes point at other tables on every line, and those references must
+/// not turn a clause page into a vision call.
+#[test]
+fn a_sentence_that_names_a_table_is_not_a_caption() {
+    for line in PROSE_NAMING_A_TABLE {
+        let page = text_with(&[line]);
+        assert!(
+            blank().carries_only_text(&page),
+            "read as a caption, should be prose: {line:?}"
+        );
+    }
+}
+
+/// The flattened page as the scrape delivered it: the caption, the garbled
+/// grid rows and the references to other tables, all on one page. The caption
+/// wins and the page keeps its vision call.
+#[test]
+fn the_flattened_table_page_that_used_to_be_skipped_keeps_its_vision_call() {
+    let page = text_with(&[
+        "Table 8  Weld acceptance criteria for visual inspection for quantified service categories F25 to F63",
+        "Linear In-line h G 0,15t [0,2t] h G 0,1t [0,2t] As per Table 7",
+        "Cruci- h G 0,3t [0,4t] h G 0,2t [0,4t] Not  [Not",
+    ]);
+    assert!(!blank().carries_only_text(&page));
+    let reason = blank().vision_reason(&page).unwrap();
+    assert!(reason.contains("captions a table"), "{reason}");
+}
+
+#[test]
+fn markdown_emphasis_cannot_hide_a_table_caption_from_the_router() {
+    let caption = "Table 7 — Weld acceptance criteria for visual inspection";
+    let page = text_with(&[&format!("**{caption}**")]);
+
+    assert_eq!(table_caption(&page), Some(caption));
+    assert!(!blank().carries_only_text(&page));
+
+    let contents_entry = text_with(&[&format!("- {caption}")]);
+    assert_eq!(table_caption(&contents_entry), Some(caption));
+}
+
+/// Past the cap a page is a list of tables, and a list has no ink to read.
+#[test]
+fn a_list_of_tables_falls_back_to_the_ink_rules() {
+    let lines: Vec<String> = (1..=MAX_TABLE_CAPTIONS + 1)
+        .map(|n| format!("Table {n} — A title from the list of tables"))
+        .collect();
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    let page = text_with(&refs);
+    assert!(blank().carries_only_text(&page));
+    assert_eq!(blank().vision_reason(&page), None);
+}
+
+/// The cap mirrors the figure cap: a page that labels three tables is still a
+/// table page, the fourth caption makes it a list.
+#[test]
+fn the_table_cap_sits_between_a_table_page_and_a_list() {
+    let lines: Vec<String> = (1..=MAX_TABLE_CAPTIONS)
+        .map(|n| format!("Table {n} — A title from a table page"))
+        .collect();
+    let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+    assert!(!blank().carries_only_text(&text_with(&refs)));
+}
+
+/// Structuring the text layer can move later contents entries into markdown
+/// table cells. Those entries still count toward the list cap.
+#[test]
+fn markdown_table_rows_count_toward_the_table_list_cap() {
+    let page = text_with(&[
+        "Table 1 — Dimensions 6",
+        "Table 2 — Acceptance limits 24",
+        "Table 3 — Remedial actions 27",
+        "|  |  | Table 4 — Repair procedures |  | 29 |",
+    ]);
+    assert!(blank().carries_only_text(&page));
+    assert_eq!(blank().vision_reason(&page), None);
+}
+
+/// A table caption on a page with almost no text is a caption and not a
+/// short-text page: the reason must name the caption, since that is the
+/// stronger signal and the one the log is read for.
+#[test]
+fn a_table_caption_outranks_the_other_reasons_in_the_log() {
+    let page = text_with(&["Table 9 Weld acceptance criteria for penetrant testing"]);
+    let drawn = PageGraphics {
+        path_ops: VISUAL_PATH_OPS_MIN,
+        ..PageGraphics::default()
+    };
+    let reason = drawn
+        .vision_reason(&page)
+        .expect("a table caption needs a vision call");
+    assert!(reason.starts_with("the text layer captions a table"), "{reason}");
     assert_eq!(
         blank().vision_reason(&page).unwrap(),
         drawn.vision_reason(&page).unwrap()
