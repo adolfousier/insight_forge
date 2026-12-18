@@ -125,6 +125,13 @@ pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
             continue;
         }
 
+        // Cover decoration: a run of bullet glyphs with no words is neither a
+        // list nor a heading, and the cover's large font would promote it.
+        if is_bullet_decoration(text) {
+            index += 1;
+            continue;
+        }
+
         // A large heading keeps its page number when a document puts both on
         // one baseline. Same-size contents entries become list items below.
         if let Some(level) = heading_level(&lines[index], body) {
@@ -467,6 +474,26 @@ fn body_font_size<'a>(lines: impl IntoIterator<Item = &'a LaidOutLine>) -> f64 {
         .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
         .map(|(size, _)| size as f64 / 10.0)
         .unwrap_or(0.0)
+}
+
+/// A line of bullet glyphs and spaces with no words: cover decoration.
+///
+/// A single bullet is left alone. It can be a list marker whose text the
+/// layout put on the next line, and 85 of the 89 bullet-only lines measured
+/// across the delivered corpora are one glyph. Only a run of two or more is
+/// unambiguous decoration: `•••••` and `••   • • •` on page 1 of
+/// BSI_PD_6705-3, which the cover's large font otherwise promotes to `##`.
+/// A real list item carries words, so `list_item` still owns those.
+fn is_bullet_decoration(text: &str) -> bool {
+    let mut bullets = 0;
+    for character in text.chars() {
+        if BULLETS.contains(&character) {
+            bullets += 1;
+        } else if !character.is_whitespace() {
+            return false;
+        }
+    }
+    bullets >= 2
 }
 
 /// Whether a line carries any character a reader can see.
