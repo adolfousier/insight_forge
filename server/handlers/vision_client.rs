@@ -269,6 +269,13 @@ impl VisionClient {
             payload["stream"] = json!(true);
         }
 
+        // Transcription wants the budget spent on content, not thinking. Cap
+        // the reasoning effort so the tokens go to the transcription itself.
+        Self::set_reasoning_effort(
+            &mut payload,
+            &self.settings.openai_compatible_reasoning_effort,
+        );
+
         let response = match self
             .client
             .post(&self.settings.openai_compatible_api_url)
@@ -367,6 +374,20 @@ impl VisionClient {
             page_num,
             finish_reason
         )
+    }
+
+    /// Cap the reasoning effort so a transcription spends its token budget on
+    /// content, not thinking. The reasoning models here default to max/high
+    /// effort and burn the whole max_tokens budget on reasoning, finishing on
+    /// "length" with empty content. An empty effort omits the parameter, for
+    /// models that take no reasoning control.
+    ///
+    /// Free of `self` so the payload rule can be pinned by a test without
+    /// building an `EnvironmentSettings`.
+    fn set_reasoning_effort(payload: &mut Value, effort: &str) {
+        if !effort.is_empty() {
+            payload["reasoning"] = json!({ "effort": effort });
+        }
     }
 
     /// Free of `self` so the finish reason handling can be pinned by a test
@@ -809,5 +830,31 @@ mod finish_reason_tests {
         let error = VisionClient::process_vision_response(response, 7)
             .expect_err("a truncated response must not become page content");
         assert!(error.to_string().contains("length"), "{error}");
+    }
+}
+
+#[cfg(test)]
+mod reasoning_effort_tests {
+    use super::VisionClient;
+    use serde_json::json;
+
+    /// The low effort must ride on the request. Without it the reasoning
+    /// models default to max/high effort and spend the whole max_tokens budget
+    /// thinking, finishing on "length" with no content: pages 20 to 24 of
+    /// BSI PD 6705-3 failed all three primary attempts this way.
+    #[test]
+    fn a_low_effort_is_sent_as_the_reasoning_parameter() {
+        let mut payload = json!({ "model": "z-ai/glm-5.3-flash" });
+        VisionClient::set_reasoning_effort(&mut payload, "low");
+        assert_eq!(payload["reasoning"]["effort"], "low");
+    }
+
+    /// An empty effort omits the parameter entirely, for models that take no
+    /// reasoning control.
+    #[test]
+    fn an_empty_effort_omits_the_reasoning_parameter() {
+        let mut payload = json!({ "model": "some-model" });
+        VisionClient::set_reasoning_effort(&mut payload, "");
+        assert!(payload.get("reasoning").is_none());
     }
 }

@@ -61,6 +61,7 @@ pub struct EnvironmentSettings {
     pub openai_compatible_model: String,
     pub openai_compatible_model_fallback: String,
     pub openai_compatible_max_tokens: u32,
+    pub openai_compatible_reasoning_effort: String,
     pub vision_prompt: String,
     pub openai_compatible_stream_enabled: bool,
     pub vision_pdf_to_img_ttl: u64,
@@ -107,6 +108,13 @@ impl EnvironmentSettings {
             .ok()
             .and_then(|v| v.parse::<u32>().ok())
             .unwrap_or(65000);
+        // Vision transcription is a copying task, not an analysis task. The
+        // reasoning models here default to max/high effort and spend the whole
+        // max_tokens budget thinking, finishing on "length" with no content.
+        // Default the effort low so the budget goes to the transcription. An
+        // empty value omits the reasoning parameter entirely.
+        let openai_compatible_reasoning_effort = env::var("OPENAI_COMPATIBLE_REASONING_EFFORT")
+            .unwrap_or_else(|_| "low".to_string());
         let vision_prompt = env::var("VISION_PROMPT").unwrap_or_else(|_| "Extract ALL content from this page in well-structured markdown format:- Include ALL text, tables, diagrams, and visual elements- Do not add any final remarks or 'here is the analysis' or any additional text that are not verbatim- Preserve document structure with proper headings, lists, and formatting- For tables, use proper markdown table syntax with aligned columns- For diagrams and figures, describe them in detail with their labels and annotations- Maintain ALL page numbers, references, and citations exactly as shown- Keep all regulatory codes, standards (BS EN, REI, FD, etc.) exactly as written- Preserve all measurements, dimensions, and technical specifications- Include any footnotes, notes, or annotations- DO NOT add any introductory text, explanations, or closing remarks- DO NOT include phrases like 'Let me know' or 'Hope this helps'- Output ONLY the extracted content in markdown format".to_string());
         let openai_compatible_stream_enabled = env::var("OPENAI_COMPATIBLE_STREAM_ENABLED")
             .unwrap_or_else(|_| "true".to_string())
@@ -133,6 +141,7 @@ impl EnvironmentSettings {
             openai_compatible_model,
             openai_compatible_model_fallback,
             openai_compatible_max_tokens,
+            openai_compatible_reasoning_effort,
             vision_prompt,
             openai_compatible_stream_enabled,
             vision_pdf_to_img_ttl,
