@@ -174,6 +174,111 @@ pub fn without_reading_labels(document: &str) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+const TEXT_LAYER_LABEL: &str = READING_LABEL_MARKERS[0];
+const VISUAL_PAGE_LABEL: &str = READING_LABEL_MARKERS[1];
+
+/// Whether a reading carries a markdown pipe table: a header row opening and
+/// closing with `|`, then a separator row of only `|`, `-`, `:` and spaces.
+/// Vision renders a table this way. The flattened text layer never does: its
+/// columns arrive interleaved as prose, with no separator row.
+fn carries_pipe_table(block: &str) -> bool {
+    let mut header = false;
+    for line in block.lines() {
+        let row = line.trim();
+        if !row.starts_with('|') || !row.ends_with('|') {
+            header = false;
+            continue;
+        }
+        let separator =
+            row.contains('-') && row.chars().all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t'));
+        if separator {
+            if header {
+                return true;
+            }
+        } else {
+            header = true;
+        }
+    }
+    false
+}
+
+/// The page number a reading label names, `[Page {n} ...]`.
+fn label_page(label: &str) -> Option<usize> {
+    let rest = label.strip_prefix("[Page ")?;
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse().ok()
+}
+
+/// The delivered document with the flattened text-layer duplicate of a table
+/// page taken out.
+///
+/// A hybrid page delivers two readings: the text layer, exact on characters,
+/// and the visual reading, the only one that can lay out a table. On a table
+/// page the text layer arrives flattened, its columns interleaved into prose
+/// and its symbols garbled (`h G 0,2t` for `h ≤ 0,2t`), while the visual
+/// reading carries the correct pipe table. Delivering both hands a reader the
+/// same table twice, once wrong. Adolfo's call on #10: the correct table
+/// survives, the flattened duplicate goes.
+///
+/// Only the delivery is touched. The assessment model still receives both
+/// readings with the text layer declared authoritative on characters
+/// (#217/#218); this runs on the labelled document before the labels are
+/// stripped, and removes a text-layer block only when the SAME page's visual
+/// reading carries a pipe table. A drawing page (no table), a text-only page,
+/// a figure and a failed page all keep everything they had.
+pub fn without_flattened_table_layers(document: &str) -> Cow<'_, str> {
+    let lines: Vec<&str> = document.split_inclusive('\n').collect();
+    let mut labels: Vec<usize> = Vec::new();
+    for (i, &line) in lines.iter().enumerate() {
+        let bare = line.strip_suffix('\n').unwrap_or(line);
+        if is_reading_label(bare) {
+            labels.push(i);
+        }
+    }
+    if labels.is_empty() {
+        return Cow::Borrowed(document);
+    }
+
+    let mut drop = vec![false; lines.len()];
+    let mut changed = false;
+    for (k, &start) in labels.iter().enumerate() {
+        let bare = lines[start].strip_suffix('\n').unwrap_or(lines[start]);
+        if !bare.contains(TEXT_LAYER_LABEL) {
+            continue;
+        }
+        let Some(page) = label_page(bare) else {
+            continue;
+        };
+        // The visual reading of the same page must be the very next label.
+        let Some(&visual) = labels.get(k + 1) else {
+            continue;
+        };
+        let visual_bare = lines[visual].strip_suffix('\n').unwrap_or(lines[visual]);
+        if !visual_bare.contains(VISUAL_PAGE_LABEL) || label_page(visual_bare) != Some(page) {
+            continue;
+        }
+        let end = labels.get(k + 2).copied().unwrap_or(lines.len());
+        let visual_block: String = lines[visual + 1..end].concat();
+        if carries_pipe_table(&visual_block) {
+            for slot in &mut drop[start..visual] {
+                *slot = true;
+            }
+            changed = true;
+        }
+    }
+
+    if !changed {
+        return Cow::Borrowed(document);
+    }
+    let mut out = String::with_capacity(document.len());
+    for (i, &line) in lines.iter().enumerate() {
+        if !drop[i] {
+            out.push_str(line);
+        }
+    }
+    Cow::Owned(out)
+}
+
 /// The marker every delivered page carries, naming its page and its document.
 ///
 /// The shape is the one the vision client has always appended to its reply, so

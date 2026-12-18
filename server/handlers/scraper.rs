@@ -4,7 +4,8 @@ use crate::handlers::file_utils;
 use crate::handlers::pdf;
 use crate::handlers::pdf_reading_blocks::{
     failed_page_block, figure_reading_block, page_marker, page_reading_block,
-    text_layer_authoritative, text_only_reading_block, without_page_marker, without_reading_labels,
+    text_layer_authoritative, text_only_reading_block, without_flattened_table_layers,
+    without_page_marker, without_reading_labels,
 };
 use crate::handlers::pdf_vision::PdfVisionProcessor;
 use crate::handlers::vision_client::VisionClient;
@@ -61,8 +62,11 @@ pub async fn scrape_url(
         };
         // INFO: The reading labels are instructions to the assessment model.
         // Every value returned here is written to disk and fetched by a reader,
-        // so the document goes out without them.
-        let document = without_reading_labels(&extracted_text).into_owned();
+        // so the document goes out without them. A table page goes out with the
+        // visual reading only: its text layer is the same table flattened, and
+        // the correct one is the visual reading (#10).
+        let document =
+            without_reading_labels(&without_flattened_table_layers(&extracted_text)).into_owned();
         let cleaned_content = clean_content(&document, &clean_config);
 
         // INFO: For PDF with vision extraction, use the extracted text as markdown
