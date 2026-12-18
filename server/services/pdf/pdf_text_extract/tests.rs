@@ -364,3 +364,81 @@ fn sanitize_leaves_clean_text_untouched() {
     let input = "BS EN 1991-1-7\tActions\nγ = 1.35".to_string();
     assert_eq!(sanitize_text_layer(input.clone()), input);
 }
+
+/// The exact 55-character punctuation tail measured on page 1 of
+/// BSI_PD_6705-3.md: 25 backticks, 23 commas, 7 hyphens, no alphabetic
+/// character. The licensee, user and date that precede it in the real file are
+/// private and are not reproduced here.
+const LICENCE_TAIL: &str = "--`,,`,,```````,```,,``,,``,``,`-``,,`,,,,-``,,`,,,,---";
+
+/// The generic half of the licence sentence, carrying no licensee.
+const LICENCE_SENTENCE: &str =
+    "No reproduction or networking permitted without license from Accuris";
+
+/// The tail rides the end of the licence sentence into the delivered markdown.
+/// No readability term can see it, because it holds no alphabetic character,
+/// so the boundary guard is the only place it can be removed.
+#[test]
+fn licence_punctuation_tail_is_stripped_at_the_boundary() {
+    let raw = format!("{LICENCE_SENTENCE} {LICENCE_TAIL}\n");
+    assert_eq!(sanitize_text_layer(raw), format!("{LICENCE_SENTENCE}\n"));
+}
+
+/// A tail that ends the page with no newline after it is still stripped. The
+/// run is flushed at end of text, not only when a later character closes it.
+#[test]
+fn licence_punctuation_tail_at_end_of_text_is_stripped() {
+    let raw = format!("{LICENCE_SENTENCE} {LICENCE_TAIL}");
+    assert_eq!(sanitize_text_layer(raw), LICENCE_SENTENCE);
+}
+
+/// Text on both sides of the tail survives, and the space that separated the
+/// tail from the sentence is trimmed so the line does not end in whitespace.
+#[test]
+fn tail_strip_keeps_the_prose_on_both_sides() {
+    let raw = format!("before {LICENCE_TAIL} after\n");
+    assert_eq!(sanitize_text_layer(raw), "before after\n");
+}
+
+/// Markdown's own punctuation is not a tail. A table rule, a setext underline,
+/// a horizontal rule, a long code fence, a figure-caption leader line and a
+/// comma run are all six or more characters from the same set, and all are
+/// single-class. The corpus holds 4,630 pure-hyphen runs; stripping on length
+/// alone would delete every one of them.
+#[test]
+fn markdown_rules_and_code_fences_survive_the_tail_strip() {
+    let input = [
+        "| Clause | Value |",
+        "|--------|-------|",
+        "| 3.2 | 1.35 |",
+        "Heading",
+        "------",
+        "---",
+        "``````",
+        "code inside a long fence",
+        "``````",
+        "**(a) Unreinforced -------------------- (b) Reinforced**",
+        ",,,,,,,",
+    ]
+    .join("\n");
+    assert_eq!(sanitize_text_layer(input.clone()), input);
+}
+
+/// A run mixing only two of the three classes is not the licence tail. The 36
+/// such runs in the corpus are figure hatching inside lines a broken font map
+/// already garbled, a different defect, and this guard leaves them alone. The
+/// hatching below is the real BS_EN_1990-2002 line; the inline code around it
+/// forces the scan to run instead of taking the no-backtick path.
+#[test]
+fn two_class_punctuation_runs_are_left_alone() {
+    let input = "see `Figure 3` ,-----,---,-----,-----c ----,-----,-------,".to_string();
+    assert_eq!(sanitize_text_layer(input.clone()), input);
+}
+
+/// Five characters is under the floor. This run mixes all three classes but is
+/// shorter than any measured tail, so it stays.
+#[test]
+fn a_mixed_run_under_the_length_floor_is_kept() {
+    let input = "a --`,` b".to_string();
+    assert_eq!(sanitize_text_layer(input.clone()), input);
+}

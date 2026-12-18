@@ -50,6 +50,7 @@ use anyhow::{Result, anyhow};
 use log::warn;
 use pdf_extract::{Document, MediaBox, OutputDev, OutputError, Transform};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 /// Width of a rotation bucket, in degrees. Glyphs whose baselines point in
 /// different directions never share a line.
@@ -462,9 +463,109 @@ fn render_line(runs: &mut [Run]) -> (String, Vec<Cell>) {
 /// same files. The crate is a dependency we do not patch; this guard
 /// neutralizes its sentinel at the text-layer boundary. 709 NUL bytes across
 /// 9 files in the Dec 10-11 hybrid set came from here (#6).
+///
+/// The distributor licence notice's punctuation tail is stripped at the same
+/// door ([`without_punctuation_tail`]).
 pub(crate) fn sanitize_text_layer(mut text: String) -> String {
     text.retain(|c| !c.is_control() || c == '\t' || c == '\n');
-    text
+    match without_punctuation_tail(&text) {
+        Cow::Borrowed(_) => text,
+        Cow::Owned(stripped) => stripped,
+    }
+}
+
+/// The shortest punctuation run that is stripped. Every measured licence tail
+/// is 50, 54 or 55 characters; six is a conservative floor, not a tuned one.
+const PUNCTUATION_TAIL_MIN_RUN: usize = 6;
+
+/// A run must mix all three tail characters: backtick, comma and hyphen.
+const PUNCTUATION_TAIL_CLASSES: u8 = 0b111;
+
+/// The class bit of a tail character, or 0 for every other character.
+fn punctuation_tail_class(c: char) -> u8 {
+    match c {
+        '`' => 0b001,
+        ',' => 0b010,
+        '-' => 0b100,
+        _ => 0,
+    }
+}
+
+/// The text layer with the licence notice's punctuation tail removed.
+///
+/// The tail is a font-map artefact riding on the end of the distributor
+/// licence sentence. On page 1 of BSI_PD_6705-3 it is 55 characters, 25
+/// backticks, 23 commas and 7 hyphens, and not one alphabetic character. The
+/// exact 55-character string is a fixture in this module's tests.
+/// That file carries 28 such runs; the delivered corpus carries 6,750 across
+/// 170 files, every one on a line that names the licence.
+///
+/// No readability term can see it. The token and character rates count
+/// alphabetic characters only, and `unreadable_char_count` counts controls,
+/// U+FFFD and private use. Backtick, comma and hyphen are none of those, so
+/// the tail is invisible to the score and only ever reaches the reader. This
+/// is a delivered-text fix, not a scoring fix.
+///
+/// All three classes must be present, and that is measured, not taste. A run
+/// of six or more drawn only from these characters is not always noise: the
+/// same corpus holds 4,630 pure-hyphen runs, 4,029 of them markdown table
+/// rules, 112 horizontal rules or setext underlines, and the rest table rows
+/// and figure-caption leader lines. Stripping on length alone would delete
+/// every one of them. A pure-backtick run is a long code fence. Requiring the
+/// mixture leaves all 4,630 intact and still removes all 6,750 tails.
+///
+/// 36 further runs mix only comma and hyphen. They are figure hatching inside
+/// lines a broken font map already garbled, a different defect, and they are
+/// left alone. A tail that ever drops one of the three classes survives this
+/// rule; none is present in the corpus today.
+fn without_punctuation_tail(text: &str) -> Cow<'_, str> {
+    // Every measured tail carries a backtick. A page with none cannot have one.
+    if !text.contains('`') {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut run_start: Option<usize> = None;
+    let mut classes: u8 = 0;
+    let mut stripped = false;
+    for c in text.chars() {
+        let bit = punctuation_tail_class(c);
+        if bit != 0 {
+            if run_start.is_none() {
+                run_start = Some(out.len());
+                classes = 0;
+            }
+            classes |= bit;
+            out.push(c);
+            continue;
+        }
+        if let Some(start) = run_start.take() {
+            stripped |= drop_punctuation_tail(&mut out, start, classes);
+        }
+        out.push(c);
+    }
+    if let Some(start) = run_start {
+        stripped |= drop_punctuation_tail(&mut out, start, classes);
+    }
+    if stripped {
+        Cow::Owned(out)
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
+/// Drop the run that just ended when it is a licence tail, and the space it
+/// was separated from the sentence by. Returns whether anything was dropped.
+///
+/// `start` is the byte offset in `out` where the run began. Every tail
+/// character is ASCII, so that offset is a run length in characters too.
+fn drop_punctuation_tail(out: &mut String, start: usize, classes: u8) -> bool {
+    if classes != PUNCTUATION_TAIL_CLASSES || out.len() - start < PUNCTUATION_TAIL_MIN_RUN {
+        return false;
+    }
+    out.truncate(start);
+    let kept = out.trim_end_matches([' ', '\t']).len();
+    out.truncate(kept);
+    true
 }
 
 /// Extract the text layer of every page, in the page order `lopdf` reports.
