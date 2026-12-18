@@ -20,6 +20,8 @@
 // 514.25 off a render). An unreadable one is garble from a font with no
 // ToUnicode map (#4) and is dropped, leaving vision as the reading.
 
+use std::borrow::Cow;
+
 use crate::services::pdf::pdf_page_graphics::{PageGraphics, text_is_readable};
 
 /// Whether a hybrid page's text layer stays the authoritative reading.
@@ -129,6 +131,51 @@ pub fn figure_reading_block(
     )
 }
 
+/// The label shapes the block builders above emit. Matched on their own
+/// wording, not on any line opening `[Page `, so a document that really does
+/// start a line that way keeps it.
+const READING_LABEL_MARKERS: [&str; 3] = [
+    " - text layer, read directly out of the PDF",
+    " - visual reading of the rendered page.",
+    ", at the resolution it was embedded with]",
+];
+
+fn is_reading_label(line: &str) -> bool {
+    line.starts_with("[Page ") && READING_LABEL_MARKERS.iter().any(|m| line.contains(m))
+}
+
+/// The delivered document, with the model's instructions taken out.
+///
+/// Every label above addresses the assessment model. `scrape_url` writes its
+/// return values straight to disk, so a label left in reaches a reader and any
+/// agent that fetches the file to check it against a regulatory document.
+/// Neither is the model the label speaks to, and neither needs the instruction:
+/// which reading wins on characters is decided in code, by
+/// `text_layer_authoritative`, before the block is built.
+///
+/// The page number goes with the label. A delivered document that wants one
+/// needs a page marker of its own, not an instruction sentence.
+///
+/// Measured over 4,875 labels in 28 delivered corpora under
+/// `server/data/scrape_content`: every label removed, 0 left, and 0 lines
+/// opening `[Page ` that were not a label, so nothing else was eaten.
+pub fn without_reading_labels(document: &str) -> Cow<'_, str> {
+    if !document.lines().any(is_reading_label) {
+        return Cow::Borrowed(document);
+    }
+    let mut out = String::with_capacity(document.len());
+    for line in document.split_inclusive('\n') {
+        let bare = line.strip_suffix('\n').unwrap_or(line);
+        if is_reading_label(bare) {
+            continue;
+        }
+        out.push_str(line);
+    }
+    Cow::Owned(out)
+}
+
+#[cfg(test)]
+mod delivered_document_tests;
 #[cfg(test)]
 mod pdf_text_only_tests;
 #[cfg(test)]

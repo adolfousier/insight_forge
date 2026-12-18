@@ -4,6 +4,7 @@ use crate::handlers::file_utils;
 use crate::handlers::pdf;
 use crate::handlers::pdf_reading_blocks::{
     figure_reading_block, page_reading_block, text_layer_authoritative, text_only_reading_block,
+    without_reading_labels,
 };
 use crate::handlers::pdf_vision::PdfVisionProcessor;
 use crate::handlers::vision_client::VisionClient;
@@ -58,13 +59,17 @@ pub async fn scrape_url(
             min_text_length: 5,
             ..ContentCleanerConfig::default()
         };
-        let cleaned_content = clean_content(&extracted_text, &clean_config);
+        // INFO: The reading labels are instructions to the assessment model.
+        // Every value returned here is written to disk and fetched by a reader,
+        // so the document goes out without them.
+        let document = without_reading_labels(&extracted_text).into_owned();
+        let cleaned_content = clean_content(&document, &clean_config);
 
         // INFO: For PDF with vision extraction, use the extracted text as markdown
-        let markdown_content = extracted_text.clone();
+        let markdown_content = document.clone();
 
         Ok((
-            extracted_text,
+            document,
             cleaned_content,
             markdown_content,
             page_count,
