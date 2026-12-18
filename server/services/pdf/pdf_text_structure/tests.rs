@@ -485,6 +485,66 @@ fn a_heading_ending_in_an_initialism_keeps_its_marker() {
     );
 }
 
+#[test]
+fn two_column_headings_on_one_baseline_stay_separate() {
+    // Page 28 of BSI_PD_6705-3: `Revisions` at x=65.8 and `Information on
+    // standards` at x=326.9 share the baseline at y=323.78, both 17.35pt over
+    // 7.68pt body. Fused they named nothing.
+    let lines = vec![
+        line(
+            "Revisions Information on standards",
+            17.35,
+            &[
+                (65.81, 129.13, "Revisions"),
+                (326.93, 506.05, "Information on standards"),
+            ],
+        ),
+        prose(
+            "British Standards are updated by amendment or revision. Users of British",
+            7.68,
+        ),
+        prose(
+            "Standards should make sure that they possess the latest amendments or",
+            7.68,
+        ),
+        prose(
+            "editions. Various BSI electronic information services are also available",
+            7.68,
+        ),
+    ];
+
+    let out = markdown(&lines);
+    assert!(
+        out.starts_with("## Revisions\n\n## Information on standards\n"),
+        "the two column headings stayed fused: {out}"
+    );
+    assert!(!out.contains("Revisions Information on standards"), "{out}");
+}
+
+#[test]
+fn a_stretched_word_gap_inside_a_heading_is_not_a_column() {
+    // Justification stretched one word gap wide enough to split the heading
+    // into two cells. Three times the font size is a word gap, not a gutter.
+    let lines = vec![
+        line(
+            "6 Fire resistance",
+            12.0,
+            &[(50.0, 100.0, "6 Fire"), (136.0, 200.0, "resistance")],
+        ),
+        prose(
+            "The building shall be designed so that fire resistance is",
+            8.0,
+        ),
+        prose("achieved for the required period.", 8.0),
+    ];
+
+    let out = markdown(&lines);
+    assert!(
+        out.starts_with("## 6 Fire resistance\n"),
+        "one heading was split in two: {out}"
+    );
+}
+
 // --- lists -----------------------------------------------------------------
 
 #[test]

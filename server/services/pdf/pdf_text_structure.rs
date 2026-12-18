@@ -73,6 +73,11 @@ const HEADING_MAX_CHARS: usize = 120;
 /// with a trailing initialism; `Royal Charter.` is a sentence's last word.
 const SENTENCE_LAST_WORD_MIN_CHARS: usize = 4;
 
+/// Along-axis gap, as a multiple of the font size, that separates two headings
+/// sharing a baseline rather than two words of one heading. A column gutter is
+/// most of a line wide; a stretched word gap is not.
+const HEADING_COLUMN_GUTTER: f64 = 8.0;
+
 /// Most cells a table group may hold before it is read as prose.
 ///
 /// A real table row has a handful of columns, so even a wide schedule stays
@@ -139,11 +144,25 @@ pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
         // A large heading keeps its page number when a document puts both on
         // one baseline. Same-size contents entries become list items below.
         if let Some(level) = heading_level(&lines[index], body) {
-            push_blank(&mut out);
-            out.push_str(&"#".repeat(level));
-            out.push(' ');
-            out.push_str(&escape_prose(text));
-            out.push('\n');
+            let marker = "#".repeat(level);
+            match heading_columns(&lines[index]) {
+                Some(headings) => {
+                    for heading in headings {
+                        push_blank(&mut out);
+                        out.push_str(&marker);
+                        out.push(' ');
+                        out.push_str(&escape_prose(heading));
+                        out.push('\n');
+                    }
+                }
+                None => {
+                    push_blank(&mut out);
+                    out.push_str(&marker);
+                    out.push(' ');
+                    out.push_str(&escape_prose(text));
+                    out.push('\n');
+                }
+            }
             index += 1;
             continue;
         }
@@ -539,6 +558,39 @@ fn heading_level(line: &LaidOutLine, body: f64) -> Option<usize> {
     } else {
         None
     }
+}
+
+/// The separate headings a heading line carries, one per column.
+///
+/// Page 28 of BSI_PD_6705-3 puts `Revisions` at x=65.8 and `Information on
+/// standards` at x=326.9 on one baseline at y=323.78, both 17.35pt: the two
+/// column headings of a two-column page, 197.8pt apart. Fused, they reached the
+/// reader as `## Revisions Information on standards`, which names nothing.
+///
+/// A page number sharing the heading's baseline is not a second heading, and a
+/// stretched word gap inside one heading is not a column gutter, so every cell
+/// must carry words of its own and every gap must be a gutter.
+fn heading_columns(line: &LaidOutLine) -> Option<Vec<&str>> {
+    let cells: Vec<&Cell> = line
+        .cells
+        .iter()
+        .filter(|cell| has_visible_text(cell.text.trim()))
+        .collect();
+    if cells.len() < 2 {
+        return None;
+    }
+    let gutter = HEADING_COLUMN_GUTTER * line.font_size;
+    let mut previous_end = f64::NEG_INFINITY;
+    let mut headings = Vec::with_capacity(cells.len());
+    for cell in cells {
+        let text = cell.text.trim();
+        if is_page_number(text) || cell.start - previous_end < gutter {
+            return None;
+        }
+        previous_end = cell.end;
+        headings.push(text);
+    }
+    Some(headings)
 }
 
 /// Whether a line ends a sentence instead of naming a section.
