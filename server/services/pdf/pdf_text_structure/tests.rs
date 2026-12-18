@@ -390,6 +390,101 @@ fn a_page_number_on_the_heading_baseline_does_not_demote_the_heading() {
     );
 }
 
+#[test]
+fn a_sentence_set_above_the_body_is_not_a_heading() {
+    // Page 28 of BSI_PD_6705-3, measured off the source PDF with
+    // `pdftotext -bbox-layout`: the back matter sets its opening paragraph at
+    // 14.4pt and 20.16pt over 7.68pt body. All four sentences cleared the
+    // chapter ratio and reached the reader as `##`. Only the title is a
+    // heading.
+    let lines = vec![
+        prose("British Standards Institution (BSI)", 32.4),
+        prose(
+            "BSI is the independent national body responsible for preparing British Standards.",
+            14.4,
+        ),
+        prose(
+            "It presents the UK view on standards in Europe and at the international level.",
+            14.4,
+        ),
+        prose("It is incorporated by Royal Charter.", 20.16),
+        prose(
+            "British Standards are updated by amendment or revision. Users of British",
+            7.68,
+        ),
+        prose(
+            "Standards should make sure that they possess the latest amendments or",
+            7.68,
+        ),
+        prose(
+            "editions. Various BSI electronic information services are also available",
+            7.68,
+        ),
+    ];
+
+    let out = markdown(&lines);
+    assert!(
+        out.starts_with("## British Standards Institution (BSI)"),
+        "the title lost its heading: {out}"
+    );
+    assert!(!out.contains("## BSI is the independent"), "{out}");
+    assert!(!out.contains("## It presents the UK view"), "{out}");
+    assert!(!out.contains("## It is incorporated"), "{out}");
+    assert!(
+        out.contains("\nBSI is the independent national body responsible for preparing British Standards.\n"),
+        "the sentence did not survive as prose: {out}"
+    );
+}
+
+#[test]
+fn a_detached_full_stop_still_ends_a_sentence() {
+    // A layer that positions its punctuation as its own run reads
+    // `Royal Charter .` with a space before the mark.
+    let lines = vec![
+        prose("It is incorporated by Royal Charter .", 20.16),
+        prose(
+            "British Standards are updated by amendment or revision. Users of British",
+            7.68,
+        ),
+        prose(
+            "Standards should make sure that they possess the latest amendments or",
+            7.68,
+        ),
+        prose(
+            "editions. Various BSI electronic information services are also available",
+            7.68,
+        ),
+    ];
+
+    let out = markdown(&lines);
+    assert!(!out.contains("## It is incorporated"), "{out}");
+}
+
+#[test]
+fn a_heading_ending_in_an_initialism_keeps_its_marker() {
+    // `Annex A.` is a label with a trailing initialism, not a sentence.
+    let lines = vec![
+        prose("Annex A.", 17.35),
+        prose(
+            "British Standards are updated by amendment or revision. Users of British",
+            7.68,
+        ),
+        prose(
+            "Standards should make sure that they possess the latest amendments or",
+            7.68,
+        ),
+        prose(
+            "editions. Various BSI electronic information services are also available",
+            7.68,
+        ),
+    ];
+
+    assert!(
+        markdown(&lines).starts_with("## Annex A."),
+        "a trailing initialism cost the heading its marker"
+    );
+}
+
 // --- lists -----------------------------------------------------------------
 
 #[test]

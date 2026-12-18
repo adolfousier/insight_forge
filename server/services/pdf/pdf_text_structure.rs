@@ -69,6 +69,10 @@ const CHAPTER_SIZE_RATIO: f64 = 1.5;
 /// and a long line set slightly large is a lead-in paragraph.
 const HEADING_MAX_CHARS: usize = 120;
 
+/// Shortest final word of a line that ends a sentence. `Annex A.` is a label
+/// with a trailing initialism; `Royal Charter.` is a sentence's last word.
+const SENTENCE_LAST_WORD_MIN_CHARS: usize = 4;
+
 /// Most cells a table group may hold before it is read as prose.
 ///
 /// A real table row has a handful of columns, so even a wide schedule stays
@@ -517,6 +521,11 @@ fn heading_level(line: &LaidOutLine, body: f64) -> Option<usize> {
     if !has_visible_text(text) || text.chars().count() > HEADING_MAX_CHARS {
         return None;
     }
+    // A heading names; it does not assert. A line that ends a sentence is
+    // prose however large it is set.
+    if ends_a_sentence(text) {
+        return None;
+    }
     // A body size of zero means every line was blank, and no line is a
     // heading against nothing.
     if body <= 0.0 {
@@ -529,6 +538,35 @@ fn heading_level(line: &LaidOutLine, body: f64) -> Option<usize> {
         Some(3)
     } else {
         None
+    }
+}
+
+/// Whether a line ends a sentence instead of naming a section.
+///
+/// Measured on page 28 of BSI_PD_6705-3 (`part-a-hybrid-1218`): the back matter
+/// sets its opening paragraph at 14.4pt and 20.16pt over 7.68pt body, so
+/// `BSI is the independent national body responsible for preparing British
+/// Standards.` and `It is incorporated by Royal Charter.` both cleared the
+/// chapter ratio and reached the reader as `##`. Size alone cannot tell a
+/// lead-in paragraph from a heading; a full stop can.
+///
+/// A detached final mark counts, because a layer that positions its
+/// punctuation separately reads `Royal Charter .`. A one-word label and a
+/// trailing initialism keep their heading: `Annex A.` names an annex.
+fn ends_a_sentence(text: &str) -> bool {
+    let text = text.trim_end();
+    if !text.ends_with(|c| matches!(c, '.' | '!' | '?')) {
+        return false;
+    }
+    let mut words = text
+        .split_whitespace()
+        .filter(|word| word.chars().any(char::is_alphanumeric));
+    if words.next().is_none() {
+        return false;
+    }
+    match words.next_back() {
+        Some(last) => last.chars().count() >= SENTENCE_LAST_WORD_MIN_CHARS,
+        None => false,
     }
 }
 
