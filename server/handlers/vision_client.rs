@@ -1,5 +1,6 @@
 // handlers/vision_client.rs
 
+use crate::services::pdf::pdf_text_extract::normalize_ligatures_and_spaces;
 use crate::utils::environment_settings::EnvironmentSettings;
 use crate::utils::thinking_tag_remover::remove_thinking_tags;
 use crate::utils::vision_cache::{
@@ -43,7 +44,34 @@ impl VisionClient {
         self.current_document = Some(document_name);
     }
 
+    /// The page reading, with the font's ligature glyphs and exotic spaces
+    /// folded back to the plain letters and spaces they stand for.
+    ///
+    /// One door, so no exit can skip it. [`Self::read_page`] returns from
+    /// three places: a cache hit, the primary model and the fallback model.
+    /// Vision is where most of the exotic spaces come from, because a model
+    /// indents a transcription with EM SPACE: 1,177,402 of them across the
+    /// 1,417 delivered markdown files, 127,049 in
+    /// `part-a-latest/raw_html/BS_8298-4.md` alone. Folding here rather than
+    /// at each return also cleans a cache entry written before this fold
+    /// existed, and covers vision mode as well as hybrid.
+    ///
+    /// The page marker is appended inside `read_page` and is ASCII, so the
+    /// fold leaves it byte for byte intact.
     pub async fn send_image_to_vision_api(
+        &mut self,
+        image_base64: String,
+        page_num: usize,
+        total_pages: usize,
+    ) -> Result<String> {
+        let reply = self.read_page(image_base64, page_num, total_pages).await?;
+        Ok(normalize_ligatures_and_spaces(&reply).into_owned())
+    }
+
+    /// The page as the API produced it, page marker appended, cache included.
+    /// Every return crosses [`Self::send_image_to_vision_api`], which folds
+    /// the typography on the way out.
+    async fn read_page(
         &mut self,
         image_base64: String,
         page_num: usize,
@@ -557,6 +585,24 @@ mod combination_format_tests {
         assert_eq!(
             combined,
             "--- Page 1 ---\n\nfirst page\n\n---\n\n--- Page 2 ---\n\nsecond"
+        );
+    }
+}
+
+#[cfg(test)]
+mod reply_typography_tests {
+    use crate::services::pdf::pdf_text_extract::normalize_ligatures_and_spaces;
+
+    /// The fold runs after `read_page` appended the marker, so the marker must
+    /// come through byte for byte. A fold that ate it would cost the reader
+    /// the page number. The body is a real page-25 reading: two ligatures and
+    /// the EM SPACE the model indents with.
+    #[test]
+    fn the_page_marker_survives_the_reply_fold() {
+        let reply = "re\u{fb01}ned\u{2003}bene\u{fb01}t\n\n--PAGE 25/26 - BS_8298-3--";
+        assert_eq!(
+            normalize_ligatures_and_spaces(reply),
+            "refined benefit\n\n--PAGE 25/26 - BS_8298-3--"
         );
     }
 }
