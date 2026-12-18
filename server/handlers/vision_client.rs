@@ -11,6 +11,7 @@ use anyhow::{Context, Result};
 use log::{error, info, warn};
 use reqwest;
 use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
 const REQUEST_TIMEOUT_SECS: u64 = 300;
@@ -65,7 +66,8 @@ impl VisionClient {
         total_pages: usize,
     ) -> Result<String> {
         let reply = self.read_page(image_base64, page_num, total_pages).await?;
-        Ok(normalize_ligatures_and_spaces(&reply).into_owned())
+        let folded = normalize_ligatures_and_spaces(&reply);
+        Ok(without_html_line_breaks(&folded).into_owned())
     }
 
     /// The page as the API produced it, page marker appended, cache included.
@@ -572,6 +574,51 @@ impl VisionClient {
     }
 }
 
+/// The reply with HTML line breaks folded to a single space.
+///
+/// A vision model writes `<br>` inside a markdown table cell to stack two
+/// lines, because a cell cannot hold a newline. The delivered document is
+/// markdown for a regulatory library, not HTML. Page 20 of BSI_PD_6705-3 on
+/// the Dec 18 19:26 scrape carried 14 of them, in `Imperfection type
+/// A)<br>Description` and `h <= 0,2t<br>h <= 4`, and no other page carried
+/// one. Only vision emits them, so this folds at the vision door beside the
+/// typography fold rather than in the text-layer sanitizer.
+///
+/// A word that merely starts with `br` is left alone: the tag must be `<br`
+/// followed by `>`, `/` or whitespace, and it ends at the next `>`.
+fn without_html_line_breaks(reply: &str) -> Cow<'_, str> {
+    let bytes = reply.as_bytes();
+    let mut out = String::new();
+    let mut copied = 0;
+    let mut at = 0;
+    while at + 3 < bytes.len() {
+        if bytes[at] == b'<'
+            && bytes[at + 1].eq_ignore_ascii_case(&b'b')
+            && bytes[at + 2].eq_ignore_ascii_case(&b'r')
+            && matches!(bytes[at + 3], b'>' | b'/' | b' ' | b'\t' | b'\r' | b'\n')
+            && let Some(close) = bytes[at..].iter().position(|&byte| byte == b'>')
+        {
+            out.push_str(&reply[copied..at]);
+            if out.ends_with(' ') {
+                out.pop();
+            }
+            out.push(' ');
+            copied = at + close + 1;
+            while copied < bytes.len() && matches!(bytes[copied], b' ' | b'\t') {
+                copied += 1;
+            }
+            at = copied;
+            continue;
+        }
+        at += 1;
+    }
+    if copied == 0 {
+        return Cow::Borrowed(reply);
+    }
+    out.push_str(&reply[copied..]);
+    Cow::Owned(out)
+}
+
 #[cfg(test)]
 mod combination_format_tests {
     use super::VisionClient;
@@ -603,6 +650,73 @@ mod reply_typography_tests {
         assert_eq!(
             normalize_ligatures_and_spaces(reply),
             "refined benefit\n\n--PAGE 25/26 - BS_8298-3--"
+        );
+    }
+}
+
+#[cfg(test)]
+mod html_line_break_tests {
+    use super::without_html_line_breaks;
+    use std::borrow::Cow;
+
+    /// The real page-20 cells from the Dec 18 19:26 scrape of BSI_PD_6705-3.
+    /// A cell cannot hold a newline, so the model stacked them with `<br>`.
+    /// The deliverable is markdown, and the tag is not markdown.
+    #[test]
+    fn a_stacked_table_cell_becomes_one_line() {
+        assert_eq!(
+            without_html_line_breaks(
+                "| Imperfection type A)<br>Description | h <= 0,2t<br>h <= 4 |"
+            ),
+            "| Imperfection type A) Description | h <= 0,2t h <= 4 |"
+        );
+    }
+
+    /// Every spelling the model emits, and the spaces around it, collapse to
+    /// one space rather than leaving a double gap or a stray one.
+    #[test]
+    fn every_spelling_folds_to_one_space() {
+        for reply in [
+            "a<br>b",
+            "a<br/>b",
+            "a<br />b",
+            "a<BR>b",
+            "a<Br / >b",
+            "a <br> b",
+            "a<br><br>b",
+        ] {
+            assert_eq!(without_html_line_breaks(reply), "a b", "spelling {reply:?}");
+        }
+    }
+
+    /// `<break>` and `<brown>` are not line breaks. Only `<br` followed by
+    /// `>`, `/` or whitespace is the tag.
+    #[test]
+    fn a_word_starting_with_br_is_left_alone() {
+        for reply in ["<break>", "<brown>fox", "a<brx>b"] {
+            assert!(
+                matches!(without_html_line_breaks(reply), Cow::Borrowed(_)),
+                "{reply:?} was rewritten"
+            );
+        }
+    }
+
+    /// A reply with no tag is borrowed, so the fold costs nothing on the
+    /// pages that never carried one: 27 of 28 on this document.
+    #[test]
+    fn a_reply_without_the_tag_is_borrowed() {
+        let reply = "| Main criterion | Description |\n| --- | --- |";
+        assert!(matches!(without_html_line_breaks(reply), Cow::Borrowed(_)));
+    }
+
+    /// The marker is ASCII and appended inside `read_page`, so the fold must
+    /// leave it byte for byte intact, exactly as the typography fold does.
+    #[test]
+    fn the_page_marker_survives_the_html_fold() {
+        let reply = "a<br>b\n\n--PAGE 20/28 - BSI_PD_6705-3--";
+        assert_eq!(
+            without_html_line_breaks(reply),
+            "a b\n\n--PAGE 20/28 - BSI_PD_6705-3--"
         );
     }
 }
