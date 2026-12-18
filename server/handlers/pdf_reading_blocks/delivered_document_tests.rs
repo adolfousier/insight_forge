@@ -116,7 +116,8 @@ fn a_document_with_no_labels_is_borrowed_not_copied() {
 /// The page marker carries it instead, one per page, stamped by the assembly.
 #[test]
 fn the_page_number_goes_with_the_instruction() {
-    let delivered = without_reading_labels(&text_only_reading_block(42, "forty two"));
+    let block = text_only_reading_block(42, "forty two");
+    let delivered = without_reading_labels(&block);
     assert!(!delivered.contains("42"));
     assert_eq!(delivered, "forty two");
 }
@@ -145,7 +146,8 @@ fn the_marker_name_is_trimmed_and_uppercased_like_the_vision_client() {
 /// the pages that were missing: 21 of the 26 of BS_8298-3 in part-a-hybrid-1218.
 #[test]
 fn a_text_only_page_carries_a_marker_too() {
-    let delivered = without_reading_labels(&text_only_reading_block(2, "Pit Depth 4475"));
+    let block = text_only_reading_block(2, "Pit Depth 4475");
+    let delivered = without_reading_labels(&block);
     assert!(!delivered.contains("--PAGE"), "the block itself carries none");
     let page = format!("{}\n\n{}", delivered, page_marker(2, 26, "BS_8298-3"));
     assert!(page.ends_with("--PAGE 2/26 - BS_8298-3--"));
