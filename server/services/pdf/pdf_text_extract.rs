@@ -466,9 +466,15 @@ fn render_line(runs: &mut [Run]) -> (String, Vec<Cell>) {
 ///
 /// The distributor licence notice's punctuation tail is stripped at the same
 /// door ([`without_punctuation_tail`]), and the InDesign production slug with
-/// it ([`without_production_slug`]).
+/// it ([`without_production_slug`]). The font's ligature glyphs and exotic
+/// spaces are folded back to plain letters and spaces here too
+/// ([`normalize_ligatures_and_spaces`]), before either stripper reads a line.
 pub(crate) fn sanitize_text_layer(mut text: String) -> String {
     text.retain(|c| !c.is_control() || c == '\t' || c == '\n');
+    let text = match normalize_ligatures_and_spaces(&text) {
+        Cow::Borrowed(_) => text,
+        Cow::Owned(folded) => folded,
+    };
     let text = match without_punctuation_tail(&text) {
         Cow::Borrowed(_) => text,
         Cow::Owned(stripped) => stripped,
@@ -477,6 +483,89 @@ pub(crate) fn sanitize_text_layer(mut text: String) -> String {
         Cow::Borrowed(_) => text,
         Cow::Owned(stripped) => stripped,
     }
+}
+
+/// The text with the font's ligature glyphs and exotic spaces folded back to
+/// the letters and spaces they stand for.
+///
+/// Both classes reach the reader looking like normal text and break a search
+/// of it. A grep for `refined` does not match `reﬁned`, and a grep for
+/// `BS 8298` does not match the same two words joined by an EM SPACE. Measured
+/// on the 1,417 delivered markdown files under `server/data/scrape_content`,
+/// 358 of them affected:
+///
+/// * 1,666 ligature glyphs: U+FB01 `ﬁ` 1,571 and U+FB02 `ﬂ` 95. Page 25 of
+///   BS_8298-3 carries 5 of them, in `reﬁned`, `ﬁnd` and `beneﬁt`.
+/// * 1,187,030 exotic spaces: EM SPACE 1,177,402, IDEOGRAPHIC SPACE 9,171,
+///   EN SPACE 301, NARROW NO-BREAK SPACE 129, NO-BREAK SPACE 19, THIN SPACE 8.
+///   Most come from vision, which indents a transcription with EM SPACE:
+///   `part-a-latest/raw_html/BS_8298-4.md` alone holds 127,049.
+///
+/// Three deliberate limits:
+///
+/// * Not NFKC. A whole-text compatibility fold would also flatten `m²` to
+///   `m2` and every superscript and fraction the standards carry. Only the
+///   two classes above are touched.
+/// * Not `char::is_whitespace`. That property includes U+2028 LINE SEPARATOR
+///   and U+2029 PARAGRAPH SEPARATOR, and folding those to a space would join
+///   two lines into one. The space set is the Zs category written out, so a
+///   line break is never turned into a space.
+/// * Not `œ`, `æ` or `ĳ`. Those are letters in French, Danish and Dutch, not
+///   presentation forms. Only U+FB00..U+FB06 are, and they exist solely to
+///   carry a font's joined glyph.
+///
+/// Tab is left alone. It is layout the markdown keeps, and it renders as a
+/// space already.
+pub(crate) fn normalize_ligatures_and_spaces(text: &str) -> Cow<'_, str> {
+    if !text.chars().any(needs_typographic_fold) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match ligature_letters(c) {
+            Some(letters) => out.push_str(letters),
+            None => out.push(if is_exotic_space(c) { ' ' } else { c }),
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// Whether one character is a ligature glyph or an exotic space.
+fn needs_typographic_fold(c: char) -> bool {
+    ligature_letters(c).is_some() || is_exotic_space(c)
+}
+
+/// The letters a ligature presentation form stands for, or `None`.
+///
+/// U+FB05 and U+FB06 are the long-s forms `ﬅ` and `ﬆ`. Both fold to `st`,
+/// which is what a reader searches for. The long s is not a letter modern
+/// text uses.
+fn ligature_letters(c: char) -> Option<&'static str> {
+    match c {
+        '\u{fb00}' => Some("ff"),
+        '\u{fb01}' => Some("fi"),
+        '\u{fb02}' => Some("fl"),
+        '\u{fb03}' => Some("ffi"),
+        '\u{fb04}' => Some("ffl"),
+        '\u{fb05}' | '\u{fb06}' => Some("st"),
+        _ => None,
+    }
+}
+
+/// Whether one character is a Unicode space separator (category Zs) other
+/// than U+0020. Written out rather than derived from a whitespace property,
+/// so U+2028 and U+2029 stay line breaks. See
+/// [`normalize_ligatures_and_spaces`].
+fn is_exotic_space(c: char) -> bool {
+    matches!(
+        c,
+        '\u{00a0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200a}'
+            | '\u{202f}'
+            | '\u{205f}'
+            | '\u{3000}'
+    )
 }
 
 /// The text layer with the InDesign production slug removed.

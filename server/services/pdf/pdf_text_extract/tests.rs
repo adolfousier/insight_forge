@@ -8,7 +8,9 @@
 // are the actual glyph positions from the register page of
 // Windows-Doors-And-AOV-Technical-Submission.pdf.
 
-use super::{Glyph, extract_page_text, layout_lines, sanitize_text_layer};
+use super::{
+    Glyph, extract_page_text, layout_lines, normalize_ligatures_and_spaces, sanitize_text_layer,
+};
 use crate::services::pdf::pdf_text_structure::{document_body_font_size, markdown_with_body};
 use lopdf::{Document, Object, Stream, dictionary};
 
@@ -484,4 +486,136 @@ fn a_job_line_with_no_timestamp_is_not_a_slug() {
 fn a_slug_page_number_must_be_digits() {
     let input = PRODUCTION_SLUG.replace("Page 1", "Page one");
     assert_eq!(sanitize_text_layer(input.clone()), input);
+}
+
+// The typographic fold: ligature presentation forms and exotic spaces. Both
+// classes look like normal text to a reader and break a search of it. Every
+// count below is measured on the 1,417 delivered markdown files under
+// server/data/scrape_content, not invented.
+
+/// The two ligature forms the corpus actually carries: U+FB01 1,571 times and
+/// U+FB02 95 times. Page 25 of BS_8298-3 holds 5 of them.
+#[test]
+fn the_measured_ligatures_fold_to_their_letters() {
+    let raw = "re\u{fb01}ned \u{fb01}nd bene\u{fb01}t \u{fb02}at";
+    assert_eq!(
+        normalize_ligatures_and_spaces(raw),
+        "refined find benefit flat"
+    );
+}
+
+/// All seven presentation forms, including the five the corpus does not
+/// currently carry. U+FB05 and U+FB06 are the long-s forms and fold to `st`.
+#[test]
+fn every_ligature_presentation_form_folds() {
+    let raw = "\u{fb00}\u{fb01}\u{fb02}\u{fb03}\u{fb04}\u{fb05}\u{fb06}";
+    assert_eq!(normalize_ligatures_and_spaces(raw), "fffiflffifflstst");
+}
+
+/// The six exotic spaces measured in the corpus: EM SPACE 1,177,402,
+/// IDEOGRAPHIC SPACE 9,171, EN SPACE 301, NARROW NO-BREAK SPACE 129,
+/// NO-BREAK SPACE 19, THIN SPACE 8.
+#[test]
+fn the_measured_exotic_spaces_fold_to_a_plain_space() {
+    let raw = "a\u{2003}b\u{3000}c\u{2002}d\u{202f}e\u{a0}f\u{2009}g";
+    assert_eq!(normalize_ligatures_and_spaces(raw), "a b c d e f g");
+}
+
+/// Every member of the Zs range U+2000..=U+200A, plus the three outside it.
+/// U+200B is a zero-width space, category Cf, and is deliberately not here.
+#[test]
+fn every_space_separator_folds() {
+    for code in 0x2000..=0x200a {
+        let c = char::from_u32(code).unwrap();
+        let raw = format!("x{c}y");
+        assert_eq!(normalize_ligatures_and_spaces(&raw), "x y", "U+{code:04X}");
+    }
+    for c in ['\u{1680}', '\u{202f}', '\u{205f}'] {
+        let raw = format!("x{c}y");
+        assert_eq!(normalize_ligatures_and_spaces(&raw), "x y");
+    }
+}
+
+/// Text with nothing to fold is borrowed, not rebuilt. Every page crosses
+/// this door, and 1,068 of the 1,417 delivered files need no change at all.
+#[test]
+fn clean_text_is_borrowed_not_rebuilt() {
+    let raw = "BS EN 1991-1-7\tActions\nγ = 1.35";
+    assert!(matches!(
+        normalize_ligatures_and_spaces(raw),
+        std::borrow::Cow::Borrowed(_)
+    ));
+}
+
+/// Tab is layout the markdown keeps. 315,561 of them sit across the corpus
+/// and the fold must not touch one.
+#[test]
+fn tab_is_left_alone() {
+    let raw = "3\tTerms\tand\tde\u{fb01}nitions\t2";
+    assert_eq!(
+        normalize_ligatures_and_spaces(raw),
+        "3\tTerms\tand\tdefinitions\t2"
+    );
+}
+
+/// U+2028 and U+2029 are line breaks, not spaces. `char::is_whitespace`
+/// includes them, so a fold built on that property would join two lines into
+/// one. 11 of them sit in the delivered corpus and all 11 must survive.
+#[test]
+fn line_and_paragraph_separators_are_not_spaces() {
+    let raw = "one\u{2028}two\u{2029}three";
+    assert_eq!(
+        normalize_ligatures_and_spaces(raw),
+        "one\u{2028}two\u{2029}three"
+    );
+}
+
+/// `œ`, `æ` and `ĳ` are letters in French, Danish and Dutch. They are not
+/// presentation forms and must not be split into two letters.
+#[test]
+fn letters_that_are_not_presentation_forms_survive() {
+    let raw = "œuvre sœur æble ĳssel Ångström";
+    assert_eq!(
+        normalize_ligatures_and_spaces(raw),
+        "œuvre sœur æble ĳssel Ångström"
+    );
+}
+
+/// Why this is not NFKC: a compatibility fold flattens `m²` to `m2` and every
+/// superscript and fraction the standards carry. 104,901 such characters sit
+/// in the delivered corpus and all of them must survive.
+#[test]
+fn superscripts_fractions_and_math_survive() {
+    let raw = "m² ½ ³⁄₄ ᴬ − ⁄ β α γ ∠ 20° ©";
+    assert_eq!(
+        normalize_ligatures_and_spaces(raw),
+        "m² ½ ³⁄₄ ᴬ − ⁄ β α γ ∠ 20° ©"
+    );
+}
+
+/// The fold runs before the tail stripper, so a licence tail separated from
+/// its prose by an EM SPACE is still removed, and the prose is folded.
+#[test]
+fn the_fold_composes_with_the_licence_tail_stripper() {
+    let raw = format!("re\u{fb01}ned\u{2003}bene\u{fb01}t {LICENCE_TAIL}\n");
+    assert_eq!(sanitize_text_layer(raw), "refined benefit\n");
+}
+
+/// The fold runs before the slug stripper too. With an EM SPACE between the
+/// date and the clock the classifier cannot split the timestamp, so without
+/// the fold this line would reach the reader.
+#[test]
+fn the_fold_composes_with_the_slug_stripper() {
+    let slug = PRODUCTION_SLUG.replace("  12:55", "\u{2003}12:55");
+    let raw = format!("{slug}\nBSI British Standards\n");
+    assert_eq!(sanitize_text_layer(raw), "BSI British Standards\n");
+}
+
+/// Hybrid folds twice: the text layer at its own door and the vision reply at
+/// theirs. Folding an already folded text must change nothing.
+#[test]
+fn folding_twice_changes_nothing() {
+    let raw = "re\u{fb01}ned\u{2003}bene\u{fb01}t";
+    let once = normalize_ligatures_and_spaces(raw).into_owned();
+    assert_eq!(normalize_ligatures_and_spaces(&once), once);
 }
