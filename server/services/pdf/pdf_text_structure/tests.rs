@@ -456,6 +456,31 @@ fn a_numbered_item_with_prose_keeps_its_bullet() {
     );
 }
 
+#[test]
+fn a_multi_cell_row_is_not_a_list_item() {
+    // Page 20 of BSI_PD_6705-3 carries rows whose first cell is the footnote
+    // reference `G)` and whose later cells are prose. The columns do not line
+    // up, so `table_at` declines the block, and the row must then fall to
+    // prose. Bulleting it invented a list the table never had (#10).
+    let lines = vec![
+        line(
+            "G) to determine",
+            8.0,
+            &[(50.0, 62.0, "G)"), (200.0, 260.0, "to determine")],
+        ),
+        line(
+            "G) the throat thickness",
+            8.0,
+            &[(50.0, 62.0, "G)"), (400.0, 500.0, "the throat thickness")],
+        ),
+    ];
+
+    let out = markdown(&lines);
+    assert!(!out.contains("- G)"), "a table row became a bullet: {out}");
+    assert!(out.contains("to determine"), "lost the row: {out}");
+    assert!(out.contains("the throat thickness"), "lost the row: {out}");
+}
+
 // --- the character contract ------------------------------------------------
 
 #[test]

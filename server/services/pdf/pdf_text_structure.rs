@@ -196,7 +196,11 @@ pub fn markdown_with_body(lines: &[LaidOutLine], body: f64) -> String {
             continue;
         }
 
-        if list_item(text).is_some() {
+        // A line carrying two or more populated cells is a table row. When
+        // `table_at` declines it, the row falls to prose, never to a bullet:
+        // its first cell can be a footnote reference like `G)`, which
+        // `list_item` would otherwise turn into markup the page never had.
+        if cell_counts[index] < TABLE_MIN_ROWS && list_item(text).is_some() {
             push_blank(&mut out);
             while index < lines.len() {
                 let Some(item) = list_item(lines[index].text.trim()) else {
@@ -251,7 +255,7 @@ fn starts_new_block(lines: &[LaidOutLine], cell_counts: &[usize], index: usize, 
         || contents_entry(line).is_some()
         || is_caption(text)
         || note_start(text).is_some()
-        || list_item(text).is_some()
+        || (cell_counts[index] < TABLE_MIN_ROWS && list_item(text).is_some())
         || (cell_counts[index] >= TABLE_MIN_ROWS && table_at(lines, cell_counts, index).is_some())
 }
 
