@@ -442,3 +442,46 @@ fn a_mixed_run_under_the_length_floor_is_kept() {
     let input = "a --`,` b".to_string();
     assert_eq!(sanitize_text_layer(input.clone()), input);
 }
+
+// --- the InDesign production slug ------------------------------------------
+
+/// The exact slug on page 1 of BSI_PD_6705-3 in `part-a-hybrid-1218`, double
+/// spaces included. Printing-house metadata, not the standard's text.
+const PRODUCTION_SLUG: &str =
+    "WB9423_BSI_StandardColCov_noK_AW:BSI FRONT COVERS  5/9/08  12:55  Page 1";
+
+#[test]
+fn the_production_slug_never_reaches_the_delivered_document() {
+    let raw = format!("{PRODUCTION_SLUG}\nBSI British Standards\n");
+    assert_eq!(sanitize_text_layer(raw), "BSI British Standards\n");
+}
+
+/// Only the slug line goes. The prose on either side keeps its own lines.
+#[test]
+fn the_prose_around_a_slug_survives_it() {
+    let raw = format!("prose one\n{PRODUCTION_SLUG}\nprose two\n");
+    assert_eq!(sanitize_text_layer(raw), "prose one\nprose two\n");
+}
+
+/// A real cross-reference can carry an underscore, a colon and a page number.
+/// Without the timestamp it is content, and it stays.
+#[test]
+fn a_reference_that_looks_like_a_slug_is_kept() {
+    let input = "BSI_EN_1993:Annex Page 12\n".to_string();
+    assert_eq!(sanitize_text_layer(input.clone()), input);
+}
+
+/// The timestamp is the term that separates a slug from a reference. Take it
+/// away and the same job token is no longer a slug.
+#[test]
+fn a_job_line_with_no_timestamp_is_not_a_slug() {
+    let input = "WB9423_BSI_StandardColCov_noK_AW:BSI FRONT COVERS Page 1\n".to_string();
+    assert_eq!(sanitize_text_layer(input.clone()), input);
+}
+
+/// `Page one` is prose, not the sheet number the slug prints.
+#[test]
+fn a_slug_page_number_must_be_digits() {
+    let input = PRODUCTION_SLUG.replace("Page 1", "Page one");
+    assert_eq!(sanitize_text_layer(input.clone()), input);
+}

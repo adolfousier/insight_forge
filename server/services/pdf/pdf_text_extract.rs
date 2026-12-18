@@ -465,13 +465,90 @@ fn render_line(runs: &mut [Run]) -> (String, Vec<Cell>) {
 /// 9 files in the Dec 10-11 hybrid set came from here (#6).
 ///
 /// The distributor licence notice's punctuation tail is stripped at the same
-/// door ([`without_punctuation_tail`]).
+/// door ([`without_punctuation_tail`]), and the InDesign production slug with
+/// it ([`without_production_slug`]).
 pub(crate) fn sanitize_text_layer(mut text: String) -> String {
     text.retain(|c| !c.is_control() || c == '\t' || c == '\n');
-    match without_punctuation_tail(&text) {
+    let text = match without_punctuation_tail(&text) {
+        Cow::Borrowed(_) => text,
+        Cow::Owned(stripped) => stripped,
+    };
+    match without_production_slug(&text) {
         Cow::Borrowed(_) => text,
         Cow::Owned(stripped) => stripped,
     }
+}
+
+/// The text layer with the InDesign production slug removed.
+///
+/// The slug is printing-house metadata printed outside the trim box:
+/// `WB9423_BSI_StandardColCov_noK_AW:BSI FRONT COVERS  5/9/08  12:55  Page 1`.
+/// It names the job file, the cover stock, and the date and time the sheet was
+/// made. None of it is the standard's text, and it reaches the reader on the
+/// cover of every document that carries it: 10 lines across the delivered
+/// corpora, 2 of them in `part-a-hybrid-1218`.
+///
+/// Three terms together, so a real reference is not eaten: a job token with an
+/// underscore and no space before the first colon, a `Page <number>` suffix,
+/// and a `m/d/yy h:mm` timestamp between them. `BSI_EN_1993:Annex Page 12` has
+/// no timestamp and stays.
+fn without_production_slug(text: &str) -> Cow<'_, str> {
+    if !text.lines().any(is_production_slug) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let bare = line.strip_suffix('\n').unwrap_or(line);
+        if !is_production_slug(bare) {
+            out.push_str(line);
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// Whether one line is a production slug. See [`without_production_slug`].
+fn is_production_slug(line: &str) -> bool {
+    let line = line.trim();
+    let Some((job, rest)) = line.split_once(':') else {
+        return false;
+    };
+    if job.is_empty() || !job.contains('_') || job.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let Some((head, page)) = rest.trim_end().rsplit_once(" Page ") else {
+        return false;
+    };
+    if page.is_empty() || !page.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    let Some((before_clock, clock)) = head.trim_end().rsplit_once(' ') else {
+        return false;
+    };
+    let Some((_, date)) = before_clock.trim_end().rsplit_once(' ') else {
+        return false;
+    };
+    is_slug_date(date) && is_slug_clock(clock)
+}
+
+/// `h:mm` or `hh:mm`, as the slug prints the time the sheet was made.
+fn is_slug_clock(text: &str) -> bool {
+    let Some((hours, minutes)) = text.split_once(':') else {
+        return false;
+    };
+    !hours.is_empty()
+        && hours.len() <= 2
+        && minutes.len() == 2
+        && hours.chars().all(|c| c.is_ascii_digit())
+        && minutes.chars().all(|c| c.is_ascii_digit())
+}
+
+/// `m/d/yy`, as the slug prints the date the sheet was made.
+fn is_slug_date(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('/').collect();
+    parts.len() == 3
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.len() <= 4 && p.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// The shortest punctuation run that is stripped. Every measured licence tail
