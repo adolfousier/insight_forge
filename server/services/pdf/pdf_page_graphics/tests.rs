@@ -15,6 +15,7 @@ use super::{
     MIN_IMAGE_BPP, PageGraphics, READABILITY_MIN_CHAR_HIT_RATE, READABILITY_MIN_HIT_RATE,
     READABILITY_MIN_TOKENS, TEXT_ONLY_MIN_CHARS, VISUAL_DENSE_COVERAGE_MIN, VISUAL_PATH_OPS_MIN,
     page_graphics, readability_char_score, readability_score, text_is_readable,
+    without_licence_notice,
 };
 
 /// Page side in points. 100x100 makes coverage arithmetic exact.
@@ -800,4 +801,89 @@ fn character_rate_threshold_is_inclusive_at_the_cut() {
         !text_is_readable(&below_cut),
         "text one word below the character-rate cut was trusted"
     );
+}
+
+/// The distributor licence notice as it reaches the text layer. The licensee,
+/// user and timestamp fields are left out: they are private, and the scoring
+/// does not need them. Against the repo word list this scores 18 hits over 22
+/// tokens and 119 hit characters over 148 alphabetic characters.
+const LICENCE_NOTICE: &str = concat!(
+    "Copyright British Standards Institution Provided by Accuris under license with BSI ",
+    "- Uncontrolled Copy No reproduction or networking permitted without license from Accuris"
+);
+
+/// The same notice from the other distributor this corpus carries.
+const LICENCE_NOTICE_IHS: &str = concat!(
+    "Copyright British Standards Institution Provided by IHS under license with BSI ",
+    "- Uncontrolled Copy No reproduction or networking permitted without license from IHS"
+);
+
+#[test]
+fn licence_notice_alone_carries_a_short_page_over_the_abstain_floor() {
+    // 50 content tokens: below the floor, so the page abstains on its own.
+    let body = mixed_tokens(30, 20);
+    let page = format!("{LICENCE_NOTICE} {body}");
+
+    let (hits, tokens) = readability_score(&page);
+    assert_eq!((hits, tokens), (48, 72));
+    let (stripped_hits, stripped_tokens) = readability_score(&without_licence_notice(&page));
+    assert_eq!((stripped_hits, stripped_tokens), (30, 50));
+
+    assert!(
+        tokens >= READABILITY_MIN_TOKENS,
+        "the notice no longer carries the page over the floor: {tokens}"
+    );
+    assert!(
+        stripped_tokens < READABILITY_MIN_TOKENS,
+        "the content alone reaches the floor: {stripped_tokens}"
+    );
+}
+
+#[test]
+fn licence_notice_cannot_carry_a_garbled_body_over_the_hit_rate() {
+    // 70 content tokens, 30 of them words: both rates fail on the content.
+    let body = mixed_tokens(30, 40);
+    let page = format!("{LICENCE_NOTICE} {body}");
+
+    // With the notice voting, both rates pass. This is the page the old gate
+    // trusted, and every number here is the reason it trusted it.
+    let (raw_hits, raw_tokens) = readability_score(&page);
+    assert_eq!((raw_hits, raw_tokens), (48, 92));
+    assert!(raw_hits as f64 / raw_tokens as f64 >= READABILITY_MIN_HIT_RATE);
+    let (raw_hit_chars, raw_alpha) = readability_char_score(&page);
+    assert_eq!((raw_hit_chars, raw_alpha), (209, 358));
+    assert!(raw_hit_chars as f64 / raw_alpha as f64 >= READABILITY_MIN_CHAR_HIT_RATE);
+
+    assert!(
+        !text_is_readable(&page),
+        "a garbled body passed on the licence notice's words"
+    );
+
+    // The other distributor's notice must not buy a pass either.
+    let ihs_page = format!("{LICENCE_NOTICE_IHS} {body}");
+    assert!(!text_is_readable(&ihs_page));
+}
+
+#[test]
+fn licence_notice_removal_keeps_the_prose_around_it() {
+    let prose = "The quick brown fox jumps over the lazy dog near the river bank today.";
+    let page = format!("{prose}\n{LICENCE_NOTICE}\n{prose}\n");
+    let scored = without_licence_notice(&page);
+    assert!(!scored.contains("Copyright British Standards Institution"));
+    assert!(!scored.contains("from Accuris"));
+    assert_eq!(scored.matches(prose).count(), 2);
+
+    let ihs = format!("{prose}\n{LICENCE_NOTICE_IHS}\n{prose}\n");
+    let scored_ihs = without_licence_notice(&ihs);
+    assert!(!scored_ihs.contains("from IHS"));
+    assert_eq!(scored_ihs.matches(prose).count(), 2);
+
+    // No notice: the layer comes back untouched, without a copy.
+    assert!(matches!(without_licence_notice(prose), std::borrow::Cow::Borrowed(_)));
+}
+
+#[test]
+fn licence_notice_with_no_terminator_costs_only_its_own_line() {
+    let page = "prose one\nCopyright British Standards Institution\nprose two\n";
+    assert_eq!(without_licence_notice(page).as_ref(), "prose one\n\nprose two\n");
 }

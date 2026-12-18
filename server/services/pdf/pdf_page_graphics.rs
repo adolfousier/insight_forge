@@ -28,6 +28,7 @@ use log::warn;
 use lopdf::content::Content;
 use lopdf::{Dictionary, Document, Object, ObjectId};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -238,8 +239,9 @@ impl PageGraphics {
                      (private-use glyphs, controls or replacement chars)"
                 ));
             }
-            let (hits, tokens) = readability_score(page_text);
-            let (hit_chars, alpha_chars) = readability_char_score(page_text);
+            let scored = without_licence_notice(page_text);
+            let (hits, tokens) = readability_score(&scored);
+            let (hit_chars, alpha_chars) = readability_char_score(&scored);
             return Some(format!(
                 "text layer is unreadable: {hits}/{tokens} tokens ({:.0}%) and \
                  {hit_chars}/{alpha_chars} characters ({:.0}%) are English words",
@@ -396,11 +398,67 @@ fn unreadable_char_count(page_text: &str) -> usize {
         .count()
 }
 
+/// The anchor every distributor licence notice in this corpus starts with.
+const LICENCE_NOTICE_ANCHOR: &str = "Copyright British Standards Institution";
+
+/// The phrases that end a licence notice. A notice carrying neither is a bare
+/// anchor line, and the rest of that line goes with it.
+const LICENCE_NOTICE_ENDS: [&str; 2] = ["from Accuris", "from IHS"];
+
+/// The page text with the distributor's licence notice removed, for SCORING
+/// ONLY. The delivered text keeps the notice: it is a licence, not noise this
+/// scraper is entitled to delete.
+///
+/// The notice is not content, and it votes. Measured on
+/// `part-a-hybrid-last2/structured_markdown` (85 files, 3,903 page blocks, 2,415
+/// of them stamped): the full notice donates 35 tokens of which 26 are English
+/// words, and on 99 pages that donation alone carries the page over the
+/// [`READABILITY_MIN_TOKENS`] abstain floor. BSI_PD_6705-3 page 1 holds 26
+/// content tokens and 61 with the notice, so a front cover of empty headings
+/// and bullet floods gets judged as if it were prose.
+///
+/// Scoring without it newly rejects 6 pages and un-rejects 0.
+///
+/// Removal is line-scoped and bounded: text before the anchor stays, text after
+/// the terminating phrase stays, and a notice with no terminator costs only the
+/// rest of its own line. All 2,420 notice lines in that corpus were checked:
+/// 2,411 start at the line start, and none of the 527 without a terminator
+/// carries prose after them.
+fn without_licence_notice(page_text: &str) -> Cow<'_, str> {
+    if !page_text.contains(LICENCE_NOTICE_ANCHOR) {
+        return Cow::Borrowed(page_text);
+    }
+    let mut out = String::with_capacity(page_text.len());
+    for line in page_text.split_inclusive('\n') {
+        let Some(start) = line.find(LICENCE_NOTICE_ANCHOR) else {
+            out.push_str(line);
+            continue;
+        };
+        out.push_str(&line[..start]);
+        let notice = &line[start..];
+        let end = LICENCE_NOTICE_ENDS
+            .iter()
+            .filter_map(|phrase| notice.find(phrase).map(|at| at + phrase.len()))
+            .min();
+        match end {
+            Some(at) => out.push_str(&notice[at..]),
+            None => {
+                if line.ends_with('\n') {
+                    out.push('\n');
+                }
+            }
+        }
+    }
+    Cow::Owned(out)
+}
+
 /// Is the text layer readable enough to be the page's sole reading?
 ///
 /// `false` when the layer carries any character no reader can read
 /// ([`unreadable_char_count`]), whatever its word score: that is evidence of a
-/// broken font map, not an absence of evidence.
+/// broken font map, not an absence of evidence. That check runs on the WHOLE
+/// layer, licence notice included, so a broken font map inside the notice still
+/// disqualifies the page.
 ///
 /// Otherwise `true` when the page is too short to judge (below
 /// [`READABILITY_MIN_TOKENS`]), or when at least [`READABILITY_MIN_HIT_RATE`] of
@@ -409,15 +467,20 @@ fn unreadable_char_count(page_text: &str) -> usize {
 /// not words either way: the garble a font with no ToUnicode map produces,
 /// which must not skip vision. Both rates are needed because a long garble run
 /// is one token but hundreds of characters.
+///
+/// Both rates score the layer with the distributor's licence notice removed
+/// ([`without_licence_notice`]): the notice is 26 English words on every page
+/// and is not the document's prose.
 pub fn text_is_readable(page_text: &str) -> bool {
     if unreadable_char_count(page_text) > 0 {
         return false;
     }
-    let (hits, tokens) = readability_score(page_text);
+    let scored = without_licence_notice(page_text);
+    let (hits, tokens) = readability_score(&scored);
     if tokens < READABILITY_MIN_TOKENS {
         return true;
     }
-    let (hit_chars, alpha_chars) = readability_char_score(page_text);
+    let (hit_chars, alpha_chars) = readability_char_score(&scored);
     hits as f64 / tokens as f64 >= READABILITY_MIN_HIT_RATE
         && hit_chars as f64 / alpha_chars as f64 >= READABILITY_MIN_CHAR_HIT_RATE
 }
